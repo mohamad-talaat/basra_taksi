@@ -5,7 +5,7 @@
 > التتبع: checkboxes في هذا الملف (لا يوجد `AUDIT_PROGRESS.md` في basra_taksi؛ الموجود تابع لمشروع الداشبورد).
 
 ## 0) Baseline (مُتحقَّق منه)
-- **لا يوجد `.git`** (لا في الجذر ولا في `backend/`) → لا rollback ولا diff history. `.gitignore` الجذر فيه قواعد ByteRover فقط.
+- ✅ كان **بلا `.git`** → اتحل في 0.1: repo محلي على `main`، baseline commit `7f268f4`، `.gitignore` الجذر محصّن.
 - Flutter: 198 ملف dart (1.77MB)، 48 ملف >350 سطر (أكبرها `views/driver/driver_home_view.dart` ≈2589).
 - `dart analyze lib` = 0 errors / 3 warnings / 1 info، **لكن** `analysis_options.yaml` يتجاهل `deprecated_member_use, empty_catches, use_build_context_synchronously, unused_element, unused_field…`. بدون التجاهل = **389** issue (201 deprecated، 34 empty_catches، 33 unused_field، 32 unused_element، 9 use_build_context_synchronously، 52 constant_identifier_names أغلبها `routes/app_routes.dart` → نتجاهلها).
 - Logging: 0 `print()` خام في Flutter ✅ (12 `debugPrint` فقط). Backend: 458 `console.*` في 56 ملف.
@@ -37,8 +37,15 @@
 - كل batch: اقرأ الملفات المذكورة فقط (+ grep للـ callers) → تعديل diff-only → `node --check` / `dart analyze` **مرة واحدة** آخر الـ batch → حدّث الـ checkbox → تقرير عربي بروابط `path:line` → **توقف وانتظر أمرك**.
 - Batch يتخطى 4 ملفات يتقسّم. ملف 2000+ سطر: `grep -n` ثم قراءة نطاقات فقط.
 
+## 3.1) قواعد صارمة من Mo لكل الـ batches (Phase 1–4 بلا استثناء)
+1. الالتزام حرفياً بـ `CLAUDE.md` في الأمان وجودة الكود والشكل (Design Tokens، Shimmer، الـ4 States، RTL).
+2. ممنوع كسر أي Link أو Route Name أو Navigation Argument أو API Endpoint أو Socket Event شغال حالياً.
+3. نهاية كل Batch: `flutter analyze` (ملفات Dart المعدلة) + `node -c` (ملفات JS المعدلة) → تحديث هذا الملف → تقرير عربي بروابط `path:line` ينتهي بـ **خطوات اختبار محددة للـ batch**.
+4. (مقترح، بانتظار موافقتك) قبل كل batch `git status` نظيف، وبعد اختبارك commit مستقل `audit(<batch>): ...` ⇒ rollback = `git revert`.
+5. **معلّق**: Mo هيراجع الـ VPS ويرد على الأسئلة الأربعة قبل 1.1؛ لو Mongo طلع standalone ⇒ آلية آمنة متوافقة (conditional atomic updates + ledger/compensation) بدل transactions.
+
 ## Phase 0 — شرط مسبق (بدون كود تطبيق)
-- [ ] **0.1** `git init` + تحديث `.gitignore` الجذر (build/, .dart_tool/, `android/key.properties`, `android/app/jks__debugging`, `android/local.properties`, `bt_smoke.tgz`, `.wget-hsts`) + commit baseline. بدونه لا يوجد rollback لأي batch.
+- [x] **0.1** ✅ 2026-11-15 — `git init -b main` + `.gitignore` الجذر (أسرار/keystores/service accounts/artifacts؛ تم التحقق بـ `git check-ignore` لـ 9 ملفات حساسة) + baseline commit `7f268f4` (559 ملف، لا أسرار في الـ tree بحسب الاسم). ⚠️ **لا push لأي remote** قبل 1.6/1.8 + تدوير الأسرار: التاريخ يحوي قيمة `API_SECRET` الـ hardcoded (في `backend_config.dart` و3 سكربتات) + merchant ID/MSISDN الخاصين بـ ZainCash داخل `zaincash_service_cloud.dart` (كلها أصلاً داخل الـ APK/الكود). `google-services.json` و`GoogleService-Info.plist` متجاهَلين عمداً ⇒ لا `git clean -fdx` ولا تعتمد على الـ repo لاستعادتهم.
 
 ## Phase 1 — Critical (Security / Crashes / Money & State)
 - [ ] **1.1 مسار الدفع** — `tripRoutes.js` (≈50–300: `processTripPayment`, `paymentLock`, `$inc`)، `middleware/trip_security_guard.js` (`paymentAmountGuard`)، `models.js`. فحص topology الـ Mongo (replica set؟) ثم transaction أو سجل تعويض؛ شرط رصيد عند الخصم حيث تسمح السياسة؛ مراجعة كل فروع `paymentStatus`؛ فرض أعداد صحيحة. ✔ سيناريو دفع مزدوج متزامن لا يخصم مرتين.
@@ -48,17 +55,17 @@
 - [ ] **1.5 BOLA sweep** — `auth_routes.js` (`/refresh`, `/fcm`)، `routes/ratings_detail_routes.js`، `collections_routes.js`، `additional_endpoints.js`. تأكد من guard الـ mount؛ أضف `requireSelfOrAdmin/requireUser/requireAdmin` الناقص بدون تغيير الـ envelope.
 - [ ] **1.6 نموذج API_SECRET + JWT** — `lib/config/backend_config.dart`, `core/network/smart_sync_engine.dart`, `middleware/api_guards.js`, `middleware/http_hardening.js`. اعتبار `x-api-key` معرّف تطبيق فقط؛ نقل القيمة لـ `--dart-define` بدل literal؛ التدوير بعد `min_supported_version`. فحص طول `JWT_SECRET` (بدون طباعته) وعمر التوكن 30d.
 - [ ] **1.7 تفعيل enforce (يحتاج بيانات VPS)** — `middleware/auth_middleware.js`, `socket_guard.js`, `trip_security_guard.js`, `http_hardening.js`. قراءة env الـ VPS وlogs `[SOCKET-SHADOW]`/legacy لتحديد العملاء بلا توكن؛ ثم قلب `AUTH_MODE=enforce` (و`CORS_STRICT`) تدريجياً بعد `min_supported_version`. Rollback = env.
-- [ ] **1.8 أسرار/تخزين** — `android/app/jks__debugging` + `android/.gitignore`، `backend/serviceAccountKey.json` (تأكيد عدم الاستخدام ثم إزالة/تدوير لو سبق تسريبه)، `lib/services/auth/auth_storage_helper.dart` (نقل JWT لـ `flutter_secure_storage` مع ترحيل شفاف من `GetStorage`).
+- [ ] **1.8 أسرار/تخزين** — `backend/serviceAccountKey.json` (تأكيد عدم الاستخدام ثم إزالة/تدوير لو سبق تسريبه)، `lib/services/auth/auth_storage_helper.dart` (نقل JWT لـ `flutter_secure_storage` مع ترحيل شفاف من `GetStorage`)، `lib/services/zien_cash/zaincash_service_cloud.dart` (merchant ID/MSISDN مكتوبين في كود العميل ⇒ نقل للسيرفر مع الحفاظ على الـ API الحالي). حماية `jks__debugging` تمت في 0.1؛ المتبقي: هل هو keystore الـ release؟ ثم نقله خارج المشروع.
 - [ ] **1.9 هجرة HTTP→HTTPS (كود فقط)** — `communication_service.dart`, `websocket_notification_service.dart`, `map_singleton_service.dart`, `network_security_config.xml`. توجيه chat/ws/tiles عبر `https://5-9-160-113.nip.io` (الافتراضي بالفعل في `BackendConfig`) مع إبقاء :3000/:8090 شغالة للنسخ القديمة. الإغلاق النهائي في 4.4.
 - [ ] **1.10 Crash/Leak (Flutter)** — `main.dart`, `services/notification/notification_service.dart`, `controllers/my_map_controller.dart` + مواضع الـ 9 `use_build_context_synchronously` (يحددها analyzer). `cancel()/dispose()` + `if (!mounted)`/`context.mounted`.
 
 ## Phase 2 — Architecture / Performance / Hygiene
 - [ ] **2.1 Logger خلفي** — جديد `lib/logger.js` (بدون dependency)، `middleware/base_stack.js` (إسقاط الـ query، الافتراضي مغلق في production)، `lib/start_server.js` (dump الـ routes debug فقط)، `lib/db_connect.js:16`. حافظ على سطور `[SOCKET-SHADOW]`/`[AUTH-*]`.
 - [ ] **2.2 console.* الساخنة** — `driver_cleanup_cron.js` (40)، `tripRoutes.js` (31)، `socket_master.js` (26)، `zaincash_routes.js` (20). بلا PII (هواتف/توكنات).
-- [ ] **2.3 console.* الباقي** — `trip_locking.js` (18)، `notifications_master.js`، `websocket_notification_pure.js`، `lib/socket_inline.js` ثم الذيل في batches لاحقة؛ نقل `test_production.js`/`test_rider_edit_trip.js` (يضربان prod عبر HTTP) إلى `scripts/`.
+- [ ] **2.3 console.* الباقي** — `trip_locking.js` (18)، `notifications_master.js`، `websocket_notification_pure.js`، `lib/socket_inline.js` ثم الذيل في batches لاحقة؛ نقل `test_production.js`/`test_rider_edit_trip.js` (يضربان prod عبر HTTP) إلى `scripts/` وإزالة `API_SECRET` الـ hardcoded منهما ومن `scripts/verify_syntax.js` (قراءة من env).
 - [ ] **2.4 Catches خلفية** — `routes/user_routes.js` (4)، `routes/active_trip_routes.js` (2)، `tripRoutes.js` (2 فارغ + 8 `.catch(()=>{})`)، `driver_cleanup_cron.js` (2): log بمستوى مناسب بدون تغيير السلوك.
 - [ ] **2.5 فهارس/N+1** — `models.js` (14 index/27 schema)، `dashboard_endpoints.js`, `collections_routes.js`, `driver_cleanup_cron.js`. `explain()` على Trip (status+riderId/driverId+createdAt)، User (role+isOnline+geo)، Notification/Chat؛ فهارس additive بـ background build.
-- [ ] **2.6 Validation + deps** — `middleware/field_guards.js`, `middleware/upload_guard.js`, `image_upload.js`, `package.json`: `npm audit --omit=dev`، multer 1.x→2.x (بعد قراءة الـ advisory)، schema validation (zod) على bodies الفلوس/auth فقط.
+- [ ] **2.6 Validation + deps** — `middleware/field_guards.js`, `middleware/upload_guard.js`, `image_upload.js`, `package.json`: `npm audit --omit=dev` (+ `package-lock.json` متجاهَل في `backend/.gitignore` ⇒ تثبيتات غير قابلة لإعادة الإنتاج)، multer 1.x→2.x (بعد قراءة الـ advisory)، schema validation (zod) على bodies الفلوس/auth فقط.
 - [ ] **2.7 Catches Flutter** — `controllers/auth_controller.dart` (10+6)، `services/auth/auth_storage_helper.dart` (8+9)، `notification_service.dart` (7)، `controllers/app_controller.dart` (6): `if (kDebugMode) debugPrint` + معالجة محددة.
 - [ ] **2.8 Analyzer** — (أ) 3 unused_import (`fix_status_reader.dart`, `fix_step_launcher.dart`, `notification_fix_dialog.dart`) + info `verify_otp_view.dart:13` ⇒ صفر؛ (ب) رفع التجاهل تدريجياً في `analysis_options.yaml` قاعدة قاعدة (empty_catches → unused_field/element). `deprecated_member_use` (201) تُعالج داخل batches الـ UI (لمسة واحدة لكل ملف).
 - [ ] **2.9 مرونة الـ Socket** — `trip_socket_service.dart`, `socket_location_service.dart`, `communication_service.dart`, `websocket_notification_service.dart` (4 اتصالات مستقلة): backoff + إعادة الاشتراك بالـ rooms، `emitWithAck` للأحداث الحرجة (accept/rush/payment)، `clientMessageId` للشات. بدون دمج الخدمات ولا تغيير أسماء الأحداث.
