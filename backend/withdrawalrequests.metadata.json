@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"userId":{"$numberInt":"1"}},"name":"userId_1","background":true}],"uuid":"980ecb7403ed406ab0fa36687be9d895","collectionName":"withdrawalrequests","type":"collection"}

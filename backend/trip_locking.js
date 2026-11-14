@@ -1,0 +1,270 @@
+/**
+ * 🔒 Trip Atomic Locking System
+ * يضمن أن رحلة واحدة = سائق واحد فقط
+ * حتى لو محاولة في نفس الميلي ثانية
+ */
+
+const models = require('./models');
+
+/**
+ * محاولة قبول رحلة بشكل آمن (Atomic)
+ * @returns {accepted: boolean, trip: object, reason: string}
+ */
+async function attemptAcceptTrip({
+  tripId,
+  driverId,
+  driverName,
+  driverEmail,
+  driverPhone,
+  driverPhoto,
+  driverVehicleNumber,
+  driverVehicleType,
+}) {
+  try {
+    const now = Date.now();
+    const lockToken = `${driverId}-${now}`;
+    
+    
+    const existingTrip = await models.Trip.findOne({
+      $or: [{ _id: tripId }, { tripCode: tripId }]
+    }).lean();
+    
+    if (!existingTrip) {
+      console.log(`❌ Trip ${tripId} not found in database`);
+      return {
+        accepted: false,
+        reason: 'TRIP_NOT_FOUND',
+        message: 'الرحلة غير موجودة',
+      };
+    }
+    
+    console.log(`🔍 Trip ${tripId} current status: ${existingTrip.status}, lockToken: ${existingTrip.lockToken}`);
+    
+    if (existingTrip.status !== 'pending') {
+      console.log(`⚠️ Trip ${tripId} already ${existingTrip.status} by ${existingTrip.driverId}`);
+      return {
+        accepted: false,
+        reason: 'TRIP_NOT_PENDING',
+        message: 'تم قبول الرحلة من سائق آخر',
+      };
+    }
+    
+    if (existingTrip.lockToken && existingTrip.lockToken !== null) {
+      console.log(`🔒 Trip ${tripId} is locked with token: ${existingTrip.lockToken}`);
+      return {
+        accepted: false,
+        reason: 'TRIP_LOCKED',
+        message: 'تم قبول الرحلة من سائق آخر',
+      };
+    }
+
+    
+    const trip = await models.Trip.findOneAndUpdate(
+      {
+        $and: [
+          { $or: [{ _id: tripId }, { tripCode: tripId }] },
+          { status: 'pending' },
+          { $or: [
+            { lockToken: { $exists: false } },
+            { lockToken: null },
+          ]},
+        ],
+      },
+      {
+        $set: {
+          status: 'accepted',
+          driverId,
+          driverName,
+          driverEmail,
+          driverPhone,
+          driverPhoto,
+          driverVehicleNumber,
+          driverVehicleType,
+          lockToken,
+          acceptedAt: new Date(),
+          acceptedAtMillis: now,
+          acceptedAtMicros: now * 1000,
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (!trip) {
+      
+      console.log(`❌ Driver ${driverId} failed to accept trip ${tripId} - race condition`);
+      return {
+        accepted: false,
+        reason: 'TRIP_ALREADY_ACCEPTED',
+        message: 'رحلة محجوزة بالفعل من سائق آخر',
+      };
+    }
+
+    console.log(`✅ Driver ${driverId} accepted trip ${tripId} with lock ${lockToken}`);
+
+    return {
+      accepted: true,
+      trip: trip.toObject(),
+      lockToken,
+    };
+
+  } catch (error) {
+    console.error('❌ attemptAcceptTrip error:', error);
+    return {
+      accepted: false,
+      reason: 'ERROR',
+      message: error.message,
+    };
+  }
+}
+
+/**
+ * إلغاء قبول رحلة (في حالة خطأ)
+ */
+async function releaseTrip(tripId, driverId) {
+  try {
+    const trip = await models.Trip.findOneAndUpdate(
+      {
+        $or: [{ _id: tripId }, { tripCode: tripId }],
+        driverId,
+        status: 'accepted',
+      },
+      {
+        $set: {
+          status: 'pending',
+          driverId: null,
+          lockToken: null,
+          acceptedAt: null,
+        },
+      },
+      { new: true }
+    );
+
+    if (trip) {
+      console.log(`🔓 Released trip ${tripId} from driver ${driverId}`);
+    }
+
+    return !!trip;
+
+  } catch (error) {
+    console.error('❌ releaseTrip error:', error);
+    return false;
+  }
+}
+
+/**
+ * Auto-cancel الرحلات pending المنتهية
+ */
+async function cancelExpiredTrips() {
+  try {
+    const now = new Date();
+    
+    
+    const oneMinuteAgo = new Date(now.getTime() - 60 * 1000);
+    
+    const expiredTrips = await models.Trip.find({
+      status: 'pending',
+      createdAt: { $lte: oneMinuteAgo },
+    }).lean();
+    
+    if (expiredTrips.length === 0) return 0;
+    
+    console.log(`⏰ Found ${expiredTrips.length} expired trips (>60s)`);
+    
+    
+    const result = await models.Trip.updateMany(
+      {
+        status: 'pending',
+        createdAt: { $lte: oneMinuteAgo },
+      },
+      {
+        $set: {
+          status: 'cancelled',
+          cancelledBy: 'system',
+          notes: 'انتهى وقت البحث (أكثر من 60 ثانية)',
+          completedAt: now,
+        },
+      }
+    );
+
+    console.log(`⏰ Auto-cancelled ${result.modifiedCount} expired trips`);
+    
+    
+    if (expiredTrips.length > 0) {
+      
+      const codesForRollback = expiredTrips
+        .filter(t => t.discountCode && t.paymentStatus !== 'paid')
+        .map(t => t.discountCode.toUpperCase());
+
+      if (codesForRollback.length > 0) {
+        try {
+          const { DiscountCode } = models;
+          
+          const codeCounts = codesForRollback.reduce((acc, c) => {
+            acc[c] = (acc[c] || 0) + 1; return acc;
+          }, {});
+          await Promise.all(Object.entries(codeCounts).map(([code, count]) =>
+            DiscountCode.updateOne({ code }, { $inc: { currentUses: -count } })
+              .catch(e => console.warn(`[ROLLBACK] ${code}:`, e.message))
+          ));
+          console.log(`↩️ [DISCOUNT ROLLBACK/expired] rolled back ${codesForRollback.length} coupons`);
+        } catch (e) { console.warn('[DISCOUNT ROLLBACK/expired] non-critical:', e.message); }
+      }
+
+      for (const trip of expiredTrips) {
+        const tripId = trip._id.toString();
+        
+        
+        if (trip.nearbyDriverIds && trip.nearbyDriverIds.length > 0) {
+          trip.nearbyDriverIds.forEach(driverId => {
+            global.io.to(driverId).emit('trip_cancelled', { 
+              tripId,
+              reason: 'expired' 
+            });
+            console.log(`📤 Notified driver ${driverId} about expired trip ${tripId}`);
+          });
+        }
+        
+        
+        if (trip.riderId) {
+          global.io.to(trip.riderId).emit('trip_expired', { tripId });
+          console.log(`📤 Notified rider ${trip.riderId} about expired trip ${tripId}`);
+        }
+      }
+    }
+
+    return result.modifiedCount;
+
+  } catch (error) {
+    console.error('❌ cancelExpiredTrips error:', error);
+    return 0;
+  }
+}
+
+/**
+ * تحقق من أن السائق لا يزال يملك الرحلة
+ */
+async function verifyTripOwnership(tripId, driverId) {
+  try {
+    const trip = await models.Trip.findOne({
+      $or: [{ _id: tripId }, { tripCode: tripId }],
+      driverId,
+      status: { $in: ['accepted', 'inProgress'] },
+    }).lean();
+
+    return !!trip;
+
+  } catch (error) {
+    console.error('❌ verifyTripOwnership error:', error);
+    return false;
+  }
+}
+
+module.exports = {
+  attemptAcceptTrip,
+  releaseTrip,
+  cancelExpiredTrips,
+  verifyTripOwnership,
+};

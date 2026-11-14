@@ -1,0 +1,966 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:basra_taksi/services/backend_adapter.dart';
+import 'package:basra_taksi/services/auth/secure_session_service.dart';
+import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
+import 'package:http/http.dart' as http;
+import '../config/backend_config.dart';
+import '../main.dart';
+import '../routes/app_routes.dart';
+
+class BackendService {
+  static final BackendService _instance = BackendService._();
+  factory BackendService() => _instance;
+  BackendService._();
+
+  
+  static bool _isHandling401 = false;
+
+  
+  
+  
+  static Future<void> _handleUnauthorized() async {
+    if (_isHandling401) return;
+    _isHandling401 = true;
+    try {
+      await SecureSessionService.clearAll();
+      await GetStorage().erase();
+    } catch (_) {}
+    _isHandling401 = false;
+
+    if (Get.context != null) {
+      Get.offAllNamed(AppRoutes.USER_TYPE_SELECTION);
+      Get.snackbar(
+        'انتهت الجلسة',
+        'يرجى تسجيل الدخول مرة أخرى',
+        snackPosition: SnackPosition.BOTTOM,
+        duration: const Duration(seconds: 4),
+      );
+    }
+  }
+
+  
+  
+  static void _guard(http.Response response) {
+    if (response.statusCode == 401) throw const _UnauthorizedException();
+  }
+
+  Map<String, String> get _headers => {
+        'Content-Type': 'application/json',
+        'x-api-key': BackendConfig.apiSecret.toString().trim(),
+      };
+
+  Future<Map<String, String>> get _authHeaders async {
+    final jwt = await SecureSessionService.getJwt();
+    return {
+      'Content-Type': 'application/json',
+      'x-api-key': BackendConfig.apiSecret.toString().trim(),
+      if (jwt != null) 'Authorization': 'Bearer $jwt',
+    };
+  }
+
+  Future<Map<String, dynamic>?> firebaseHandshake({
+    required String idToken,
+    String? fcmToken,
+  }) async {
+    return await _retry(() async {
+      final response = await http
+          .post(
+            Uri.parse('${BackendConfig.backendUrl}/api/auth/firebase-login'),
+            headers: _headers,
+            body: jsonEncode({'idToken': idToken, 'fcmToken': fcmToken}),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) return jsonDecode(response.body);
+      if (response.statusCode == 403) {
+        final body = jsonDecode(response.body);
+        throw Exception('BANNED:${body['code'] ?? 'BANNED'}');
+      }
+      return null;
+    });
+  }
+
+  Future<bool> updateFcmToken(String fcmToken) async {
+    return await _retry(() async {
+      final headers = await _authHeaders;
+      final response = await http
+          .patch(
+            Uri.parse('${BackendConfig.backendUrl}/api/auth/fcm'),
+            headers: headers,
+            body: jsonEncode({'fcmToken': fcmToken}),
+          )
+          .timeout(const Duration(seconds: 8));
+      return response.statusCode == 200;
+    }, fallback: false);
+  }
+
+  Future<bool> checkHealth() async {
+    try {
+      final response = await http
+          .get(Uri.parse('${BackendConfig.backendUrl}/health'),
+              headers: _headers)
+          .timeout(const Duration(seconds: 3));
+      return response.statusCode == 200;
+    } catch (e) {
+      logger.e('❌ Server Health Check Failed: $e');
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> getUser(String uid) async {
+    return await _retry(() async {
+      final response = await http.get(
+        Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
+        headers: _headers,
+      );
+      _guard(response);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body)['user'];
+        return _process(data) as Map<String, dynamic>?;
+      }
+      return null;
+    });
+  }
+
+  Future<bool> saveUser(Map<String, dynamic> data) async {
+    final uid = data['uid'] ?? data['id'];
+    if (uid == null) throw Exception('uid مطلوب');
+    return await _retry(() async {
+      data['id'] = uid;
+      final clean = _clean(data);
+      final response = await http
+          .post(
+            Uri.parse('${BackendConfig.backendUrl}/api/users'),
+            headers: _headers,
+            body: jsonEncode(clean),
+          )
+          .timeout(const Duration(seconds: 10));
+      _guard(response);
+      return response.statusCode >= 200 && response.statusCode < 300;
+    }, fallback: false);
+  }
+
+  Future<bool> updateUser(String uid, Map<String, dynamic> updates) async {
+    return await _retry(() async {
+      final clean = _clean(updates);
+      final response = await http
+          .patch(
+            Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
+            headers: _headers,
+            body: jsonEncode(clean),
+          )
+          .timeout(const Duration(seconds: 8));
+      _guard(response);
+      return response.statusCode == 200;
+    }, fallback: false);
+  }
+
+  Future<bool> updateUserLocation(String uid, double lat, double lng) async {
+    return await updateUser(uid, {
+      'lastLocation': {'lat': lat, 'lng': lng},
+      'lastSeen': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<Map<String, dynamic>?> getTrip(String tripId) async {
+    return await getDocument('trips', tripId);
+  }
+
+  Future<Map<String, dynamic>> createTrip(Map<String, dynamic> data) async {
+    return await _retry(() async {
+      final clean = _clean(data);
+      final response = await http
+          .post(
+            Uri.parse('${BackendConfig.backendUrl}/api/trips'),
+            headers: _headers,
+            body: jsonEncode(clean),
+          )
+          .timeout(const Duration(seconds: 10));
+      _guard(response);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return jsonDecode(response.body);
+      }
+      return {'success': false, 'error': 'Server error ${response.statusCode}'};
+    }, fallback: {'success': false, 'error': 'Connection failed'});
+  }
+
+
+  Future<Map<String, dynamic>?> getDocument(
+      String collection, String docId) async {
+    if (collection == 'users') return await getUser(docId);
+    return await _retry(() async {
+      final response = await http.get(
+        Uri.parse(
+            '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
+        headers: _headers,
+      );
+      _guard(response);
+      if (response.statusCode == 200) {
+        final doc = jsonDecode(response.body)['document'];
+        return _process(doc) as Map<String, dynamic>?;
+      }
+      return null;
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getCollection(String collection) async {
+    return await _retry(() async {
+      final response = await http.get(
+        Uri.parse('${BackendConfig.backendUrl}/api/collections/$collection'),
+        headers: _headers,
+      );
+      _guard(response);
+      if (response.statusCode == 200) {
+        final List docs = jsonDecode(response.body)['documents'] ?? [];
+        return docs.map((d) => _process(d) as Map<String, dynamic>).toList();
+      }
+      return [];
+    }, fallback: []);
+  }
+
+  Future<bool> updateDocument(
+      String collection, String docId, Map<String, dynamic> updates) async {
+    if (collection == 'users') return await updateUser(docId, updates);
+
+    try {
+      final clean = _clean(updates);
+      final response = await http
+          .patch(
+            Uri.parse(
+                '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': BackendConfig.apiSecret.toString().trim(),
+            },
+            body: jsonEncode(clean),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      logger.e('❌ خطأ updateDocument: $e');
+      return false;
+    }
+  }
+
+  Future<bool> saveToCollection(String coll, Map<String, dynamic> data) async {
+    return await _retry(() async {
+      final cleanData = _clean(data);
+      final response = await http.post(
+        Uri.parse('${BackendConfig.backendUrl}/api/collections/$coll'),
+        headers: _headers,
+        body: jsonEncode(cleanData),
+      );
+      _guard(response);
+      return response.statusCode >= 200 && response.statusCode < 300;
+    }, fallback: false);
+  }
+
+  Future<bool> saveTrip(Map<String, dynamic> data) =>
+      saveToCollection('trips', data);
+  Future<bool> saveTransaction(Map<String, dynamic> data) =>
+      saveToCollection('transactions', data);
+  Future<bool> saveRating(Map<String, dynamic> data) =>
+      saveToCollection('ratings', data);
+  Future<bool> saveNotification(Map<String, dynamic> data) =>
+      saveToCollection('notifications', data);
+  Future<bool> saveSettings(Map<String, dynamic> data) =>
+      saveToCollection('app_settings', data);
+
+  dynamic _process(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final processed = <String, dynamic>{};
+      data.forEach((k, v) {
+        if (v is String &&
+            (k.toLowerCase().contains('date') ||
+                k.toLowerCase().contains('at'))) {
+          processed[k] = Timestamp.tryParse(v) ?? v;
+        } else {
+          processed[k] = _process(v);
+        }
+      });
+      return processed;
+    } else if (data is List) {
+      return data.map((i) => _process(i)).toList();
+    }
+    return data;
+  }
+
+  Map<String, dynamic> _clean(Map<String, dynamic> data) {
+    final result = <String, dynamic>{};
+    data.forEach((k, v) {
+      if (v == null) return;
+      if (v is DateTime) {
+        result[k] = v.toIso8601String();
+      } else if (v is Timestamp) {
+        result[k] = v.toDate().toIso8601String();
+      } else if (v is Map) {
+        result[k] = _clean(Map<String, dynamic>.from(v));
+      } else if (v is List) {
+        result[k] = v
+            .map((i) => i is Map ? _clean(Map<String, dynamic>.from(i)) : i)
+            .toList();
+      } else if (v is FieldValue) {
+        result[k] = v.value;
+      } else {
+        result[k] = v;
+      }
+    });
+    return result;
+  }
+
+  Future<bool> deleteUser(String uid) async {
+    try {
+      final response = await http.delete(
+        Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
+        headers: {'x-api-key': BackendConfig.apiSecret.toString().trim()},
+      ).timeout(const Duration(seconds: 5));
+
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      logger.e('❌ فشل الحذف: $e');
+      return false;
+    }
+  }
+
+  /// Account self-deletion. Needs a FRESH Firebase ID token: the server only accepts this
+  /// destructive action after a recent sign-in (auth_time).
+  Future<({int status, bool reauthRequired})> deleteAccount(String uid, String idToken) async {
+    try {
+      final response = await http.delete(
+        Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
+        headers: {
+          'x-api-key': BackendConfig.apiSecret.toString().trim(),
+          'Authorization': 'Bearer $idToken',
+        },
+      ).timeout(const Duration(seconds: 20));
+
+      var reauthRequired = false;
+      if (response.statusCode == 401) {
+        try {
+          reauthRequired = jsonDecode(response.body)['code'] == 'REAUTH_REQUIRED';
+        } catch (_) {}
+      }
+      return (status: response.statusCode, reauthRequired: reauthRequired);
+    } catch (e) {
+      logger.e('Account deletion request failed: $e');
+      return (status: 0, reauthRequired: false);
+    }
+  }
+  Future<T> _retry<T>(Future<T> Function() fn, {T? fallback}) async {
+    try {
+      return await fn();
+    } on _UnauthorizedException {
+      unawaited(_handleUnauthorized());
+      if (fallback != null) return fallback;
+      
+      return _emptyFor<T>(fallback);
+    } on SocketException catch (e) {
+      logger.e(
+          '🚨 Connection Refused: تأكد أن السيرفر يعمل والبورت 3000 مفتوح. الخطأ: $e');
+      if (fallback != null) return fallback;
+      rethrow;
+    } catch (e) {
+      logger.e('❌ Backend Error: $e');
+      if (fallback != null) return fallback;
+      rethrow;
+    }
+  }
+
+  T _emptyFor<T>(T? fallback) {
+    if (fallback != null) return fallback;
+    
+    if (T == bool) return false as T;
+    if (T == String) return '' as T;
+    return null as T;
+  }
+
+  Future<List<Map<String, dynamic>>> queryCollection(String collection,
+      {Map<String, dynamic>? filters, int? limit}) async {
+    return await _retry(() async {
+      final response = await http.post(
+        Uri.parse(
+            '${BackendConfig.backendUrl}/api/collections/$collection/query'),
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': BackendConfig.apiSecret.toString().trim()
+        },
+        body: jsonEncode({'filters': filters, 'limit': limit}),
+      );
+      _guard(response);
+      if (response.statusCode == 200) {
+        final List docs = jsonDecode(response.body)['documents'] ?? [];
+        return docs.map((d) => _process(d) as Map<String, dynamic>).toList();
+      }
+      return [];
+    }, fallback: []);
+  }
+
+  Future<bool> deleteDocument(String collection, String docId) async {
+    if (collection == 'users') return await deleteUser(docId);
+
+    try {
+      final response = await http.delete(
+        Uri.parse(
+            '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
+        headers: {'x-api-key': BackendConfig.apiSecret.toString().trim()},
+      ).timeout(const Duration(seconds: 5));
+
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      logger.e('❌ خطأ deleteDocument: $e');
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> activateRushMode(String tripId) async {
+    return await _retry(() async {
+      final response = await http
+          .post(
+            Uri.parse('${BackendConfig.backendUrl}/api/trips/activate-rush'),
+            headers: _headers,
+            body: jsonEncode({'tripId': tripId}),
+          )
+          .timeout(const Duration(seconds: 8));
+      _guard(response);
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+      throw Exception('Failed to activate rush mode: ${response.statusCode}');
+    });
+  }
+
+  Future<Map<String, dynamic>?> updateTripDestination({
+    required String tripId,
+    required Map<String, dynamic> newDestination,
+    List<Map<String, dynamic>>? additionalStops,
+    double? estimatedFare,
+    double? estimatedDistance,
+    int? estimatedDuration,
+    int? newWaitingTime,
+  }) async {
+    return await _retry(() async {
+      final response = await http
+          .post(
+            Uri.parse(
+                '${BackendConfig.backendUrl}/api/trips/update-destination'),
+            headers: _headers,
+            body: jsonEncode({
+              'tripId': tripId,
+              'newDestination': newDestination,
+              'additionalStops': additionalStops,
+              'estimatedFare': estimatedFare,
+              'estimatedDistance': estimatedDistance,
+              'estimatedDuration': estimatedDuration,
+              if (newWaitingTime != null) 'newWaitingTime': newWaitingTime,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      _guard(response);
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+      throw Exception('Failed to update destination: ${response.statusCode}');
+    });
+  }
+
+  Future<Map<String, dynamic>?> approveDriverChanges({
+    required String tripId,
+    required bool approved,
+  }) async {
+    return await _retry(() async {
+      final response = await http
+          .post(
+            Uri.parse(
+                '${BackendConfig.backendUrl}/api/trips/driver-approve-changes'),
+            headers: _headers,
+            body: jsonEncode({
+              'tripId': tripId,
+              'approved': approved,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      _guard(response);
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+      throw Exception('Failed to process approval: ${response.statusCode}');
+    });
+  }
+}
+
+
+class _UnauthorizedException implements Exception {
+  const _UnauthorizedException();
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

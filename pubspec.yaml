@@ -1,0 +1,112 @@
+name: basra_taksi
+description: "A new Flutter project."
+# The following line prevents the package from being accidentally published to
+# pub.dev using `flutter pub publish`. This is preferred for private packages.
+publish_to: "none" # Remove this line if you wish to publish to pub.dev
+
+version: 1.0.0+66 # Updated build number  //2.2.2+60
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # The following adds the Cupertino Icons font to your application.
+  # Use with the CupertinoIcons class for iOS style icons.
+  cupertino_icons: ^1.0.8
+  # State Management
+  get: ^4.6.6
+
+  # Firebase Services
+  firebase_core: ^4.1.1
+  firebase_auth: ^6.1.0
+  firebase_messaging: ^16.0.1
+  # firebase_crashlytics: ^5.0.5
+  sign_in_with_apple: ^7.0.1
+  # cloud_functions removed - not used
+
+  # Maps & Location
+  geocoding: ^4.0.0
+  http: ^1.6.0
+  #  geolocator: ^12.0.0  # أحدث نسخة مستقرة
+  # UI Components
+  cached_network_image: ^3.4.1
+  image_picker: ^1.0.7
+
+  # Utilities
+  get_storage: ^2.1.1
+  intl: ^0.20.2
+  url_launcher: ^6.2.4
+  connectivity_plus: ^7.0.0
+  # upgrader: ^11.3.0  # 🔥 App Update Checker
+  # flutter_native_splash: any
+  # Phone Auth
+
+  # Logging
+  yaml: ^3.1.0
+  share_plus: ^12.0.1
+  
+  # 🔥 WebSocket for Real-time Location (توفير 90% من Firestore)
+  socket_io_client: ^3.1.4
+  app_links: ^7.0.0
+  timeago: ^3.7.0
+  flutter_map_tile_caching: ^10.1.1
+  latlong2: ^0.9.1
+  flutter_map: ^8.2.2
+  device_info_plus: ^12.3.0 # 🔔
+  shared_preferences: ^2.5.3
+  # dart_jsonwebtoken: ^3.3.1
+  # firebase_app_check: ^0.4.1+2
+  flutter_cache_manager: ^3.4.1
+  firebase_crashlytics: ^5.0.5
+  # patrol: ^4.1.0
+  # firebase_remote_config: ^6.1.2
+  geolocator: ^14.0.1
+  audioplayers: ^6.1.0
+  wakelock_plus: ^1.2.10
+  android_intent_plus: ^6.0.0
+  # flutter_image_compress: ^2.3.0
+
+  # shimmer: ^3.0.0
+  # synchronized: ^3.3.0+3
+  # firebase_storage: ^13.0.5
+  path_provider: ^2.1.5
+  logger: ^2.6.2
+  # path: ^1.9.0
+  google_sign_in: 5.4.4 # 🔥 STABLE VERSION - بدون مشاكل
+  webview_flutter: ^4.13.0
+  screenshot: ^3.0.0
+  permission_handler: ^12.0.1
+  package_info_plus: any  # used by app_update_service
+  flutter_local_notifications: ^17.0.0
+  # upgrader: ^12.3.0
+
+  crypto: any
+  http_parser: any
+  flutter_secure_storage: ^9.2.4
+  lottie: ^3.3.3
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # The "flutter_lints" package below contains a set of recommended lints to
+  # encourage good coding practices. The lint set provided by the package is
+  # activated in the `analysis_options.yaml` file located at the root of your
+  # package. See that file for information about deactivating specific lint
+  # rules and activating additional ones.
+  flutter_lints: ^6.0.0
+  # patrol_cli: ^4.0.2
+
+  path: any
+flutter:
+  uses-material-design: true
+  # To add assets to your application, add an assets section, like this:
+  assets:
+    - assets/
+    - assets/images/
+    - assets/images/waze_icon.png
+    - assets/sounds/
+    - assets/sounds/notification.mp3
+    - assets/sounds/message.mp3

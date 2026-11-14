@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">تكسي البصرة</string>
+    
+    <!-- 🔐 شرح الأذونات بالعربي -->
+    <string name="location_permission_title">الوصول إلى الموقع</string>
+    <string name="location_permission_message">نحتاج للوصول إلى موقعك لإظهار موقعك على الخريطة وتتبع الرحلة بشكل دقيق.</string>
+    
+    <string name="background_location_permission_title">الموقع في الخلفية</string>
+    <string name="background_location_permission_message">للحفاظ على دقة تتبع الرحلة حتى عندما يكون التطبيق في الخلفية.</string>
+    
+    <string name="notification_permission_title">الإشعارات</string>
+    <string name="notification_permission_message">لتلقي إشعارات الرحلات الجديدة والتحديثات الهامة.</string>
+    
+    <string name="phone_permission_title">الاتصال الهاتفي</string>
+    <string name="phone_permission_message">للتواصل مع السائق أو الراكب بسهولة.</string>
+    
+    <!-- 🔐 شرح الأذونات بالإنجليزي -->
+    <string name="location_permission_title_en">Location Access</string>
+    <string name="location_permission_message_en">We need access to your location to show your position on the map and track trips accurately.</string>
+    
+    <string name="background_location_permission_title_en">Background Location</string>
+    <string name="background_location_permission_message_en">To maintain accurate trip tracking even when the app is in the background.</string>
+    
+    <string name="notification_permission_title_en">Notifications</string>
+    <string name="notification_permission_message_en">To receive new trip requests and important updates.</string>
+    
+    <string name="phone_permission_title_en">Phone Calls</string>
+    <string name="phone_permission_message_en">To easily communicate with drivers or riders.</string>
+    
+    <!-- 🔗 روابط -->
+    <string name="privacy_policy_url">https://taksi-elbasra.app/privacy</string>
+    <string name="terms_of_service_url">https://taksi-elbasra.app/terms</string>
+    <string name="support_email">support@taksi-elbasra.app</string>
+</resources>

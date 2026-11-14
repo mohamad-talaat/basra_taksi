@@ -1,0 +1,75 @@
+import 'package:basra_taksi/controllers/auth_controller.dart';
+import 'package:basra_taksi/services/backend_adapter.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+class AdminNotificationBadgeWidget extends StatelessWidget {
+  final VoidCallback onTap;
+  final double size;
+  const AdminNotificationBadgeWidget(
+      {super.key,
+      required this.onTap,
+      this.size = 40,
+      this.top,
+      this.left,
+      this.right,
+      this.bottom});
+  final double? top, left, right, bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = Get.find<AuthController>().currentUser.value?.id;
+    return Positioned(
+      top: top,
+      left: left,
+      right: right,
+      bottom: bottom,
+      child: StreamBuilder<QuerySnapshot>(
+        stream: BackendAdapter.instance
+            .collection('adminnotifications')
+            .snapshots(),
+        builder: (context, snapshot) {
+          final unreadCount = snapshot.data?.docs.where((doc) {
+                final data = doc.data();
+                final isForMe =
+                    (data['target'] == 'all' || data['target'] == 'drivers') ||
+                        (data['target'] == 'user' && data['userId'] == userId);
+                return isForMe && !(data['isRead'] ?? false);
+              }).length ??
+              0;
+
+          return GestureDetector(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Container(
+                  width: size,
+                  height: size,
+                  decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: Colors.black26, blurRadius: 8)
+                      ]),
+                  child: Icon(Icons.notifications,
+                      color: unreadCount > 0 ? Colors.orange : Colors.grey),
+                ),
+                if (unreadCount > 0)
+                  Positioned(
+                      right: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                            color: Colors.red, shape: BoxShape.circle),
+                        child: Text(unreadCount > 9 ? '9+' : '$unreadCount',
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 10)),
+                      )),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

@@ -1,0 +1,488 @@
+/**
+ * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ * 🎯 MASTER SOCKET SYSTEM - Pure WebSocket (NO FIREBASE)
+ * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ */
+
+const PureWebSocketNotificationService = require('./websocket_notification_pure');
+const { guardedJoin, guardedJoinTrip } = require('./middleware/socket_guard');
+
+module.exports = function setupMasterSocket(io) {
+  const onlineDrivers = new Map();
+  const onlineRiders = new Map();
+  
+  
+  const notificationService = new PureWebSocketNotificationService(io);
+  
+  io.on('connection', (socket) => {
+    console.log(`🔌 Socket connected: ${socket.id}`);
+    
+    
+    notificationService.setupSocketHandlers(socket);
+    
+    
+    
+    
+    
+    
+    socket.on('register_rider', (data) => {
+      const riderId = typeof data === 'string' ? data : data?.riderId;
+      if (!riderId) return;
+      
+      const riderRoom = `user:${riderId}`;
+      if (!guardedJoin(socket, riderRoom)) return;
+      socket.join('riders');
+      
+      onlineRiders.set(riderId, {
+        socketId: socket.id,
+        room: riderRoom,
+        lastSeen: Date.now(),
+        connectedAt: Date.now()
+      });
+      
+      console.log(`✅ Rider ${riderId} online (Total: ${onlineRiders.size})`);
+      socket.emit('rider_registration_confirmed', { riderId, room: riderRoom, timestamp: Date.now() });
+    });
+    
+    
+socket.on('join_chat', (data) => {
+  const chatId = typeof data === 'string' ? data : data?.chatId;
+  if (chatId) {
+    guardedJoin(socket, `chat:${chatId}`);
+    console.log(`📡 User joined chat room: chat:${chatId}`);
+  }
+});
+    
+    socket.on('register_driver', async (data) => {
+      const driverId = typeof data === 'string' ? data : data?.driverId;
+      if (!driverId) return;
+      const driverRoom = `driver:${driverId}`;
+      const userRoom = `user:${driverId}`;
+      if (!guardedJoin(socket, driverRoom) || !guardedJoin(socket, userRoom)) return;
+      socket.join('drivers');
+      onlineDrivers.set(driverId, {
+        socketId: socket.id,
+        room: driverRoom,
+        lastSeen: Date.now(),
+        connectedAt: Date.now()
+      });
+      
+      try {
+        const { User } = require('./models');
+      
+        await User.updateOne({ uid: driverId }, { $set: { 'additionalData.isOnline': true, lastSeen: new Date() } });
+      } catch (e) { console.error('❌ isOnline update error:', e.message); }
+      console.log(`✅ Driver ${driverId} online (Total: ${onlineDrivers.size})`);
+      socket.emit('driver_registration_confirmed', { driverId, room: driverRoom, timestamp: Date.now() });
+    });
+
+    
+    socket.on('join_user_room', (userId) => {
+      if (userId && typeof userId === 'string') {
+        guardedJoin(socket, `user:${userId}`);
+        console.log(`👥 Socket ${socket.id} joined user:${userId}`);
+      }
+    });
+
+    
+    socket.on('join', (roomName) => {
+      if (roomName && typeof roomName === 'string') {
+        guardedJoin(socket, roomName);
+        console.log(`👥 Socket ${socket.id} joined room: ${roomName}`);
+      }
+    });
+    
+    socket.on('driver_online', (data) => {
+      const driverId = typeof data === 'string' ? data : data?.driverId;
+      if (driverId && onlineDrivers.has(driverId)) {
+        onlineDrivers.get(driverId).lastSeen = Date.now();
+      }
+    });
+  socket.on('driver_offline', async (data) => {
+  const driverId = typeof data === 'string' ? data : data?.driverId;
+  if (driverId) {
+    socket.leave(`driver:${driverId}`);
+    socket.leave('drivers');
+    onlineDrivers.delete(driverId);
+    
+    try {
+      const { User } = require('./models');
+      await User.updateOne({ uid: driverId }, { $set: { 'additionalData.isOnline': false } });
+    } catch (e) { console.error(e); }
+    
+    console.log(`⚪ Driver ${driverId} offline manually`);
+  }
+});
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+      
+    
+    
+    
+    
+    
+    
+
+    
+    
+    
+    
+    
+    
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+
+    
+    
+    
+      
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+      
+    
+      
+    
+    
+    
+    
+    
+    
+    
+    
+      
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+      
+    
+    
+   
+    socket.on('trip_created', async (data) => {
+      const { tripId, nearbyDriverIds } = data;
+      if (!tripId || !nearbyDriverIds?.length) return;
+      try {
+        // NOTE: FCM for new_trip_request is already sent by tripRoutes.js
+        // (via MasterNotificationService.notifyNearbyDrivers) the moment the
+        // HTTP trip-creation endpoint is called. Calling notifyNearbyDrivers
+        // here again would fire a SECOND FCM (with a notification block from
+        // PureWebSocketNotificationService), causing the duplicate bell-icon
+        // notification visible in the Android status bar.
+        // This handler now only forwards the real-time socket event so that
+        // online drivers who are already connected receive the trip data
+        // instantly — no FCM duplication.
+        const { Trip } = require('./models');
+        const trip = await Trip.findById(tripId).lean();
+        if (!trip) return;
+
+        const onlineInSocket = nearbyDriverIds.filter(uid => {
+          const room = io.sockets.adapter.rooms.get(`driver:${uid}`);
+          return room && room.size > 0;
+        });
+        const eligibleIds = onlineInSocket.length > 0 ? onlineInSocket : nearbyDriverIds;
+        console.log(`[trip_created] socket-only emit → ${eligibleIds.length} drivers (no FCM)`);
+
+        // Socket-only: no FCM here
+        eligibleIds.forEach(uid => {
+          io.to(`driver:${uid}`).emit('new_trip_request', {
+            tripId: trip._id.toString(),
+            pickupAddress: trip.pickupLocation?.address,
+            destinationAddress: trip.destinationLocation?.address,
+            fare: trip.fare,
+            distance: trip.distance,
+            estimatedDuration: trip.estimatedDuration || 1,
+            pickupLat: trip.pickupLocation?.lat,
+            pickupLng: trip.pickupLocation?.lng,
+          });
+        });
+      } catch (e) { console.error('❌ trip_created socket error:', e.message); }
+    });
+
+    socket.on('trip_accepted', async (data) => {
+      const { tripId, driverId, riderId, driverName } = data;
+      
+      // Real-time socket delivery to rider
+      io.to(`user:${riderId}`).emit('trip_accepted', data);
+      io.emit('trip_accepted_by_other', { tripId, driverId });
+      
+      // FCM push (data-only, via MasterNotificationService) —
+      // avoid calling PureWebSocketNotificationService which sends FCM
+      // with a notification block and causes duplicates.
+      const notifMaster = require('./notifications_master');
+      await notifMaster.notifyTripStatusUpdate(
+        tripId, 'accepted', riderId, driverName
+      ).catch(e => console.error('notifyTripAccepted error:', e.message));
+      
+      console.log(`✅ Trip ${tripId} accepted by driver ${driverId}`);
+    });
+    
+    socket.on('trip_status_update', async (data) => {
+      const { tripId, status, riderId, driverName } = data;
+      
+      // Real-time socket delivery
+      io.to(`trip:${tripId}`).emit('trip_status_changed', data);
+      io.to(`user:${riderId}`).emit('trip_status_changed', data);
+      
+      // FCM push via MasterNotificationService only (data-only, no duplicates)
+      const notifMaster = require('./notifications_master');
+      await notifMaster.notifyTripStatusUpdate(
+        tripId, status, riderId, driverName
+      ).catch(e => console.error('notifyTripStatus error:', e.message));
+      
+      console.log(`📍 Trip ${tripId} status: ${status}`);
+    });
+    
+    socket.on('trip_cancelled', async (data) => {
+      const { tripId, riderId, driverId, cancelledBy } = data;
+      
+      
+      const targetUserId = cancelledBy === driverId ? riderId : driverId;
+      
+      if (driverId) io.to(`driver:${driverId}`).emit('trip_cancelled', data);
+      if (riderId) io.to(`user:${riderId}`).emit('trip_cancelled', data);
+      io.to(`trip:${tripId}`).emit('trip_cancelled', data);
+      
+      
+      if (targetUserId) {
+        await notificationService.sendToUser(
+          targetUserId,
+          { title: ' الرحلة', body: 'تم إلغاء الرحلة' },
+          { type: 'trip_cancelled', tripId }
+        ).catch(err => console.error('Notification error:', err));
+      }
+      
+      console.log(`❌ Trip ${tripId} cancelled by ${cancelledBy}`);
+    });
+    
+    
+    
+    
+    
+ socket.on('send_chat_message', async (data) => {
+  const { chatId, senderId, receiverId, message, tripId, senderName } = data;
+
+  const payload = {
+    chatId,
+    message: {
+      ...data,
+      timestamp: new Date(),
+      read: false
+    },
+    tripId
+  };
+
+  
+  io.to(`user:${receiverId}`).emit('new_message', payload); 
+  io.to(`chat:${chatId}`).emit('new_message', payload);
+
+io.to('admins').emit('refresh_chat_list', { chatId, tripId });
+      
+      
+      const User = require('./models').User;
+      const receiver = await User.findById(receiverId).select('userType').lean();
+      
+      if (receiver) {
+        await notificationService.notifyChatMessage(
+          receiverId,
+          receiver.userType,
+          senderName || 'مستخدم',
+          message,
+          chatId,
+          tripId
+        );
+      }
+      
+      console.log(`💬 Message ${senderId} → ${receiverId} in chat ${chatId}`);
+    });
+    
+    
+    
+    
+    
+    socket.on('update_location', (data) => {
+      const { tripId, lat, lng, userId, userType } = data;
+      if (tripId && lat && lng) {
+        socket.to(`trip:${tripId}`).emit('location_changed', { 
+          userId, 
+          userType, 
+          lat, 
+          lng, 
+          timestamp: Date.now() 
+        });
+      }
+    });
+    
+    socket.on('join_trip', (data) => {
+      const { tripId } = data;
+      if (tripId) {
+        guardedJoinTrip(socket, tripId, `trip:${tripId}`);
+        console.log(`📍 Socket ${socket.id} joined trip ${tripId}`);
+      }
+    });
+    
+    socket.on('leave_trip', (data) => {
+      const { tripId } = data;
+      if (tripId) {
+        socket.leave(`trip:${tripId}`);
+        console.log(`🚪 Socket ${socket.id} left trip ${tripId}`);
+      }
+    });
+    
+    
+    
+    
+
+socket.on('disconnect', async () => {
+  const { User } = require('./models'); 
+
+  
+  for (const [driverId, info] of onlineDrivers.entries()) {
+    if (info.socketId === socket.id) {
+      onlineDrivers.delete(driverId);
+      console.log(`🚪 Driver ${driverId} disconnected (Socket)`);
+      
+      
+      try {
+        await User.updateOne({ uid: driverId }, { $set: { 'additionalData.isOnline': false } });
+        console.log(`📡 DB: Driver ${driverId} set to Offline`);
+      } catch (e) { console.error('Error updating status on disconnect:', e); }
+      break;
+    }
+  }
+
+  
+  for (const [riderId, info] of onlineRiders.entries()) {
+    if (info.socketId === socket.id) {
+      onlineRiders.delete(riderId);
+      console.log(`🚪 Rider ${riderId} disconnected`);
+      break;
+    }
+  }
+});    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+      
+    
+    
+    
+    
+    
+    
+    
+    
+    
+  });
+  
+  
+  
+  
+  
+  global.getOnlineDrivers = () => {
+    const wsDrivers = notificationService.getOnlineDrivers();
+    const socketDrivers = Array.from(onlineDrivers.keys());
+    return [...new Set([...wsDrivers, ...socketDrivers])];
+  };
+  
+  global.getOnlineRiders = () => {
+    const wsRiders = notificationService.getOnlineRiders();
+    const socketRiders = Array.from(onlineRiders.keys());
+    return [...new Set([...wsRiders, ...socketRiders])];
+  };
+  
+  global.isUserOnline = (userId) => {
+    return notificationService.isUserOnline(userId) || onlineDrivers.has(userId) || onlineRiders.has(userId);
+  };
+  
+  global.broadcastToDrivers = (driverIds, event, data) => {
+    driverIds.forEach(id => {
+      const room = `driver:${id}`;
+      io.to(room).emit(event, data);
+    });
+    console.log(`📤 Broadcasted ${event} to ${driverIds.length} drivers`);
+  };
+  
+  global.broadcastToRiders = (riderIds, event, data) => {
+    riderIds.forEach(id => {
+      const room = `user:${id}`;
+      io.to(room).emit(event, data);
+    });
+    console.log(`📤 Broadcasted ${event} to ${riderIds.length} riders`);
+  };
+  
+  global.notificationService = notificationService;
+  
+  
+  global.getNotificationStats = () => {
+    return {
+      ...notificationService.getStats(),
+      socketDrivers: onlineDrivers.size,
+      socketRiders: onlineRiders.size
+    };
+  };
+  
+  return { io, onlineDrivers, onlineRiders, notificationService };
+};
