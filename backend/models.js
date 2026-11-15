@@ -14,6 +14,8 @@ const UserSchema = new mongoose.Schema({
   profileImage: String,
   fcmToken: { type: String, index: { sparse: true } },
   balance: { type: Number, default: 0 },
+  // idempotency markers for trip payments (last 25 tripIds whose balance effect was applied) - internal, hidden by default
+  paidTrips: { type: [String], select: false, default: undefined },
   
   isActive: { type: Boolean, default: true, index: true },
   isApproved: { type: Boolean, default: false, index: true },
@@ -623,6 +625,8 @@ mongoose.plugin(queryGuard, { deduplicate: true });
 AdminSchema.add({ tokenVersion: { type: Number, default: 0 } });
 // قفل ذري لمنع الدفع المزدوج (Double-spend) على نفس الرحلة
 TripSchema.add({ paymentLock: { type: Boolean, default: false }, paymentLockAt: { type: Date, default: null } });
+// payment plan persisted BEFORE balances move (safe retry after a crash) + paymentState: applying | done
+TripSchema.add({ paymentState: { type: String }, paymentPlan: { type: mongoose.Schema.Types.Mixed, select: false } });
 
 module.exports = {
   Report: mongoose.models.Report || mongoose.model('Report', ReportSchema),

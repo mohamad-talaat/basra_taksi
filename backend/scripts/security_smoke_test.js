@@ -142,6 +142,40 @@ async function call(method, url, { body, headers, raw } = {}) {
   ok('الراكب خُصم مرة واحدة فقط (5000)', rb - rAfter.balance === 5000, rb - rAfter.balance);
   ok('فكة غير منطقية → 400', (await call('POST', '/api/trips/trip1/process-payment', { body: { receivedAmount: 99999999 } })).s === 400);
 
+  console.log('\n[7c] الدفع: إعادة محاولة بعد انقطاع (idempotent) + أعداد صحيحة');
+  const staleAt = new Date(Date.now() - 600000);
+  await models.User.collection.insertMany([
+    // الراكب u3 اتخصم فعلاً (علامة paidTrips موجودة) والسائق لم يُضف له شيء = انقطاع في المنتصف
+    { _id: 'u3', uid: 'u3', userType: 'rider', name: 'R3', balance: 15000, paidTrips: ['trip2'], isDeleted: false, createdAt: now },
+    { _id: 'd2', uid: 'd2', userType: 'driver', name: 'D2', balance: 0, isDeleted: false, createdAt: now },
+    { _id: 'u4', uid: 'u4', userType: 'rider', name: 'R4', balance: 0, isDeleted: false, createdAt: now },
+    { _id: 'd3', uid: 'd3', userType: 'driver', name: 'D3', balance: 0, isDeleted: false, createdAt: now },
+  ]);
+  await models.Trip.collection.insertOne({ _id: 'trip2', tripCode: 'trip2', riderId: 'u3', driverId: 'd2', status: 'in_progress', fare: 5000, originalFare: 5000, discountAmount: 0, paymentMethod: 'wallet', paymentStatus: 'pending',
+    paymentLock: true, paymentLockAt: staleAt, paymentState: 'applying',
+    paymentPlan: { riderDelta: -5000, driverDelta: 4500, received: 0, driverGets: 4500, transactions: [], paymentDetails: { trueOriginalFare: 5000, fareAfterDiscount: 5000, finalFare: 5000, discountAmount: 0, commissionAmount: 500, changeAmount: 0, isCommissionExempt: false } },
+    isDeleted: false, createdAt: now });
+  const rp = await call('POST', '/api/trips/trip2/process-payment', { body: { receivedAmount: 0 } });
+  const u3 = await models.User.collection.findOne({ _id: 'u3' });
+  const d2 = await models.User.collection.findOne({ _id: 'd2' });
+  const t2 = await models.Trip.collection.findOne({ _id: 'trip2' });
+  ok('استئناف الدفع → 200', rp.s === 200, rp);
+  ok('الراكب لم يُخصم مرة ثانية (15000)', u3.balance === 15000, u3.balance);
+  ok('السائق استلم الطرف الناقص مرة واحدة (4500)', d2.balance === 4500, d2.balance);
+  ok('الرحلة paid + state=done + القفل مفكوك', t2.paymentStatus === 'paid' && t2.paymentState === 'done' && t2.paymentLock === false, t2);
+  await call('POST', '/api/trips/trip2/process-payment', { body: { receivedAmount: 0 } });
+  ok('تكرار الطلب بعد الدفع لا يغيّر الأرصدة', (await models.User.collection.findOne({ _id: 'd2' })).balance === 4500);
+  ok('receivedAmount نصي → 400', (await call('POST', '/api/trips/trip2/process-payment', { body: { receivedAmount: 'abc' } })).s === 400);
+
+  await models.Trip.collection.insertOne({ _id: 'trip3', tripCode: 'trip3', riderId: 'u4', driverId: 'd3', status: 'in_progress', fare: 2999.6, originalFare: 2999.6, discountAmount: 0, paymentMethod: 'cash', paymentStatus: 'pending', isDeleted: false, createdAt: now });
+  const rc = await call('POST', '/api/trips/trip3/process-payment', { body: { receivedAmount: 5000.4 } });
+  const u4 = await models.User.collection.findOne({ _id: 'u4' });
+  const d3 = await models.User.collection.findOne({ _id: 'd3' });
+  ok('كاش + فكة → 200', rc.s === 200, rc);
+  ok('أرصدة أعداد صحيحة (راكب +2000 / سائق -2500)', u4.balance === 2000 && d3.balance === -2500 && Number.isInteger(u4.balance) && Number.isInteger(d3.balance), [u4.balance, d3.balance]);
+  ok('علامة paidTrips مخزّنة (idempotency) ومخفية من الـ API', (u4.paidTrips || []).includes('trip3') && !JSON.stringify((await call('GET', '/api/users/u4', { headers: { authorization: 'Bearer ' + userTok('u4') } })).j).includes('paidTrips'));
+  ok('سجل المعاملات بمعرّف حتمي (بلا تكرار)', (await models.Transaction.collection.countDocuments({ tripId: 'trip3' })) === 3 && !!(await models.Transaction.collection.findOne({ _id: 'txn_trip3_0' })));
+
   console.log('\n[7b] سحب الأموال (approve مرتين)');
   await models.WithdrawalRequest.collection.insertOne({ _id: 'w1', userId: 'd1', amount: 100, status: 'pending' });
   await models.User.collection.updateOne({ _id: 'd1' }, { $set: { balance: 1000 } });
@@ -189,6 +223,22 @@ async function call(method, url, { body, headers, raw } = {}) {
   ok('Origin + مفتاح → 401', (await call('GET', '/api/users', { headers: { origin: 'https://dash.example' } })).s === 401);
   const adm2 = await call('POST', '/api/admin/login', { body: { email: 'boss@test.com', password: 'CorrectHorse-Battery9' } });
   ok('Admin JWT → 200', (await call('GET', '/api/users', { headers: { authorization: 'Bearer ' + adm2.j.token } })).s === 200);
+  srv.p.kill();
+
+  console.log('\n[11b] WALLET_ENFORCE_BALANCE=1 (رصيد غير كافٍ)');
+  srv = await startServer({ WALLET_ENFORCE_BALANCE: '1' });
+  await models.User.collection.insertMany([
+    { _id: 'u5', uid: 'u5', userType: 'rider', name: 'R5', balance: 1000, isDeleted: false, createdAt: now },
+    { _id: 'd4', uid: 'd4', userType: 'driver', name: 'D4', balance: 0, isDeleted: false, createdAt: now },
+  ]);
+  await models.Trip.collection.insertOne({ _id: 'trip4', tripCode: 'trip4', riderId: 'u5', driverId: 'd4', status: 'in_progress', fare: 8000, originalFare: 8000, discountAmount: 0, paymentMethod: 'wallet', paymentStatus: 'pending', isDeleted: false, createdAt: now });
+  const ins = await call('POST', '/api/trips/trip4/process-payment', { body: { receivedAmount: 0 } });
+  const t4 = await models.Trip.collection.findOne({ _id: 'trip4' });
+  ok('رصيد غير كافٍ → 409 INSUFFICIENT_BALANCE', ins.s === 409 && ins.j && ins.j.code === 'INSUFFICIENT_BALANCE', ins);
+  ok('لا أرصدة تحرّكت ولا خطة/قفل عالق', (await models.User.collection.findOne({ _id: 'u5' })).balance === 1000 && (await models.User.collection.findOne({ _id: 'd4' })).balance === 0 && t4.paymentLock === false && !t4.paymentPlan && t4.paymentStatus !== 'paid', t4);
+  await models.User.collection.updateOne({ _id: 'u5' }, { $set: { balance: 9000 } });
+  const ok2 = await call('POST', '/api/trips/trip4/process-payment', { body: { receivedAmount: 0 } });
+  ok('بعد الشحن → 200 والخصم 8000 مرة واحدة', ok2.s === 200 && (await models.User.collection.findOne({ _id: 'u5' })).balance === 1000, ok2);
   srv.p.kill();
 
   console.log('\n[12] AUTH_MODE=enforce');

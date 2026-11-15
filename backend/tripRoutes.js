@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const G = require('./middleware/trip_security_guard');
 const { requireUser, requireSelfOrAdmin, bindBodyIdentity, requireActiveUser } = require('./middleware/auth_middleware');
 const { limiters } = require('./middleware/http_hardening');
+const { toIqd, isDupKey, exposed, applyDeltasOnce, insertIgnoreDup } = require('./lib/payment_ledger');
 
 const tripCreationLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -53,15 +54,16 @@ module.exports = (models, io, redisManager, notificationService) => {
     
     const processTripPayment = async (req, res) => {
         const { tripId } = req.params;
-        const { receivedAmount } = req.body;
         const { Trip, User, AppSettings, WalletTransaction, Transaction } = models;
+        // paymentAmountGuard already rejects NaN / negative / > 10M; toIqd forces an integer.
+        const received = toIqd(req.body && req.body.receivedAmount);
         let lockHeld = false;
-        let balancesApplied = false;
+        let trip = null;
 
-        console.log(`[PAYMENT] Starting process for Trip: ${tripId}, Received: ${receivedAmount}`);
+        console.log(`[PAYMENT] Starting process for Trip: ${tripId}, Received: ${received}`);
 
         try {
-            const trip = await Trip.findOne({ _id: tripId });
+            trip = await Trip.findOne({ _id: tripId });
             if (!trip) {
                 console.error(`[PAYMENT ERROR] Trip not found: ${tripId}`);
                 return res.status(404).json({ success: false, error: 'الرحلة غير موجودة' });
@@ -73,15 +75,18 @@ module.exports = (models, io, redisManager, notificationService) => {
             if (!trip.driverId || ['pending', 'cancelled'].includes(trip.status)) {
                 return res.status(409).json({ success: false, error: 'الرحلة غير قابلة للدفع في حالتها الحالية' });
             }
-            // 🔒 قفل ذري: طلبان متزامنان لنفس الرحلة لا يمرّان معاً (يمنع double-spend). القفل ينتهي تلقائياً بعد دقيقتين.
-            const claim = await Trip.updateOne(
+            // 🔒 قفل ذري: طلبان متزامنان لنفس الرحلة لا يمرّان معاً. القفل ينتهي تلقائياً بعد دقيقتين.
+            // يرجع المستند بعد القفل (+ خطة الدفع المحفوظة لو محاولة سابقة انقطعت في المنتصف).
+            const claimed = await Trip.findOneAndUpdate(
                 { _id: tripId, paymentStatus: { $ne: 'paid' },
                   $or: [{ paymentLock: { $ne: true } }, { paymentLockAt: { $lt: new Date(Date.now() - 120000) } }] },
-                { $set: { paymentLock: true, paymentLockAt: new Date() } }
-            );
-            if (!claim.modifiedCount) {
+                { $set: { paymentLock: true, paymentLockAt: new Date() } },
+                { new: true }
+            ).select('+paymentPlan');
+            if (!claimed) {
                 return res.status(409).json({ success: false, error: 'جاري معالجة الدفع لهذه الرحلة' });
             }
+            trip = claimed;
             lockHeld = true;
 
             const [driver, rider, settings] = await Promise.all([
@@ -90,15 +95,14 @@ module.exports = (models, io, redisManager, notificationService) => {
                 AppSettings.findOne({ _id: 'app_pricing' }).lean()
             ]);
 
-            if (!driver) throw new Error('لم يتم العثور على بيانات السائق');
-            if (!rider)  throw new Error('لم يتم العثور على بيانات الراكب');
+            if (!driver) throw exposed('لم يتم العثور على بيانات السائق');
+            if (!rider)  throw exposed('لم يتم العثور على بيانات الراكب');
 
-            
-            const discountAmount    = Number(trip.discountAmount)  || 0;
-            const trueOriginalFare  = Number(trip.originalFare)    || Number(trip.fare) || 0;
-            const fareAfterDiscount = Number(trip.fare)            || 0;
-            const finalFare         = Number(trip.newFare)         || fareAfterDiscount;
-            const received          = Number(receivedAmount)       || 0;
+            // كل المبالغ أعداد صحيحة (IQD) — لا floats في مسار الفلوس
+            const discountAmount    = toIqd(trip.discountAmount);
+            const trueOriginalFare  = toIqd(trip.originalFare) || toIqd(trip.fare);
+            const fareAfterDiscount = toIqd(trip.fare);
+            const finalFare         = toIqd(trip.newFare)      || fareAfterDiscount;
 
             const threshold = settings?.commission?.thresholdIqD  ?? 10000;
             const rateAbove = (settings?.commission?.aboveThreshold ?? 8)  / 100;
@@ -121,24 +125,29 @@ module.exports = (models, io, redisManager, notificationService) => {
                 commissionAmount = Math.round(commissionAmount / 250) * 250;
                 commissionAmount = Math.max(minComm, Math.min(maxComm, commissionAmount));
             }
+            commissionAmount = toIqd(commissionAmount);
 
             console.log(`[PAYMENT] origFare=${trueOriginalFare}, afterDiscount=${fareAfterDiscount}, discount=${discountAmount}, commission=${commissionAmount}`);
 
-            const riderBefore  = Number(rider.balance)  || 0;
-            const driverBefore = Number(driver.balance) || 0;
             const changeAmount = received > finalFare ? received - finalFare : 0;
             if (changeAmount > G.MAX_CHANGE_IQD()) {
                 console.warn(`🚨 [PAYMENT] suspicious change=${changeAmount} trip=${tripId} driver=${trip.driverId}`);
                 await Trip.updateOne({ _id: tripId }, { $set: { paymentLock: false } });
                 return res.status(400).json({ success: false, error: 'قيمة الفكة غير منطقية' });
             }
+            // وضع monitor: نداء بلا JWT يحرّك فكة بين الأرصدة ⇒ يُسجَّل للمراقبة قبل تفعيل enforce
+            if (!req.user && changeAmount > 0) {
+                console.warn(`[PAYMENT-ANON] change=${changeAmount} trip=${tripId} ip=${req.ip}`);
+            }
+
             const transactions = [];
+            let riderDelta = 0;
+            let driverDelta = 0;
 
             if (trip.paymentMethod === 'app' || trip.paymentMethod === 'wallet') {
-                
-                rider.balance  = (Number(rider.balance)  || 0) - fareAfterDiscount;
                 const driverEarnings = trueOriginalFare - commissionAmount;
-                driver.balance = (Number(driver.balance) || 0) + driverEarnings + discountAmount;
+                riderDelta  -= fareAfterDiscount;
+                driverDelta += driverEarnings + discountAmount;
 
                 transactions.push(
                     { userId: trip.riderId,  amount: -fareAfterDiscount,               type: 'trip_payment',           reason: 'trip_payment',           description: `دفع رحلة #${tripId.substring(0,8)} عبر المحفظة` },
@@ -157,9 +166,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                     });
                 }
             } else {
-                
-                const netCashEffect = -commissionAmount + discountAmount;
-                driver.balance = (Number(driver.balance) || 0) + netCashEffect;
+                driverDelta += -commissionAmount + discountAmount;
 
                 if (commissionAmount > 0) {
                     transactions.push({ userId: trip.driverId, amount: -commissionAmount, type: 'commission', reason: 'commission', description: `عمولة كاش رحلة #${tripId.substring(0,8)}` });
@@ -175,8 +182,8 @@ module.exports = (models, io, redisManager, notificationService) => {
                 }
 
                 if (changeAmount > 0) {
-                    driver.balance = (Number(driver.balance) || 0) - changeAmount;
-                    rider.balance  = (Number(rider.balance)  || 0) + changeAmount;
+                    driverDelta -= changeAmount;
+                    riderDelta  += changeAmount;
                     transactions.push(
                         { userId: trip.driverId, amount: -changeAmount, type: 'change_transfer', reason: 'change_transfer', description: `فكة رحلة #${tripId.substring(0,8)} → للراكب` },
                         { userId: trip.riderId,  amount:  changeAmount, type: 'change_received',  reason: 'change_received',  description: `فكة مستلمة رحلة #${tripId.substring(0,8)}` }
@@ -184,86 +191,103 @@ module.exports = (models, io, redisManager, notificationService) => {
                 }
             }
 
-            
-            // ⚠️ TripSchema هو strict:false وحقول الدفع غير معرّفة فيه: trip.paymentStatus = 'paid' (إسناد مباشر) لا يُحفظ أبداً
-            // (وكان حارس "تم الدفع مسبقاً" لا يعمل). لذلك نستعمل trip.set() صراحةً كي تُكتب في MongoDB.
             const driverGets = (trip.paymentMethod === 'app' || trip.paymentMethod === 'wallet')
                 ? (trueOriginalFare - commissionAmount + discountAmount)
                 : (fareAfterDiscount - commissionAmount + discountAmount - changeAmount);
+
+            // 🧾 خطة الدفع تُحفظ على الرحلة *قبل* تحريك أي رصيد (MongoDB standalone = لا transactions).
+            // لو انقطعت العملية في المنتصف، إعادة المحاولة تستعمل نفس الخطة، وعلامات `paidTrips` في كل مستخدم
+            // تمنع تطبيق أي طرف مرتين ⇒ الدفع قابل لإعادة المحاولة بأمان (idempotent).
+            let plan = trip.get('paymentPlan');
+            if (!plan) {
+                plan = {
+                    riderDelta, driverDelta, received, driverGets, transactions,
+                    paymentDetails: {
+                        trueOriginalFare, fareAfterDiscount, finalFare,
+                        discountAmount, commissionAmount, changeAmount,
+                        isCommissionExempt: isExempt,
+                    },
+                    plannedAt: new Date(),
+                };
+                const saved = await Trip.updateOne(
+                    { _id: tripId, paymentPlan: { $exists: false } },
+                    { $set: { paymentPlan: plan, paymentState: 'applying' } }
+                );
+                if (!saved.modifiedCount) {
+                    const stored = await Trip.findById(tripId).select('+paymentPlan').lean();
+                    if (stored?.paymentPlan) plan = stored.paymentPlan;
+                }
+            } else {
+                console.warn(`[PAYMENT-RECOVERY] resuming stored plan | trip=${tripId}`);
+            }
+
+            // شرط الرصيد عند خصم المحفظة: WALLET_ENFORCE_BALANCE=1 (الافتراضي monitor: يسمح ويسجّل بدل ما يكسر العملاء)
+            const enforceFunds = process.env.WALLET_ENFORCE_BALANCE === '1';
+            const riderBefore  = Number(rider.balance) || 0;
+            if (!enforceFunds && plan.riderDelta < 0 && riderBefore + plan.riderDelta < 0) {
+                console.warn(`[PAYMENT-NEGATIVE] rider=${trip.riderId} balance=${riderBefore} debit=${-plan.riderDelta} trip=${tripId}`);
+            }
+
+            const balances = await applyDeltasOnce(User, [
+                { uid: trip.riderId,  delta: plan.riderDelta,  requireFunds: enforceFunds },
+                { uid: trip.driverId, delta: plan.driverDelta },
+            ], tripId);
+            const riderFreshBalance  = balances[trip.riderId]  ?? riderBefore;
+            const driverFreshBalance = balances[trip.driverId] ?? (Number(driver.balance) || 0);
+
+            // ⚠️ TripSchema هو strict:false وحقول الدفع غير معرّفة فيه: الإسناد المباشر لا يُحفظ — نستعمل trip.set() صراحةً.
+            // trip هنا محمَّل بعد القفل (paymentLock=true) فمسحه يُسجَّل كتعديل ويُكتب في DB.
             trip.set({
                 paymentStatus:  'paid',
                 status:         'completed',
-                receivedAmount: received,
-                paymentDetails: {
-                    trueOriginalFare, fareAfterDiscount, finalFare,
-                    discountAmount, commissionAmount, changeAmount,
-                    isCommissionExempt: isExempt,
-                    processedAt: new Date(),
-                },
-                driverGets,
+                receivedAmount: plan.received,
+                paymentDetails: { ...plan.paymentDetails, processedAt: new Date() },
+                driverGets:     plan.driverGets,
+                paymentState:   'done',
+                paymentLock:    false,
             });
-
-            // تحديث الأرصدة بـ $inc ذري (بدل save() الذي يكتب فوق تحديثات متزامنة)
-            const riderDelta  = (Number(rider.balance)  || 0) - riderBefore;
-            const driverDelta = (Number(driver.balance) || 0) - driverBefore;
-            if (![riderDelta, driverDelta].every(Number.isFinite)) throw new Error('Invalid balance delta');
-            const [riderFresh, driverFresh] = await Promise.all([
-                User.findOneAndUpdate({ uid: trip.riderId },  { $inc: { balance: riderDelta } },  { new: true }).select('balance').lean(),
-                User.findOneAndUpdate({ uid: trip.driverId }, { $inc: { balance: driverDelta } }, { new: true }).select('balance').lean(),
-            ]);
-            balancesApplied = true;
-            if (riderFresh)  rider.balance  = riderFresh.balance;
-            if (driverFresh) driver.balance = driverFresh.balance;
-            trip.paymentLock = false;
-            trip.markModified('paymentLock');   // القيمة المحمّلة كانت false ⇒ بدون هذا السطر لا يُكتب مسح القفل في DB
             await trip.save();
+            lockHeld = false;
 
-            
             if (trip.discountCodeId) {
                 const { DiscountCode, DiscountCodeUsage } = models;
                 try {
-                    await DiscountCode?.findOneAndUpdate(
-                        { _id: trip.discountCodeId, $expr: { $lt: ['$currentUses', '$maxUses'] } },
-                        { $inc: { currentUses: 1 } }
-                    );
-
-                    const usageId = `dcu_pay_${trip._id.toString()}_${Date.now()}`;
-                    await DiscountCodeUsage?.create({
-                        _id: usageId,
-                        userId:         trip.riderId.toString(),
-                        codeId:         trip.discountCodeId.toString(),
-                        code:           trip.discountCode || '',
-                        tripId:         trip._id.toString(),
-                        discountAmount: discountAmount,
-                        usedAt:         new Date(),
-                    });
-
-                    console.log(`✅ [PAYMENT] Coupon consumed | couponId=${trip.discountCodeId} | rider=${trip.riderId} | discount=${discountAmount}`);
+                    // _id حتمي ⇒ إعادة تنفيذ الدفع لا تستهلك الكوبون مرتين
+                    let firstTime = true;
+                    try {
+                        await DiscountCodeUsage?.create({
+                            _id: `dcu_pay_${trip._id.toString()}`,
+                            userId:         trip.riderId.toString(),
+                            codeId:         trip.discountCodeId.toString(),
+                            code:           trip.discountCode || '',
+                            tripId:         trip._id.toString(),
+                            discountAmount: plan.paymentDetails.discountAmount,
+                            usedAt:         new Date(),
+                        });
+                    } catch (dupErr) {
+                        if (isDupKey(dupErr)) firstTime = false; else throw dupErr;
+                    }
+                    if (firstTime) {
+                        await DiscountCode?.findOneAndUpdate(
+                            { _id: trip.discountCodeId, $expr: { $lt: ['$currentUses', '$maxUses'] } },
+                            { $inc: { currentUses: 1 } }
+                        );
+                        console.log(`✅ [PAYMENT] Coupon consumed | couponId=${trip.discountCodeId} | rider=${trip.riderId} | discount=${plan.paymentDetails.discountAmount}`);
+                    }
                 } catch (couponErr) {
                     console.warn(`⚠️ [PAYMENT] Coupon consumption failed (non-fatal) | couponId=${trip.discountCodeId} | err=${couponErr.message}`);
                 }
             }
 
-            const driverFreshBalance = driver.balance;
-            const riderFreshBalance  = rider.balance;
+            // سجل المعاملات: _id حتمي (tripId + index) ⇒ لا تكرار عند إعادة المحاولة
+            const txRows = plan.transactions || [];
+            const docsFor = (prefix) => txRows.map((t, i) => ({
+                _id: `${prefix}_${tripId}_${i}`,
+                tripId, status: 'completed', createdAt: new Date(), ...t
+            }));
+            await insertIgnoreDup(Transaction, docsFor('txn'), 'Txn');
+            await insertIgnoreDup(WalletTransaction, docsFor('wt'), 'WalletTxn');
 
-            
-            if (transactions.length > 0) {
-                const stamp = Date.now();
-                const txnDocs = transactions.map((t, i) => ({
-                    _id: `txn_${stamp}_${i}_${Math.random().toString(36).substr(2,5)}`,
-                    tripId, status: 'completed', createdAt: new Date(), ...t
-                }));
-                await Transaction?.insertMany(txnDocs).catch(e => console.warn('[PAYMENT] Txn log failed:', e.message));
-
-                const walletDocs = transactions.map((t, i) => ({
-                    _id: `wt_${stamp}_${i}_${Math.random().toString(36).substr(2,6)}`,
-                    tripId, status: 'completed', createdAt: new Date(), ...t
-                }));
-                await WalletTransaction?.insertMany(walletDocs).catch(e => console.warn('[PAYMENT] WalletTxn log failed:', e.message));
-            }
-
-            
             if (redisManager?.isConnected && redisManager.client && typeof redisManager.client.del === 'function') {
                 await Promise.all([
                     redisManager.client.del(`user:${trip.driverId}`),
@@ -274,15 +298,15 @@ module.exports = (models, io, redisManager, notificationService) => {
                 ]).catch(e => console.warn('[PAYMENT] Redis clear:', e.message));
             }
 
-            
+            const reportedDiscount = plan.paymentDetails.discountAmount;
             if (global.io) {
                 if (trip.driverId) {
                     global.io.to(`user:${trip.driverId}`).emit('balance_updated', {
                         balance: driverFreshBalance,
-                        reason: discountAmount > 0 ? 'discount_reimbursement' : 'trip_payment'
+                        reason: reportedDiscount > 0 ? 'discount_reimbursement' : 'trip_payment'
                     });
                 }
-                if (trip.riderId && (changeAmount > 0 || trip.paymentMethod === 'app' || trip.paymentMethod === 'wallet')) {
+                if (trip.riderId && (plan.paymentDetails.changeAmount > 0 || trip.paymentMethod === 'app' || trip.paymentMethod === 'wallet')) {
                     global.io.to(`user:${trip.riderId}`).emit('balance_updated', {
                         balance: riderFreshBalance,
                         reason: 'trip_payment'
@@ -290,25 +314,38 @@ module.exports = (models, io, redisManager, notificationService) => {
                 }
             }
 
-            console.log(`✅ [PAYMENT] Done | Trip:${tripId} | driver.balance=${driverFreshBalance} | discount_reimbursement=${discountAmount}`);
+            console.log(`✅ [PAYMENT] Done | Trip:${tripId} | driver.balance=${driverFreshBalance} | discount_reimbursement=${reportedDiscount}`);
             res.status(200).json({ success: true, message: 'تمت معالجة الدفع بنجاح' });
 
         } catch (error) {
+            // الرصيد غير كافٍ: يحدث قبل تحريك أي رصيد (الترتيب في applyDeltasOnce) ⇒ نلغي الخطة ونفك القفل بلا تعويض
+            if (error && error.code === 'INSUFFICIENT_FUNDS') {
+                await Trip.updateOne(
+                    { _id: tripId, paymentStatus: { $ne: 'paid' } },
+                    { $set: { paymentLock: false }, $unset: { paymentPlan: 1, paymentState: 1 } }
+                ).catch(e => console.warn('[PAYMENT] unlock failed:', e.message));
+                console.warn(`[PAYMENT] insufficient rider balance | trip=${tripId} rider=${error.uid}`);
+                return res.status(409).json({ success: false, code: 'INSUFFICIENT_BALANCE', error: 'رصيد محفظة الراكب غير كافٍ لإتمام الدفع' });
+            }
             console.error('\n❌❌ [PAYMENT CRITICAL] ─────────────────────────────────────');
             console.error('CRITICAL PAYMENT ROUTE ERROR:', error.stack || error);
             console.error('──────────────────────────────────────────────────\n');
-            if (lockHeld && !balancesApplied) {
-                await Trip.updateOne({ _id: tripId, paymentStatus: { $ne: 'paid' } }, { $set: { paymentLock: false } }).catch(() => {});
+            // فك القفل دائماً: الخطة محفوظة وعلامات paidTrips تجعل إعادة المحاولة آمنة (تُكمل الطرف الناقص فقط)
+            if (lockHeld) {
+                await Trip.updateOne(
+                    { _id: tripId, paymentStatus: { $ne: 'paid' } },
+                    { $set: { paymentLock: false } }
+                ).catch(e => console.warn('[PAYMENT] unlock failed:', e.message));
             }
             res.status(500).json({
                 success: false,
                 message: 'Internal Server Error',
-                error:   error.message,
+                error:   error.expose ? error.message : 'تعذّر إتمام الدفع، حاول مرة أخرى',
             });
         }
     };
 
-    
+
     router.get('/active/:userId', requireSelfOrAdmin('userId'), async (req, res) => {
         try {
             const { userId } = req.params;
