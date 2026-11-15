@@ -156,7 +156,24 @@ socket.on('join_chat', (data) => {
     });
 
     socket.on('trip_accepted', async (data) => {
-      const { tripId, driverId, riderId, driverName } = data;
+      const { tripId, driverId, riderId, driverName } = data || {};
+      if (!tripId || !driverId || !riderId) return;
+      
+      // The relay is only legitimate for a trip the DB really shows as accepted by that driver for that rider:
+      // otherwise any socket client could announce a fake acceptance (or broadcast trip_accepted_by_other).
+      try {
+        const accepted = await require('./models').Trip.findOne({
+          _id: tripId, driverId, riderId,
+          status: { $in: ['accepted', 'driver_arrived', 'in_progress'] },
+        }).select('_id').lean();
+        if (!accepted) {
+          console.warn(`[SOCKET-ACCEPT-REJECTED] trip=${tripId} driver=${driverId} socket=${socket.id}`);
+          return;
+        }
+      } catch (e) {
+        console.error('trip_accepted verify error:', e.message);
+        return;
+      }
       
       // Real-time socket delivery to rider
       io.to(`user:${riderId}`).emit('trip_accepted', data);

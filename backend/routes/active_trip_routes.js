@@ -22,7 +22,7 @@ app.get('/api/trips/active/:riderId', requireSelfOrAdmin('riderId'), async (req,
     const trip = await Promise.race([
       models.Trip.findOne({
         $or: [{ riderId }, { driverId: riderId }],
-        status: { $in: ['pending', 'accepted', 'in_progress'] },
+        status: { $in: ['pending', 'accepted', 'driver_arrived', 'in_progress'] },
       }).sort({ createdAt: -1 }).lean(),
       new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), 5000))
     ]).catch(err => {

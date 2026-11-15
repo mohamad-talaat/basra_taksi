@@ -5,6 +5,7 @@
  */
 
 const models = require('./models');
+const { findOtherActiveTrip, keepClaimOrRelease, BUSY_STATUSES } = require('./lib/trip_accept');
 
 /**
  * محاولة قبول رحلة بشكل آمن (Atomic)
@@ -58,6 +59,13 @@ async function attemptAcceptTrip({
       };
     }
 
+    // One active trip per driver (same guard as REST /accept): pre-check, claim, post-claim re-check.
+    const busy = await findOtherActiveTrip(models.Trip, driverId, existingTrip._id);
+    if (busy) {
+      console.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} other=${busy._id}`);
+      return { accepted: false, reason: 'DRIVER_BUSY', message: 'لديك رحلة نشطة بالفعل' };
+    }
+
     
     const trip = await models.Trip.findOneAndUpdate(
       {
@@ -102,6 +110,11 @@ async function attemptAcceptTrip({
       };
     }
 
+    if (!(await keepClaimOrRelease(models.Trip, trip))) {
+      console.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} concurrent accept released`);
+      return { accepted: false, reason: 'DRIVER_BUSY', message: 'لديك رحلة نشطة بالفعل' };
+    }
+
     console.log(`✅ Driver ${driverId} accepted trip ${tripId} with lock ${lockToken}`);
 
     return {
@@ -115,7 +128,7 @@ async function attemptAcceptTrip({
     return {
       accepted: false,
       reason: 'ERROR',
-      message: error.message,
+      message: 'تعذّر قبول الرحلة',
     };
   }
 }
@@ -251,7 +264,7 @@ async function verifyTripOwnership(tripId, driverId) {
     const trip = await models.Trip.findOne({
       $or: [{ _id: tripId }, { tripCode: tripId }],
       driverId,
-      status: { $in: ['accepted', 'inProgress'] },
+      status: { $in: BUSY_STATUSES }, // was ['accepted','inProgress']: 'in_progress' (the real value) never matched
     }).lean();
 
     return !!trip;

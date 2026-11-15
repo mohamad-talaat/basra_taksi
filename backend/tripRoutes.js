@@ -10,6 +10,7 @@ const AdvancedFeatures = require('./advanced_features');
 const fareCalc = require('./lib/fare_calc');
 const { normalizePaymentMethod, isElectronic } = require('./lib/payment_method');
 const { urgentFeeFromSettings } = require('./lib/trip_rush_routes');
+const { findOtherActiveTrip, keepClaimOrRelease } = require('./lib/trip_accept');
 
 const tripCreationLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -376,18 +377,34 @@ module.exports = (models, io, redisManager, notificationService) => {
     router.post('/:id/accept', limiters.financial, G.partyOrNearby('id'), ...G.acceptGuard, async (req, res) => {
         const { id: tripId } = req.params;
         const { driverId }   = req.body;
+        let ownsLock = false; // only the request that took the in-memory lock may release it
+        const busyReply = (otherId) => {
+            console.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} other=${otherId}`);
+            return res.status(409).json({ error: 'Driver already has an active trip', code: 'DRIVER_BUSY' });
+        };
         try {
             if (TripLock.has(tripId)) return res.status(409).json({ error: 'Trip is being processed' });
             TripLock.set(tripId, { driverId, timestamp: Date.now() });
+            ownsLock = true;
             const driver = await models.User.findOne({ uid: driverId }).lean();
-            if (!driver) throw new Error('Driver not found');
-            if (driver.isApproved === false || driver.isBanned || driver.isSuspended) throw new Error('Driver not eligible');
+            if (!driver) throw exposed('Driver not found');
+            if (driver.isApproved === false || driver.isBanned || driver.isSuspended) throw exposed('Driver not eligible');
+            // One active trip per driver: cheap pre-check, then an atomic claim, then a post-claim re-check (see lib/trip_accept.js).
+            const busy = await findOtherActiveTrip(models.Trip, driverId, tripId);
+            if (busy) return busyReply(busy._id);
             const trip = await models.Trip.findOneAndUpdate(
                 { _id: tripId, status: 'pending' },
                 { $set: { status: 'accepted', driverId, driverName: driver.name, driverPhone: driver.phone, acceptedAt: new Date() } },
                 { new: true }
             );
-            if (!trip) throw new Error('Trip already taken by another driver');
+            if (!trip) throw exposed('Trip already taken by another driver');
+            if (!(await keepClaimOrRelease(models.Trip, trip))) return busyReply('concurrent');
+            if (redisManager?.isConnected && redisManager.client && typeof redisManager.client.del === 'function') {
+                await Promise.all([
+                    redisManager.client.del(`active_trip:${driverId}`),
+                    redisManager.client.del(`active_trip:${trip.riderId}`),
+                ]).catch(e => console.warn('[ACCEPT] Redis clear:', e.message));
+            }
             const fullTrip = await enrichTripData(trip);
             if (global.io) {
                 global.io.to(`user:${trip.riderId}`).emit('trip_accepted', { tripId: trip._id.toString(), driver: fullTrip.driver });
@@ -403,9 +420,9 @@ module.exports = (models, io, redisManager, notificationService) => {
             res.json({ success: true, trip: fullTrip });
         } catch (error) {
             console.error('❌ Acceptance Error:', error);
-            res.status(400).json({ error: error.message });
+            res.status(400).json({ error: error.expose ? error.message : 'Failed to accept trip' });
         } finally {
-            TripLock.delete(tripId);
+            if (ownsLock) TripLock.delete(tripId);
         }
     });
 
