@@ -29,14 +29,15 @@ async function findBestDriver({
   maxDrivers = 10,
 }) {
   try {
-    
+    const safeRadiusKm = Math.min(Math.max(Number(radiusKm) || 10, 1), 25);
     const centerHash = geohash.encode(lat, lng, 6);
     const neighbors = geohash.neighbors(centerHash);
     const searchHashes = [centerHash, ...Object.values(neighbors)];
 
-    
     const now = new Date();
-    const primaryQuery = {
+    const freshSince = new Date(Date.now() - 3 * 60 * 1000); // آخر 3 دقائق
+
+    const baseQuery = {
       userType: 'driver',
       isActive: true,
       isApproved: true,
@@ -46,103 +47,63 @@ async function findBestDriver({
       $or: [{ bannedUntil: { $exists: false } }, { bannedUntil: null }, { bannedUntil: { $lte: now } }],
       'additionalData.isOnline': true,
       'additionalData.isAvailable': true,
-      geohash: { $in: searchHashes },
+      lastLocationUpdate: { $gte: freshSince },
+      ...(isPlusTrip ? { vehicleType: 'plus' } : {}),
     };
 
-    if (isPlusTrip) {
-      primaryQuery.vehicleType = 'plus';
-    }
-
-    let drivers = await models.User.find(primaryQuery)
+    let drivers = await models.User.find({
+      ...baseQuery,
+      geohash: { $in: searchHashes },
+    })
       .select('uid name additionalData vehicleType driverStats')
       .limit(100)
       .lean();
 
-    
+    // لو مفيش في نفس الـ geohash (نطاق ~2 كم)، وسّع البحث لكن بنفس شروط الأونلاين والمتاح
     if (drivers.length === 0) {
-      console.log('⚠️ No online drivers found, searching recently active...');
-      
-      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-      const fallbackQuery = {
-        userType: 'driver',
-        isActive: true,
-        isApproved: true,
-        isBanned: false,
-        isBlocked: false,
-        isSuspended: false,
-        $or: [{ bannedUntil: { $exists: false } }, { bannedUntil: null }, { bannedUntil: { $lte: now } }],
-        lastLocationUpdate: { $gte: tenMinutesAgo },
-        geohash: { $in: searchHashes },
-      };
-
-      if (isPlusTrip) {
-        fallbackQuery.vehicleType = 'plus';
-      }
-
-      drivers = await models.User.find(fallbackQuery)
-        .select('uid name additionalData vehicleType driverStats lastLocationUpdate')
-        .limit(50)
-        .lean();
-      
-      console.log(`🔄 Fallback search found ${drivers.length} recently active drivers`);
-    }
-
-    
-    if (drivers.length === 0) {
-      console.log('⚠️ Expanding search radius to 50km...');
-      
-      const wideQuery = {
-        userType: 'driver',
-        isActive: true,
-        isApproved: true,
-        isBanned: false,
-        isBlocked: false,
-        isSuspended: false,
-        $or: [{ bannedUntil: { $exists: false } }, { bannedUntil: null }, { bannedUntil: { $lte: now } }],
+      drivers = await models.User.find({
+        ...baseQuery,
         'additionalData.currentLat': { $exists: true },
         'additionalData.currentLng': { $exists: true },
-      };
-
-      drivers = await models.User.find(wideQuery)
+      })
         .select('uid name additionalData vehicleType driverStats')
         .limit(200)
         .lean();
-      
-      console.log(`🌍 Wide search found ${drivers.length} total drivers`);
     }
 
-    
+    // استبعاد أي سائق عنده رحلة شغالة حالياً
+    const candidateUids = drivers.map((d) => String(d.uid));
+    const busyUids = candidateUids.length
+      ? await models.Trip.distinct('driverId', {
+          driverId: { $in: candidateUids },
+          status: { $in: ['accepted', 'driver_arrived', 'in_progress', 'picked_up'] },
+        })
+      : [];
+    const busySet = new Set(busyUids.map(String));
+
     const scored = [];
-    
     for (const driver of drivers) {
+      if (busySet.has(String(driver.uid))) continue;
+
       const dLat = driver.additionalData?.currentLat;
       const dLng = driver.additionalData?.currentLng;
-      
       if (!dLat || !dLng) continue;
 
       const distance = calculateDistance(lat, lng, dLat, dLng);
-      if (distance > radiusKm) continue;
+      if (distance > safeRadiusKm) continue;
 
-      
       const stats = driver.driverStats || {};
       const rating = stats.averageRating || 0;
       const acceptanceRate = stats.acceptanceRate || 0;
       const totalTrips = stats.totalTrips || 0;
       const avgResponseTime = stats.avgResponseTimeSec || 999;
 
-      
-      const distanceScore = distance * 10; 
-      const ratingScore = (5 - rating) * 20; 
-      const acceptanceScore = (100 - acceptanceRate) * 0.5; 
-      const responseScore = avgResponseTime / 10; 
-      const experienceBonus = totalTrips > 100 ? -10 : 0; 
-
-      const totalScore = 
-        distanceScore + 
-        ratingScore + 
-        acceptanceScore + 
-        responseScore + 
-        experienceBonus;
+      const totalScore =
+        distance * 10 +
+        (5 - rating) * 20 +
+        (100 - acceptanceRate) * 0.5 +
+        avgResponseTime / 10 +
+        (totalTrips > 100 ? -10 : 0);
 
       scored.push({
         driverId: driver.uid,
@@ -157,16 +118,14 @@ async function findBestDriver({
       });
     }
 
-    
     scored.sort((a, b) => a.score - b.score);
-
     return scored.slice(0, maxDrivers);
-
   } catch (error) {
     console.error('❌ findBestDriver error:', error);
     return [];
   }
 }
+
 
 
 

@@ -3,34 +3,61 @@
 const { createAd, listActiveAds, deleteAd } = require('../ads/ad_service');
 const { adImageFileName, normalizeLinkUrl } = require('../ads/ad_validation');
 
+const VALID_AUDIENCES = new Set(['both', 'rider', 'driver']);
+
+function normalizeAudience(raw, { allowUndefined = true } = {}) {
+  if (raw === undefined || raw === null || raw === '') {
+    return allowUndefined ? { value: 'both' } : { error: 'Invalid target_audience' };
+  }
+  const value = String(raw).trim().toLowerCase();
+  if (!VALID_AUDIENCES.has(value)) {
+    return { error: 'target_audience must be rider, driver, or both' };
+  }
+  return { value };
+}
+
 module.exports = function register(ctx) {
   const { app, requireAdmin, limiters, isSafeId } = ctx;
 
-  const sendActiveAds = async (req, res) => {
+  const sendActiveAds = (forApp) => async (req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
-      res.json({ success: true, ads: await listActiveAds() });
+      let audience;
+      if (forApp && req.query?.audience) {
+        const parsed = normalizeAudience(req.query.audience, { allowUndefined: false });
+        if (parsed.error) return res.status(400).json({ error: parsed.error, ads: [] });
+        audience = parsed.value;
+      }
+      res.json({ success: true, ads: await listActiveAds({ audience }) });
     } catch (e) {
       console.error('[ads] list failed:', e.message);
       res.status(500).json({ error: 'Failed to load ads', ads: [] });
     }
   };
 
-  // Mobile apps (x-api-key enforced by the global /api guard).
-  app.get('/api/ads/active', sendActiveAds);
+  // Mobile apps: /api/ads/active?audience=rider or ?audience=driver
+  app.get('/api/ads/active', sendActiveAds(true));
 
-  app.get('/api/admin/ads', requireAdmin, limiters.bulkRead, sendActiveAds);
+  // Admin: gets all active ads regardless of target_audience
+  app.get('/api/admin/ads', requireAdmin, limiters.bulkRead, sendActiveAds(false));
 
   app.post('/api/admin/ads', requireAdmin, limiters.adminWrite, async (req, res) => {
-    const { image_url: imageUrl, link_url: rawLink } = req.body || {};
+    const { image_url: imageUrl, link_url: rawLink, target_audience: rawAudience } = req.body || {};
     if (!adImageFileName(imageUrl)) {
       return res.status(400).json({ error: 'image_url must be an uploaded ad image' });
     }
     const link = normalizeLinkUrl(rawLink);
     if (link.error) return res.status(400).json({ error: link.error });
 
+    const audience = normalizeAudience(rawAudience);
+    if (audience.error) return res.status(400).json({ error: audience.error });
+
     try {
-      const ad = await createAd({ imageUrl, linkUrl: link.value });
+      const ad = await createAd({
+        imageUrl,
+        linkUrl: link.value,
+        targetAudience: audience.value,
+      });
       res.status(201).json({ success: true, ad });
     } catch (e) {
       console.error('[ads] create failed:', e.message);

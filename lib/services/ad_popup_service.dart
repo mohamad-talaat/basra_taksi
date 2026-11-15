@@ -1,3 +1,6 @@
+
+
+
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/models/ad_model.dart';
 import 'package:basra_taksi/repositories/ads_repository.dart';
@@ -21,16 +24,18 @@ class AdPopupService {
   static BuildContext? _dialogContext;
 
   /// Never throws: a failing ad must not get in the way of the home screen.
+  /// [audience] should be `'rider'` or `'driver'`.
   /// [canShow] is checked right before the dialog opens (e.g. a driver with a live request).
   static Future<void> showIfAvailable(
     BuildContext context, {
+    String? audience,
     bool Function()? canShow,
   }) async {
     if (_isBusy) return;
     _isBusy = true;
     try {
       final shown = _readShownAds();
-      final ad = await _nextUnseenAd(shown);
+      final ad = await _nextUnseenAd(shown, audience: audience);
       if (ad == null || !_isReadyToShow(context, canShow)) return;
 
       if (!await _preloadImage(context, ad.imageUrl)) return;
@@ -71,8 +76,12 @@ class AdPopupService {
     return canShow?.call() ?? true;
   }
 
-  static Future<AdModel?> _nextUnseenAd(Map<String, int> shown) async {
-    final ads = await _repository.fetchActiveAds();
+  static Future<AdModel?> _nextUnseenAd(
+    Map<String, int> shown, {
+    String? audience,
+  }) async {
+    final ads = await _repository.fetchActiveAds(audience: audience);
+
     return ads.where((ad) => !shown.containsKey(ad.id)).firstOrNull;
   }
 

@@ -6,6 +6,7 @@ const G = require('./middleware/trip_security_guard');
 const { requireUser, requireSelfOrAdmin, bindBodyIdentity, requireActiveUser } = require('./middleware/auth_middleware');
 const { limiters } = require('./middleware/http_hardening');
 const { toIqd, isDupKey, exposed, applyDeltasOnce, insertIgnoreDup } = require('./lib/payment_ledger');
+const AdvancedFeatures = require('./advanced_features');
 
 const tripCreationLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -784,6 +785,22 @@ module.exports = (models, io, redisManager, notificationService) => {
                 delete tripBody.discountAmount; delete tripBody.discountCode; delete tripBody.discountCodeId;
                 tripBody.originalFare = baseFare;
             }
+            // Never trust a client-supplied nearbyDriverIds: recompute from live, available drivers.
+            const pickupLat = Number(tripBody.pickupLocation?.lat);
+            const pickupLng = Number(tripBody.pickupLocation?.lng);
+
+            let verifiedNearbyDriverIds = [];
+            if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng)) {
+              const matched = await AdvancedFeatures.findBestDriver({
+                lat: pickupLat,
+                lng: pickupLng,
+                radiusKm: 10,
+                isPlusTrip: Boolean(tripBody.isPlusTrip),
+                maxDrivers: 10,
+              });
+              verifiedNearbyDriverIds = matched.map((d) => String(d.driverId));
+            }
+            tripBody.nearbyDriverIds = verifiedNearbyDriverIds;
             const trip = new models.Trip({
                 ...tripBody,
                 additionalStops: rawStops.slice(0, 1),

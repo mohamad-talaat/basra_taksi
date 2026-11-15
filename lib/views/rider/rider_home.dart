@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/mixins/account_status_mixin.dart';
@@ -254,7 +254,7 @@ class _RiderHomeViewState extends State<RiderHomeView>
       // After the update check, so the two never stack.
       Future.delayed(const Duration(seconds: 4), () {
         if (!_isDisposed && mounted) {
-          AdPopupService.showIfAvailable(context).ignore();
+          AdPopupService.showIfAvailable(context, audience: 'rider').ignore();
         }
       });
     });

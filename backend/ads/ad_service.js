@@ -20,6 +20,7 @@ const toDto = (ad, nowMs = Date.now()) => ({
   id: ad._id,
   image_url: ad.image_url,
   link_url: ad.link_url || null,
+  target_audience: ad.target_audience || 'both',
   created_at: ad.created_at,
   expires_at: ad.expires_at,
   remaining_seconds: Math.max(0, Math.floor((new Date(ad.expires_at).getTime() - nowMs) / 1000)),
@@ -39,12 +40,13 @@ async function removeImageFile(imageUrl) {
   }
 }
 
-async function createAd({ imageUrl, linkUrl }) {
+async function createAd({ imageUrl, linkUrl, targetAudience = 'both' }) {
   const now = new Date();
   const ad = await Ad.create({
     _id: crypto.randomUUID(),
     image_url: imageUrl,
     link_url: linkUrl,
+    target_audience: targetAudience,
     created_at: now,
     expires_at: new Date(now.getTime() + AD_LIFETIME_MS),
   });
@@ -92,11 +94,28 @@ function schedulePurgeOnRead() {
   purgeExpiredAds();
 }
 
-/** Active ads only (expires_at > now). Expired ones are never returned, even before the purge ran. */
-async function listActiveAds() {
+/** Active ads only (expires_at > now). Optionally filtered by audience ('rider' | 'driver'). */
+async function listActiveAds({ audience } = {}) {
   schedulePurgeOnRead();
   const nowMs = Date.now();
-  const ads = await Ad.find({ expires_at: { $gt: new Date(nowMs) } })
+  const query = { expires_at: { $gt: new Date(nowMs) } };
+
+  if (audience === 'rider' || audience === 'driver') {
+    query.$or = [
+      { target_audience: audience },
+      { target_audience: 'both' },
+      { target_audience: { $exists: false } },
+      { target_audience: null },
+    ];
+  } else if (audience === 'both') {
+    query.$or = [
+      { target_audience: 'both' },
+      { target_audience: { $exists: false } },
+      { target_audience: null },
+    ];
+  }
+
+  const ads = await Ad.find(query)
     .sort({ created_at: -1 })
     .limit(MAX_ACTIVE_LISTED)
     .lean();

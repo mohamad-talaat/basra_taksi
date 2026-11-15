@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/main.dart';
@@ -132,6 +132,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
         if (!mounted) return;
         AdPopupService.showIfAvailable(
           context,
+          audience: 'driver',
           canShow: () => driver.tripRequests.isEmpty,
         ).ignore();
       });

@@ -7,6 +7,38 @@ const ERRORS = {
   NOT_PENDING: { status: 400, message: 'لا يمكن تفعيل الاستعجال بعد قبول الرحلة' },
 };
 
+const ACTIVE_HEARTBEAT_WINDOW_MS = 3 * 60 * 1000;
+const ACTIVE_TRIP_STATUSES = ['accepted', 'driver_arrived', 'in_progress', 'picked_up'];
+
+async function filterEligibleDrivers(models, driverIds) {
+  const uniqueIds = [...new Set((driverIds || []).map(String).filter(Boolean))];
+  if (uniqueIds.length === 0) return [];
+
+  const freshSince = new Date(Date.now() - ACTIVE_HEARTBEAT_WINDOW_MS);
+
+  const busyDriverIds = await models.Trip.distinct('driverId', {
+    driverId: { $in: uniqueIds },
+    status: { $in: ACTIVE_TRIP_STATUSES },
+  });
+
+  const onlineDrivers = await models.User.find({
+    uid: { $in: uniqueIds, $nin: busyDriverIds },
+    userType: 'driver',
+    isActive: true,
+    isApproved: true,
+    isBanned: { $ne: true },
+    isBlocked: { $ne: true },
+    isSuspended: { $ne: true },
+    'additionalData.isOnline': true,
+    'additionalData.isAvailable': true,
+    lastLocationUpdate: { $gte: freshSince },
+  })
+    .select('uid')
+    .lean();
+
+  return onlineDrivers.map((d) => String(d.uid));
+}
+
 /** Minimal public view of the trip — safe to broadcast to every nearby driver. */
 function pickRushTrip(trip) {
   return {
@@ -63,18 +95,18 @@ async function activateRush(models, tripId) {
   return { error: 'NOT_PENDING' };
 }
 
-function broadcastRush(trip, payload) {
+function broadcastRush(trip, payload, eligibleDriverIds) {
   if (!global.io) return;
-  (trip.nearbyDriverIds || []).forEach((driverId) => {
+  eligibleDriverIds.forEach((driverId) => {
     global.io.to(`driver:${driverId}`).emit('trip_rush_updated', payload);
   });
   global.io.to(`user:${trip.riderId}`).emit('trip_rush_updated', payload);
 }
 
 /** FCM backup: the socket is not guaranteed to be connected on the driver's device. */
-function pushRushToDrivers(notificationService, trip) {
-  if (!notificationService) return;
-  (trip.nearbyDriverIds || []).forEach((driverId) => {
+function pushRushToDrivers(notificationService, trip, eligibleDriverIds) {
+  if (!notificationService || eligibleDriverIds.length === 0) return;
+  eligibleDriverIds.forEach((driverId) => {
     notificationService.sendToUser(
       driverId,
       { title: '⚡ رحلة مستعجلة', body: 'تم رفع الأجرة - الراكب مستعجل' },
@@ -98,15 +130,17 @@ module.exports = function registerRushRoutes(router, { models, G, notificationSe
       }
 
       const { trip, activated } = result;
-      broadcastRush(trip, buildRushPayload(trip));
-      if (activated) pushRushToDrivers(notificationService, trip);
+      const eligibleDriverIds = await filterEligibleDrivers(models, trip.nearbyDriverIds);
+
+      broadcastRush(trip, buildRushPayload(trip), eligibleDriverIds);
+      if (activated) pushRushToDrivers(notificationService, trip, eligibleDriverIds);
 
       return res.json({
         success: true,
         newFare: trip.fare,
         trip: pickRushTrip(trip),
         alreadyActive: !activated,
-        message: `Rush active, ${(trip.nearbyDriverIds || []).length} drivers notified`,
+        message: `Rush active, ${eligibleDriverIds.length} drivers notified`,
       });
     } catch (error) {
       console.error('Activate rush error:', error);

@@ -7,9 +7,15 @@ class AdsRepository {
   static const Duration _timeout = Duration(seconds: 8);
 
   /// Active ads only (the server filters `expires_at > now`; expired ones are dropped again here).
-  Future<List<AdModel>> fetchActiveAds() async {
+  /// Pass [audience] as `'rider'` or `'driver'` to filter ads for that role.
+  Future<List<AdModel>> fetchActiveAds({String? audience}) async {
+    final baseUri = Uri.parse('${BackendConfig.backendUrl}/api/ads/active');
+    final uri = (audience == 'rider' || audience == 'driver')
+        ? baseUri.replace(queryParameters: {'audience': audience})
+        : baseUri;
+
     final response = await http.get(
-      Uri.parse('${BackendConfig.backendUrl}/api/ads/active'),
+      uri,
       headers: {'x-api-key': BackendConfig.apiSecret.trim()},
     ).timeout(_timeout);
 
