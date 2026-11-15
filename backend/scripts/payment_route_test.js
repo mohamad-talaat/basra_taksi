@@ -140,5 +140,25 @@ const mute = () => { if (process.env.H_DEBUG) return () => {}; const o = { l: co
         const un = mute(); const r = await x.pay('t1', { receivedAmount: 9000000 }); un();
         assert.strictEqual(r.s, 400); assert.strictEqual(x.T.get('t1').paymentLock, false); assert.strictEqual(x.U.get('d').balance, 0);
     });
+    await t('wallet + coupon: driver nets original - commission ONLY (company absorbs the discount), no reimbursement row', async () => {
+        const x = setup({ users: [{ uid: 'r', balance: 20000 }, { uid: 'd', balance: 0 }], trips: [wallet({ paymentMethod: 'app', fare: 4500, originalFare: 5000, discountAmount: 500 })] });
+        const un = mute(); const r = await x.pay('t1'); un();
+        assert.strictEqual(r.s, 200, JSON.stringify(r));
+        assert.strictEqual(x.U.get('r').balance, 15500); assert.strictEqual(x.U.get('d').balance, 4500);
+        assert.ok(!x.log.txn.some((d) => d.type === 'discount_reimbursement'));
+        assert.strictEqual(x.T.get('t1').driverGets, 4500);
+    });
+    await t('cash + coupon: driver is reimbursed the discount (cash in hand = original - discount) so he nets original - commission', async () => {
+        const x = setup({ users: [{ uid: 'r', balance: 0 }, { uid: 'd', balance: 0 }], trips: [wallet({ paymentMethod: 'cash', fare: 4500, originalFare: 5000, discountAmount: 500 })] });
+        const un = mute(); const r = await x.pay('t1', { receivedAmount: 4500 }); un();
+        assert.strictEqual(r.s, 200, JSON.stringify(r));
+        assert.strictEqual(x.U.get('d').balance, 0); assert.strictEqual(x.U.get('r').balance, 0); // -500 commission +500 reimbursement
+        assert.ok(x.log.txn.some((d) => d.type === 'discount_reimbursement'));
+    });
+    await t('unknown paymentMethod on a stored trip is treated as cash (rider wallet untouched)', async () => {
+        const x = setup({ users: [{ uid: 'r', balance: 7000 }, { uid: 'd', balance: 0 }], trips: [wallet({ paymentMethod: 'xyz' })] });
+        const un = mute(); const r = await x.pay('t1', { receivedAmount: 5000 }); un();
+        assert.strictEqual(r.s, 200, JSON.stringify(r)); assert.strictEqual(x.U.get('r').balance, 7000); assert.strictEqual(x.U.get('d').balance, -500);
+    });
     console.log(`\n══ ${pass} passed${process.exitCode ? ' — WITH FAILURES' : ''} ══`);
 })();

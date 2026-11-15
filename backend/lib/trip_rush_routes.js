@@ -65,10 +65,13 @@ function buildRushPayload(trip) {
   };
 }
 
-async function readUrgentFee(models) {
-  const settings = await models.AppSettings.findById('app_pricing').lean();
+function urgentFeeFromSettings(settings) {
   const fee = Number(settings?.surcharges?.urgentMode ?? DEFAULT_URGENT_FEE);
   return Number.isFinite(fee) && fee >= 0 ? fee : DEFAULT_URGENT_FEE;
+}
+
+async function readUrgentFee(models) {
+  return urgentFeeFromSettings(await models.AppSettings.findById('app_pricing').lean());
 }
 
 /**
@@ -154,3 +157,4 @@ module.exports = function registerRushRoutes(router, { models, G, notificationSe
 
 module.exports.buildRushPayload = buildRushPayload;
 module.exports.activateRush = activateRush;
+module.exports.urgentFeeFromSettings = urgentFeeFromSettings;

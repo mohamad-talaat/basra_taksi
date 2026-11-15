@@ -15,6 +15,7 @@ const USER_PRIVILEGED = new Set([
   'role', 'permissions', 'password', 'token',
   'isDeleted', 'deletedAt', 'deletedBy', 'deleteReason',
   'driverStats', 'riderStats',
+  'paidTrips', // payment idempotency markers (lib/payment_ledger.js) - server only
   '_id', 'uid', 'createdAt', 'updatedAt',
 ]);
 
@@ -50,6 +51,10 @@ const TRIP_PROTECTED = new Set([
   'fare', 'originalFare', 'newFare', 'oldFare',
   'discountAmount', 'discountCode', 'discountCodeId', 'promoCode',
   'paymentStatus', 'paymentDetails', 'driverGets', 'receivedAmount',
+  // payment plan/lock: written by processTripPayment only; method: fixed at creation; route-change + rush state:
+  // dedicated endpoints (/update-destination, /driver-approve-changes, /apply-rush)
+  'paymentPlan', 'paymentState', 'paymentLock', 'paymentLockAt', 'paymentMethod',
+  'pendingChanges', 'pendingDestinationChange', 'isRush', 'rushActivatedAt',
   'lockToken', 'isDeleted', 'deletedAt', 'deletedBy', 'deleteReason',
   'createdAt',
 ]);

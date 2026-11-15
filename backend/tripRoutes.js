@@ -7,6 +7,9 @@ const { requireUser, requireSelfOrAdmin, bindBodyIdentity, requireActiveUser } =
 const { limiters } = require('./middleware/http_hardening');
 const { toIqd, isDupKey, exposed, applyDeltasOnce, insertIgnoreDup } = require('./lib/payment_ledger');
 const AdvancedFeatures = require('./advanced_features');
+const fareCalc = require('./lib/fare_calc');
+const { normalizePaymentMethod, isElectronic } = require('./lib/payment_method');
+const { urgentFeeFromSettings } = require('./lib/trip_rush_routes');
 
 const tripCreationLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -145,26 +148,20 @@ module.exports = (models, io, redisManager, notificationService) => {
             let riderDelta = 0;
             let driverDelta = 0;
 
-            if (trip.paymentMethod === 'app' || trip.paymentMethod === 'wallet') {
+            if (normalizePaymentMethod(trip.paymentMethod) === null) {
+                console.warn(`[PAYMENT-METHOD] unknown value "${String(trip.paymentMethod).slice(0, 20)}" on trip=${tripId} treated as cash`);
+            }
+            if (isElectronic(trip.paymentMethod)) {
                 const driverEarnings = trueOriginalFare - commissionAmount;
                 riderDelta  -= fareAfterDiscount;
-                driverDelta += driverEarnings + discountAmount;
+                driverDelta += driverEarnings; // wallet trip: driver nets original - commission; the company absorbs the discount
 
                 transactions.push(
                     { userId: trip.riderId,  amount: -fareAfterDiscount,               type: 'trip_payment',           reason: 'trip_payment',           description: `دفع رحلة #${tripId.substring(0,8)} عبر المحفظة` },
-                    { userId: trip.driverId, amount: driverEarnings + discountAmount,   type: 'trip_earning',           reason: 'trip_earning',            description: `كسب رحلة #${tripId.substring(0,8)}` }
+                    { userId: trip.driverId, amount: driverEarnings,   type: 'trip_earning',           reason: 'trip_earning',            description: `كسب رحلة #${tripId.substring(0,8)}` }
                 );
                 if (commissionAmount > 0) {
                     transactions.push({ userId: trip.driverId, amount: -commissionAmount, type: 'commission', reason: 'commission', description: `عمولة رحلة #${tripId.substring(0,8)}` });
-                }
-                if (discountAmount > 0) {
-                    transactions.push({
-                        userId: trip.driverId,
-                        amount: discountAmount,
-                        type: 'discount_reimbursement',
-                        reason: 'discount_reimbursement',
-                        description: `تعويض خصم رحلة #${tripId.substring(0,8)} (محفظة) — كود: ${trip.discountCode || ''}`
-                    });
                 }
             } else {
                 driverDelta += -commissionAmount + discountAmount;
@@ -192,8 +189,8 @@ module.exports = (models, io, redisManager, notificationService) => {
                 }
             }
 
-            const driverGets = (trip.paymentMethod === 'app' || trip.paymentMethod === 'wallet')
-                ? (trueOriginalFare - commissionAmount + discountAmount)
+            const driverGets = (isElectronic(trip.paymentMethod))
+                ? (trueOriginalFare - commissionAmount)
                 : (fareAfterDiscount - commissionAmount + discountAmount - changeAmount);
 
             // 🧾 خطة الدفع تُحفظ على الرحلة *قبل* تحريك أي رصيد (MongoDB standalone = لا transactions).
@@ -304,10 +301,10 @@ module.exports = (models, io, redisManager, notificationService) => {
                 if (trip.driverId) {
                     global.io.to(`user:${trip.driverId}`).emit('balance_updated', {
                         balance: driverFreshBalance,
-                        reason: reportedDiscount > 0 ? 'discount_reimbursement' : 'trip_payment'
+                        reason: (reportedDiscount > 0 && !isElectronic(trip.paymentMethod)) ? 'discount_reimbursement' : 'trip_payment'
                     });
                 }
-                if (trip.riderId && (plan.paymentDetails.changeAmount > 0 || trip.paymentMethod === 'app' || trip.paymentMethod === 'wallet')) {
+                if (trip.riderId && (plan.paymentDetails.changeAmount > 0 || isElectronic(trip.paymentMethod))) {
                     global.io.to(`user:${trip.riderId}`).emit('balance_updated', {
                         balance: riderFreshBalance,
                         reason: 'trip_payment'
@@ -419,119 +416,165 @@ module.exports = (models, io, redisManager, notificationService) => {
     require('./lib/trip_rush_routes')(router, { models, G, notificationService });
 
     
+    // ── Post-creation route/fare changes: the server is the fare authority (see lib/fare_calc.js) ──
+    const TERMINAL_STATUSES = ['completed', 'cancelled'];
+    // No route/fare change once the trip is over or its payment has started (plan/lock are written by processTripPayment).
+    const isTripLockedForChanges = (trip) =>
+        TERMINAL_STATUSES.includes(trip.status) ||
+        trip.get('paymentStatus') === 'paid' ||
+        trip.get('paymentLock') === true ||
+        !!trip.get('paymentPlan');
+
+    // Authoritative quote for a changed route. Pricing settings unreadable → null (callers keep the current fare).
+    const quoteRouteChange = async (trip, { dest, stops, clientKm, waitingMinutes }) => {
+        let settings;
+        try {
+            settings = await models.AppSettings.findById('app_pricing').lean();
+        } catch (e) {
+            console.warn('[FARE] pricing settings unavailable:', e.message);
+            return null;
+        }
+        return fareCalc.quoteTripFare({
+            settings,
+            pickup: fareCalc.cleanPoint(trip.pickupLocation),
+            dest,
+            stops,
+            clientKm,
+            waitingMinutes,
+            trip: { isPlusTrip: trip.isPlusTrip, isRoundTrip: trip.isRoundTrip, discountAmount: trip.discountAmount, fare: trip.fare },
+            urgentFee: trip.isRush ? urgentFeeFromSettings(settings) : 0,
+        });
+    };
+
     router.post('/driver-approve-changes', G.driverBody(), async (req, res) => {
         try {
             const { tripId, approved } = req.body;
-            const trip = await models.Trip.findOne({ _id: tripId });
+            const trip = await models.Trip.findOne({ _id: tripId }).select('+paymentPlan');
             if (!trip) return res.status(404).json({ success: false, error: 'Trip not found' });
-            if (!trip.pendingChanges) {
+            const pending = trip.pendingChanges;
+            if (!pending) {
                 return res.status(400).json({ success: false, error: 'No pending changes', debug: { tripId, status: trip.status } });
             }
+            if (isTripLockedForChanges(trip)) {
+                return res.status(409).json({ success: false, error: 'Trip can no longer be modified' });
+            }
 
-            if (approved) {
-                trip.fare              = trip.pendingChanges.newFare;
-                trip.distance          = trip.pendingChanges.newDistance;
-                trip.estimatedDuration = trip.pendingChanges.newDuration;
-                trip.waitingTime       = trip.pendingChanges.newWaitingTime ?? trip.waitingTime ?? 0;
-                if (trip.pendingChanges.newAdditionalStops !== undefined) {
-                    trip.additionalStops = trip.pendingChanges.newAdditionalStops;
+            const isApproved = approved === true || approved === 'true';
+            const set = { driverApproved: isApproved, destinationChanged: false, updatedAt: new Date() };
+
+            if (isApproved) {
+                // Re-derive everything at approval time: pendingChanges is stored data, never trusted blindly.
+                const dest = fareCalc.cleanPoint(pending.newDestination) || fareCalc.cleanPoint(trip.destinationLocation);
+                if (!dest) return res.status(409).json({ success: false, error: 'Pending destination is invalid' });
+                const stops = fareCalc.cleanStops(pending.newAdditionalStops);
+                const waitingMinutes = fareCalc.clampWaiting(pending.newWaitingTime ?? trip.waitingTime);
+                const quote = await quoteRouteChange(trip, { dest, stops, clientKm: pending.newDistance, waitingMinutes });
+
+                const storedFare = toIqd(pending.newFare);
+                let newFare = storedFare;
+                if (quote && fareCalc.serverAuthority() && !fareCalc.isWithinTolerance(storedFare, quote.fare)) {
+                    console.warn(`[FARE-CORRECTED] approve trip=${tripId} stored=${storedFare} server=${quote.fare}`);
+                    newFare = quote.fare;
                 }
-                trip.driverApproved      = true;
-                trip.destinationChanged  = false;
-                trip.pendingChanges      = undefined;
-                if (trip.riderId) {
-                    const rider = await models.User.findOne({ uid: trip.riderId }).select('fcmToken').lean();
-                    if (rider?.fcmToken) {
-                        notificationService.sendFCM(rider.fcmToken,
-                            { title: '✅ تم الموافقة', body: 'السائق وافق على التعديلات' },
-                            { type: 'trip_changes_approved', tripId }
-                        ).catch(() => {});
-                    }
-                }
+                newFare = Math.max(newFare, toIqd(trip.fare));
+                if (newFare <= 0) return res.status(409).json({ success: false, error: 'Pending fare is invalid' });
+
+                set.fare = newFare;
+                set.distance = (quote && quote.distanceKm) || pending.newDistance || trip.distance;
+                set.waitingTime = waitingMinutes;
+                if (pending.newDuration) set.estimatedDuration = pending.newDuration;
+                if (pending.newAdditionalStops !== undefined) set.additionalStops = stops;
+                // Payment reads originalFare for commission/driver earnings: keep originalFare = fare + discount.
+                if (toIqd(trip.originalFare) > 0) set.originalFare = newFare + toIqd(trip.discountAmount);
             } else {
-                const old = trip.pendingChanges.oldData;
-                trip.destinationLocation = old.destination;
-                trip.additionalStops     = old.stops;
-                trip.fare                = old.fare;
-                trip.distance            = old.distance;
-                trip.estimatedDuration   = old.duration;
-                trip.driverApproved      = false;
-                trip.destinationChanged  = false;
-                trip.pendingChanges      = undefined;
-                if (trip.riderId) {
-                    const rider = await models.User.findOne({ uid: trip.riderId }).select('fcmToken').lean();
-                    if (rider?.fcmToken) {
-                        notificationService.sendFCM(rider.fcmToken,
-                            { title: '❌ تم الرفض', body: 'السائق رفض التعديلات. تم الرجوع للوجهة الأصلية' },
-                            { type: 'trip_changes_rejected', tripId }
-                        ).catch(() => {});
-                    }
+                // The fare is only ever changed on approval, so a rejection restores route data only.
+                const old = pending.oldData || {};
+                if (fareCalc.cleanPoint(old.destination)) set.destinationLocation = fareCalc.cleanPoint(old.destination);
+                if (old.stops !== undefined) set.additionalStops = fareCalc.cleanStops(old.stops);
+                if (old.waiting !== undefined && old.waiting !== null) set.waitingTime = fareCalc.clampWaiting(old.waiting);
+            }
+
+            // Atomic claim: two concurrent approvals cannot both apply the same pending change.
+            const updated = await models.Trip.findOneAndUpdate(
+                {
+                    _id: tripId,
+                    pendingChanges: { $exists: true, $ne: null },
+                    paymentStatus: { $ne: 'paid' },
+                    paymentLock: { $ne: true },
+                    paymentPlan: { $exists: false },
+                    status: { $nin: TERMINAL_STATUSES },
+                },
+                { $set: set, $unset: { pendingChanges: 1 } },
+                { new: true }
+            );
+            if (!updated) return res.status(409).json({ success: false, error: 'Changes already resolved or trip locked' });
+
+            if (updated.riderId) {
+                const rider = await models.User.findOne({ uid: updated.riderId }).select('fcmToken').lean();
+                if (rider?.fcmToken) {
+                    const message = isApproved
+                        ? { title: '✅ تم الموافقة', body: 'السائق وافق على التعديلات' }
+                        : { title: '❌ تم الرفض', body: 'السائق رفض التعديلات. تم الرجوع للوجهة الأصلية' };
+                    notificationService.sendFCM(rider.fcmToken, message,
+                        { type: isApproved ? 'trip_changes_approved' : 'trip_changes_rejected', tripId }
+                    ).catch(() => {});
                 }
             }
 
-            await trip.save();
-
-            if (global.io && trip.riderId) {
-                global.io.to(`user:${trip.riderId}`).emit('trip_destination_approved', {
-                    tripId: trip._id.toString(), approved,
-                    fare: trip.fare, distance: trip.distance,
-                    estimatedDuration: trip.estimatedDuration,
-                    waitingTime: trip.waitingTime ?? 0,
-                    destinationLocation: trip.destinationLocation,
-                    additionalStops: trip.additionalStops,
+            if (global.io && updated.riderId) {
+                global.io.to(`user:${updated.riderId}`).emit('trip_destination_approved', {
+                    tripId: updated._id.toString(), approved: isApproved,
+                    fare: updated.fare, distance: updated.distance,
+                    estimatedDuration: updated.estimatedDuration,
+                    waitingTime: updated.waitingTime ?? 0,
+                    destinationLocation: updated.destinationLocation,
+                    additionalStops: updated.additionalStops,
                 });
             }
-            res.json({ success: true, approved, trip: trip.toObject(), message: approved ? 'Changes applied' : 'Changes rejected' });
+            res.json({ success: true, approved: isApproved, trip: updated.toObject(), message: isApproved ? 'Changes applied' : 'Changes rejected' });
         } catch (error) {
-            console.error('❌ [APPROVAL] Critical error:', error);
-            res.status(500).json({ success: false, error: error.message });
+            console.error('[APPROVAL] Critical error:', error);
+            res.status(500).json({ success: false, error: 'Failed to process approval' });
         }
     });
 
-    
     router.post('/update-destination', G.riderBody(), async (req, res) => {
         try {
-            const { tripId, newDestination, additionalStops, estimatedFare, estimatedDistance, estimatedDuration, newWaitingTime } = req.body;
-            const sanitizedStops = (additionalStops || []).slice(0, 1);
-            const trip = await models.Trip.findOne({ _id: tripId });
-            if (!trip) return res.status(404).json({ success: false, error: 'Trip not found' });
+            const { tripId, additionalStops, estimatedFare, estimatedDistance, estimatedDuration, newWaitingTime } = req.body;
+            const newDestination = fareCalc.cleanPoint(req.body.newDestination);
+            if (!newDestination) return res.status(400).json({ success: false, error: 'Invalid destination' });
+            const sanitizedStops = fareCalc.cleanStops(additionalStops);
 
-            let finalFare = estimatedFare;
-            if (!finalFare && estimatedDistance) {
-                try {
-                    const settings   = await models.AppSettings.findById('app_pricing').lean();
-                    const perKmRate  = settings?.pricing?.perKmRate          || 750;
-                    const minFare    = settings?.pricing?.minimumFare         || 1500;
-                    const plusFee    = trip.isPlusTrip ? (settings?.surcharges?.plusTrip || 500) : 0;
-                    const roundPct   = settings?.surcharges?.roundTripPercentage || 50;
-                    const waitMins   = (newWaitingTime ?? trip.waitingTime ?? 0);
-                    const waitFee    = waitMins * (settings?.surcharges?.waitingPerMinute || 100);
-                    let routeFare    = estimatedDistance * perKmRate;
-                    (additionalStops || []).forEach((stop, i) => {
-                        const stopNumber = i + 2;
-                        const multiRates = settings?.pricing?.multiStopRates || [];
-                        const rateEntry  = multiRates.find(r => r.stopNumber === stopNumber) || {};
-                        const stopKmRate = rateEntry.perKmRate   ?? perKmRate;
-                        const discPct    = rateEntry.discountPct ?? 0;
-                        let segFare      = (stop.segmentDistanceKm ?? 0) * stopKmRate;
-                        if (discPct > 0) segFare *= (1 - discPct / 100);
-                        routeFare += segFare;
-                    });
-                    if (routeFare < minFare) routeFare = minFare;
-                    if (trip.isRoundTrip) routeFare += routeFare * (roundPct / 100);
-                    let total = routeFare + plusFee + waitFee;
-                    finalFare = Math.ceil(total / 250) * 250;
-                    if (finalFare < minFare) finalFare = minFare;
-                } catch (e) { finalFare = trip.fare; }
+            const trip = await models.Trip.findOne({ _id: tripId }).select('+paymentPlan');
+            if (!trip) return res.status(404).json({ success: false, error: 'Trip not found' });
+            if (isTripLockedForChanges(trip)) {
+                return res.status(409).json({ success: false, error: 'Trip can no longer be modified' });
             }
 
-            finalFare = finalFare || trip.fare;
-            if (finalFare < trip.fare) finalFare = trip.fare;
+            const hasWaiting = newWaitingTime !== undefined && newWaitingTime !== null;
+            const waitingMinutes = fareCalc.clampWaiting(hasWaiting ? newWaitingTime : trip.waitingTime);
+            const quote = await quoteRouteChange(trip, {
+                dest: newDestination, stops: sanitizedStops, clientKm: estimatedDistance, waitingMinutes,
+            });
 
-            const oldData = {
-                destination: { lat: trip.destinationLocation.lat, lng: trip.destinationLocation.lng, address: trip.destinationLocation.address },
+            // The client fare is a hint only: the server price wins (FARE_SERVER_AUTHORITY=0 restores the legacy behaviour).
+            const currentFare = toIqd(trip.fare);
+            const clientFare = toIqd(estimatedFare);
+            let finalFare;
+            if (!quote) finalFare = currentFare;
+            else if (fareCalc.serverAuthority()) finalFare = quote.fare;
+            else finalFare = Math.max(clientFare || quote.fare, currentFare);
+            if (quote && clientFare > 0 && !fareCalc.isWithinTolerance(clientFare, finalFare)) {
+                console.warn(`[FARE-CORRECTED] trip=${tripId} client=${clientFare} server=${finalFare} km=${quote.distanceKm} straight=${quote.straightKm} notes=${quote.notes.join('|') || '-'} rider=${trip.riderId}`);
+            }
+
+            // A second request while one is still pending must not overwrite the ORIGINAL snapshot
+            // (otherwise a rejection would "restore" the unapproved destination).
+            const oldData = (trip.pendingChanges && trip.pendingChanges.oldData) || {
+                destination: { lat: trip.destinationLocation?.lat, lng: trip.destinationLocation?.lng, address: trip.destinationLocation?.address },
                 stops: trip.additionalStops ? [...trip.additionalStops] : [],
-                fare: trip.fare, distance: trip.distance, duration: trip.estimatedDuration
+                fare: trip.fare, distance: trip.distance, duration: trip.estimatedDuration,
+                waiting: trip.waitingTime ?? 0,
             };
 
             trip.destinationLocation   = newDestination;
@@ -540,12 +583,14 @@ module.exports = (models, io, redisManager, notificationService) => {
             trip.destinationChangedAt  = new Date();
             trip.driverApproved        = null;
             trip.pendingChanges = {
-                newFare: finalFare, newDistance: estimatedDistance || trip.distance,
-                newDuration: estimatedDuration || trip.estimatedDuration,
-                newDestination, newWaitingTime: newWaitingTime ?? trip.waitingTime ?? 0,
+                newFare: finalFare,
+                newDistance: (quote && quote.distanceKm) || trip.distance,
+                newDuration: Number(estimatedDuration) > 0 ? Number(estimatedDuration) : trip.estimatedDuration,
+                newDestination,
+                newWaitingTime: hasWaiting ? waitingMinutes : (trip.waitingTime ?? 0),
                 newAdditionalStops: sanitizedStops, oldData
             };
-            if (newWaitingTime !== undefined && newWaitingTime !== null) trip.waitingTime = newWaitingTime;
+            if (hasWaiting) trip.waitingTime = waitingMinutes;
 
             await trip.save();
 
@@ -565,8 +610,8 @@ module.exports = (models, io, redisManager, notificationService) => {
             }
             res.json({ success: true, message: 'Trip updated, waiting for driver approval', newFare: finalFare });
         } catch (error) {
-            console.error('❌ [UPDATE DEST] Critical error:', error);
-            res.status(500).json({ success: false, error: error.message });
+            console.error('[UPDATE DEST] Critical error:', error);
+            res.status(500).json({ success: false, error: 'Failed to update destination' });
         }
     });
 
@@ -801,6 +846,13 @@ module.exports = (models, io, redisManager, notificationService) => {
               verifiedNearbyDriverIds = matched.map((d) => String(d.driverId));
             }
             tripBody.nearbyDriverIds = verifiedNearbyDriverIds;
+
+            // paymentMethod: 'cash' | 'app' ('wallet' is a legacy alias of 'app'); unknown values fall back to cash (logged), never rejected.
+            const normalizedMethod = normalizePaymentMethod(tripBody.paymentMethod);
+            if (normalizedMethod === null) {
+                console.warn(`[PAYMENT-METHOD] unknown value "${String(tripBody.paymentMethod).slice(0, 20)}" coerced to cash rider=${tripBody.riderId}`);
+            }
+            tripBody.paymentMethod = normalizedMethod || 'cash';
             const trip = new models.Trip({
                 ...tripBody,
                 additionalStops: rawStops.slice(0, 1),
@@ -812,8 +864,8 @@ module.exports = (models, io, redisManager, notificationService) => {
             await trip.save();
             console.log('✅ [CREATE TRIP] Saved:', trip._id, '| discountCodeId:', trip.discountCodeId || 'none');
 
-            if (req.body.nearbyDriverIds?.length > 0) {
-                notificationService.notifyNearbyDrivers(req.body.nearbyDriverIds, {
+            if (verifiedNearbyDriverIds.length > 0) {
+                notificationService.notifyNearbyDrivers(verifiedNearbyDriverIds, {
                     tripId:           trip._id.toString(),
                     id:               trip._id.toString(),
                     fare:             trip.fare,
