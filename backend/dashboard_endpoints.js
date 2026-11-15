@@ -19,6 +19,7 @@ async function syncSettingsToFirebase(legacyData) {
 module.exports = (models) => {
   const { requireAdmin } = require('./middleware/auth_middleware');
   const { limiters } = require('./middleware/http_hardening');
+  const { toIqd, applyBalanceOnce } = require('./lib/payment_ledger');
 
   // 🔐 كل مسارات اللوحة تتطلب أدمن (JWT، أو الوضع الانتقالي ADMIN_LEGACY_MODE=origin) — ما عدا قراءة /api/settings (يستخدمها التطبيق)
   router.use(['/api/trips/all-active', '/api/stats', '/api/notifications/cleanup', '/api/coupons', '/api/withdrawals',
@@ -121,32 +122,59 @@ module.exports = (models) => {
     try {
       const { id } = req.params;
       // 🔒 ذري: أول طلب فقط ينقل pending→completed؛ أي تكرار/تزامن يحصل على 409 (يمنع الخصم المزدوج)
-      const wr = await models.WithdrawalRequest.findOneAndUpdate(
+      let wr = await models.WithdrawalRequest.findOneAndUpdate(
         { _id: String(id), status: 'pending' },
-        { status: 'completed', completedAt: new Date() },
+        { $set: { status: 'completed', completedAt: new Date(), approveClaimedAt: new Date() } },
         { new: true }
       );
-      if (!wr) return res.status(409).json({ success: false, error: 'Withdrawal not pending (already processed or not found)' });
+      if (!wr) {
+        // crash recovery: claimed between 1 minute and 6h ago but the balance debit never landed -> finish it (debit is idempotent via a marker;
+        // the 1-minute floor keeps a concurrent double-click from racing the original request)
+        wr = await models.WithdrawalRequest.findOne({
+          _id: String(id), status: 'completed', balanceDeductedAt: { $exists: false },
+          approveClaimedAt: { $gt: new Date(Date.now() - 6 * 3600 * 1000), $lt: new Date(Date.now() - 60 * 1000) },
+        }).lean();
+        if (!wr) return res.status(409).json({ success: false, error: 'Withdrawal not pending (already processed or not found)' });
+        console.warn(`[WITHDRAWAL-RECOVERY] resuming debit id=${id}`);
+      }
 
       // المبلغ والمستخدم من الطلب المخزّن لا من body (يمنع خصم مبلغ/حساب مختلف)
-      const amount = Number(wr.amount ?? req.body.amount);
+      const amount = toIqd(wr.amount ?? (req.body && req.body.amount));
       const userId = String(wr.userId || req.body.userId || '');
       if (!Number.isFinite(amount) || amount <= 0 || !userId) {
         await models.WithdrawalRequest.updateOne({ _id: wr._id }, { status: 'pending', completedAt: null });
         return res.status(400).json({ success: false, error: 'Invalid amount/user' });
       }
-      // الخصم (نفس المنطق القديم: قد يصبح الرصيد سالباً حسب قرار الأدمن) — لكن ذري ومرة واحدة فقط
-      const deducted = await models.User.findOneAndUpdate({ _id: userId }, { $inc: { balance: -amount } }, { new: true }).select('balance').lean();
+      const revertClaim = () => models.WithdrawalRequest.updateOne(
+        { _id: wr._id, status: 'completed', balanceDeductedAt: { $exists: false } },
+        { $set: { status: 'pending', completedAt: null }, $unset: { approveClaimedAt: 1 } }
+      );
+      // debit exactly once (marker wd_<id>) and only if the balance covers it; WITHDRAWAL_ALLOW_NEGATIVE=1 restores the legacy negative-balance behaviour
+      let deducted = null;
+      try {
+        const newBalance = await applyBalanceOnce(models.User, userId, -amount, `wd_${wr._id}`,
+          { requireFunds: process.env.WITHDRAWAL_ALLOW_NEGATIVE !== '1' });
+        deducted = { balance: newBalance };
+      } catch (debitErr) {
+        if (debitErr.code === 'INSUFFICIENT_FUNDS') {
+          await revertClaim();
+          console.warn(`[WITHDRAWAL] insufficient balance id=${id} user=${userId} amount=${amount}`);
+          return res.status(409).json({ success: false, code: 'INSUFFICIENT_BALANCE', error: 'Insufficient balance' });
+        }
+        if (!/^User not found/.test(debitErr.message)) throw debitErr;
+      }
       if (!deducted) {
-        await models.WithdrawalRequest.updateOne({ _id: wr._id }, { status: 'pending', completedAt: null });
+        await revertClaim();
         return res.status(404).json({ success: false, error: 'User not found' });
       }
+      await models.WithdrawalRequest.updateOne({ _id: wr._id }, { $set: { balanceDeductedAt: new Date() } });
       if (Number(deducted.balance) < 0) console.warn(`⚠️ [WITHDRAWAL] negative balance after approval user=${userId} balance=${deducted.balance}`);
       console.log(`💸 [WITHDRAWAL] approved id=${id} user=${userId} amount=${amount} by=${req.admin ? req.admin.email : 'legacy-admin'}`);
 
       res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      console.error('[WITHDRAWAL] approve failed:', error);
+      res.status(500).json({ success: false, error: 'Server Error' });
     }
   });
 
@@ -157,14 +185,15 @@ module.exports = (models) => {
 
       const r = await models.WithdrawalRequest.findOneAndUpdate({ _id: String(id), status: 'pending' }, {
         status: 'rejected',
-        rejectionReason: reason,
+        rejectionReason: typeof reason === 'string' ? reason.slice(0, 500) : '',
         rejectedAt: new Date(),
       });
       if (!r) return res.status(409).json({ success: false, error: 'Withdrawal not pending' });
 
       res.json({ success: true });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      console.error('[WITHDRAWAL] reject failed:', error);
+      res.status(500).json({ success: false, error: 'Server Error' });
     }
   });
 

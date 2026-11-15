@@ -5,6 +5,7 @@ const axios = require('axios');
 const jwt = require('jsonwebtoken');
 const { limiters } = require('./middleware/http_hardening');
 const { requireUser, blocked } = require('./middleware/auth_middleware');
+const { isDupKey, toIqd } = require('./lib/payment_ledger');
 
 const loadConfig = async () => {
   try {
@@ -81,6 +82,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
     console.log('📦 Parsed data:', { amount, orderId, serviceType, redirectUrl, userId });
     
     const amt = Number(amount);
+    const amtIqd = toIqd(amount); // integer IQD only (ZainCash JWT + expected-amount record)
     if (!Number.isFinite(amt) || amt < 250 || amt > 5000000 || typeof orderId !== 'string' || orderId.length > 128 ||
         typeof redirectUrl !== 'string' || redirectUrl.length > 500 || typeof serviceType !== 'string' || serviceType.length > 100) {
       return res.status(400).json({ success: false, message: 'بيانات غير صالحة' });
@@ -117,7 +119,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
       baseUrl: config.baseUrl
     });
     
-    const token = createJWT(config, amount, orderId, serviceType, redirectUrl);
+    const token = createJWT(config, amtIqd, orderId, serviceType, redirectUrl);
     console.log(`✅ JWT created for: ${orderId}`);
     
     console.log('🌐 Calling ZainCash API:', `${config.baseUrl}/transaction/init`);
@@ -140,6 +142,15 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
     if (zaincashResponse.data && zaincashResponse.data.id) {
       const transactionId = zaincashResponse.data.id;
       const paymentUrl = `${config.baseUrl}/transaction/pay?id=${transactionId}`;
+
+      // server-owned expected amount: the webhook must match it (client-written zaincash_transactions docs are NOT trusted)
+      try {
+        await require('./models').AdminAction.updateOne(
+          { _id: `zcexp_${transactionId}` },
+          { $setOnInsert: { adminId: 'zaincash-create', type: 'zaincash_expected', Id: String(orderId), newState: { amount: amtIqd, orderId, uid: req.user ? req.user.uid : null }, timestamp: new Date() } },
+          { upsert: true }
+        );
+      } catch (expErr) { console.warn('[zaincash expected-amount]', expErr.message); }
       
       console.log('✅ Success:', { transactionId, paymentUrl });
       
@@ -182,9 +193,40 @@ router.post('/webhook', async (req, res) => {
       return res.status(400).json({ error: 'Token required' });
     }
     
-    const decoded = jwt.verify(token, config.secretKey);
+    const decoded = jwt.verify(token, config.secretKey, { algorithms: ['HS256'] });
+    const { AdminAction } = require('./models');
+    const zcId = String(decoded.id || '').slice(0, 64);
+    const zcOrderId = String(decoded.orderid || decoded.orderId || '').slice(0, 128);
+    const zcStatus = String(decoded.status || '').slice(0, 32);
+    const zcAmount = Number(decoded.amount);
+
+    if (zcId) {
+      // 1) the signed amount must equal what /create registered for this transaction (no record = legacy transaction: log only)
+      const expected = await AdminAction.findById(`zcexp_${zcId}`).select('newState').lean();
+      const expAmount = expected && expected.newState ? Number(expected.newState.amount) : null;
+      if (expAmount === null) {
+        console.warn(`[ZAINCASH-NO-EXPECTED] id=${zcId} order=${zcOrderId} status=${zcStatus}`);
+      } else if (!Number.isFinite(zcAmount) || Math.round(zcAmount) !== expAmount) {
+        console.warn(`[ZAINCASH-AMOUNT-MISMATCH] id=${zcId} order=${zcOrderId} got=${zcAmount} expected=${expAmount}`);
+        await AdminAction.create({
+          _id: `zcwhbad_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, adminId: 'zaincash-webhook',
+          type: 'zaincash_webhook_amount_mismatch', Id: zcOrderId,
+          newState: { status: zcStatus, id: zcId, amount: zcAmount, expected: expAmount }, timestamp: new Date(),
+        }).catch((e) => console.warn('[zaincash webhook audit]', e.message));
+        return res.status(409).json({ error: 'Amount mismatch' });
+      }
+
+      // 2) replay: exactly one deterministic marker per (transaction, status); a second delivery is a no-op
+      try {
+        await AdminAction.create({ _id: `zcwhseen_${zcId}_${zcStatus}`, adminId: 'zaincash-webhook', type: 'zaincash_webhook_seen', Id: zcOrderId, timestamp: new Date() });
+      } catch (seenErr) {
+        if (!isDupKey(seenErr)) throw seenErr;
+        console.warn(`[ZAINCASH-REPLAY] id=${zcId} status=${zcStatus}`);
+        return res.json({ success: true, data: decoded, replayed: true });
+      }
+    }
     
-    console.log('✅ Webhook:', decoded);
+    console.log('✅ Webhook verified:', { id: zcId, orderId: zcOrderId, status: zcStatus, amount: zcAmount });
     try {
       await require('./models').AdminAction.create({
         _id: `zcwh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, adminId: 'zaincash-webhook',

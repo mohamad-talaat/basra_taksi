@@ -2,6 +2,7 @@
 module.exports = function register(ctx) {
   const { app, security, limiters, requireUser, bindBodyIdentity, models,
     redisManager } = ctx;
+  const { applyBalanceOnce, toIqd } = require('../lib/payment_ledger');
 
 app.use(security.sanitizeInput.bind(security));
 
@@ -14,23 +15,44 @@ app.post('/api/vouchers/redeem', limiters.codeGuess, requireUser, bindBodyIdenti
     const cleanCode = code.toUpperCase().trim();
 
     
-    const voucher = await models.Voucher.findOneAndUpdate(
-      { code: cleanCode, isUsed: false, expiresAt: { $gt: new Date() } },
-      { $set: { isUsed: true, usedBy: userId, usedAt: new Date() } },
+    const claimedAt = new Date();
+    let voucher = await models.Voucher.findOneAndUpdate(
+      { code: cleanCode, isUsed: false, expiresAt: { $gt: claimedAt } },
+      { $set: { isUsed: true, usedBy: userId, usedAt: claimedAt, redeemClaimedAt: claimedAt } },
       { new: true, lean: true }
     );
+    if (!voucher) {
+      // crash recovery: claimed by THIS user between 1 minute and 6h ago but the credit never landed -> finish it (idempotent via balance marker;
+      // the 1-minute floor keeps a concurrent double-tap from racing the original request)
+      voucher = await models.Voucher.findOne({
+        code: cleanCode, isUsed: true, usedBy: userId,
+        redeemClaimedAt: { $gt: new Date(Date.now() - 6 * 3600 * 1000), $lt: new Date(Date.now() - 60 * 1000) }, creditedAt: { $exists: false },
+      }).lean();
+      if (voucher) console.warn(`[VOUCHER-RECOVERY] resuming credit code=${cleanCode} user=${userId}`);
+    }
 
     if (!voucher) return res.status(404).json({ error: 'الكود غير صالح أو مستخدم' });
 
     
-    const user = await models.User.findOneAndUpdate(
-      { uid: userId },
-      { $inc: { balance: voucher.amount } },
-      { new: true, lean: true }
-    );
+    // integer IQD + credited exactly once per voucher code (marker on the user doc), never a raw $inc of a stored float
+    const amountIqd = toIqd(voucher.amount);
+    voucher.amount = amountIqd;
+    const revertClaim = () => models.Voucher.updateOne(
+      { code: cleanCode, usedBy: userId, creditedAt: { $exists: false } },
+      { $set: { isUsed: false }, $unset: { usedBy: 1, usedAt: 1, redeemClaimedAt: 1 } }
+    ).catch((e) => console.warn('[VOUCHER] revert failed:', e.message));
+    let user = null;
+    if (amountIqd > 0) {
+      try {
+        user = { balance: await applyBalanceOnce(models.User, userId, amountIqd, `vch_${cleanCode}`) };
+        await models.Voucher.updateOne({ code: cleanCode }, { $set: { creditedAt: new Date() } });
+      } catch (creditErr) {
+        if (!/^User not found/.test(creditErr.message)) throw creditErr;
+      }
+    }
 
     if (!user) {
-      await models.Voucher.updateOne({ code: cleanCode }, { $set: { isUsed: false } });
+      await revertClaim();
       return res.status(404).json({ error: 'المستخدم غير موجود' });
     }
 
@@ -38,7 +60,7 @@ app.post('/api/vouchers/redeem', limiters.codeGuess, requireUser, bindBodyIdenti
     res.json({
       success: true,
       newBalance: user.balance,
-      amount: voucher.amount,
+      amount: amountIqd,
       message: `تم إضافة ${voucher.amount} د.ع لرصيدك`
     });
 

@@ -3,6 +3,7 @@ const router = express.Router();
 const { DiscountCode, DiscountCodeUsage, Trip } = require('./models');
 const { requireAdmin, requireUser, bindBodyIdentity } = require('./middleware/auth_middleware');
 const { limiters } = require('./middleware/http_hardening');
+const { toIqd, isDupKey } = require('./lib/payment_ledger');
 
 /**
  * 🎫 Discount Codes Routes
@@ -32,9 +33,9 @@ router.post('/create', requireAdmin, limiters.adminWrite, async (req, res) => {
       _id: docId,
       code: cleanCode,
       title: body.title || cleanCode,
-      discountAmount: Number(body.discountAmount),
-      minimumAmount: Number(body.minimumAmount) || 0,
-      maxUses: Number(body.maxUses),
+      discountAmount: toIqd(body.discountAmount),
+      minimumAmount: toIqd(body.minimumAmount),
+      maxUses: Math.max(0, Math.round(Number(body.maxUses)) || 0),
       currentUses: 0,
       usagesPerUser: Number(body.usagesPerUser) || Number(body.usagePerUser) || 1,
       expiryDate: new Date(body.expiryDate),
@@ -51,7 +52,8 @@ router.post('/create', requireAdmin, limiters.adminWrite, async (req, res) => {
     return res.status(201).json({ success: true, id: docId, code: doc });
   } catch (error) {
     console.error('❌ Error creating discount code:', error);
-    return res.status(500).json({ success: false, message: error.message });
+    if (isDupKey(error)) return res.status(409).json({ success: false, message: 'هذا الكود موجود بالفعل' });
+    return res.status(500).json({ success: false, message: 'حدث خطأ في إنشاء الكود' });
   }
 });
 
@@ -188,8 +190,8 @@ router.post('/apply', limiters.codeGuess, requireUser, bindBodyIdentity('userId'
     }
 
     // 🛡️ قيمة الخصم لا تتجاوز قيمة الكوبون المخزّنة (كانت من body مباشرة = خصم مفتوح)
-    const reqAmt = Math.max(Number(discountAmount) || 0, 0);
-    const maxAmt = Number(discountCode.discountAmount) || 0;
+    const reqAmt = Math.max(toIqd(discountAmount), 0);
+    const maxAmt = toIqd(discountCode.discountAmount);
     discountAmount = maxAmt > 0 ? Math.min(reqAmt, maxAmt) : reqAmt;
 
     // 🛡️ الرحلة يجب أن تخص هذا المستخدم
@@ -210,6 +212,12 @@ router.post('/apply', limiters.codeGuess, requireUser, bindBodyIdentity('userId'
     const expiryDate = discountCode.endDate || discountCode.expiryDate;
     if (expiryDate && new Date(expiryDate) < now) {
       return res.status(400).json({ success: false, message: 'كود الخصم منتهي الصلاحية' });
+    }
+
+    // idempotent: same user + trip + code already recorded -> success without consuming another use (double tap / retry)
+    const sameTrip = await DiscountCodeUsage.findOne({ code: cleanCode, userId: String(userId), tripId: String(tripId) }).select('discountAmount').lean();
+    if (sameTrip) {
+      return res.json({ success: true, message: `تم تطبيق خصم ${toIqd(sameTrip.discountAmount)} د.ع` });
     }
 
     const applyPerUserLimit = discountCode.usagesPerUser ?? discountCode.usagePerUser ?? 1;
@@ -235,24 +243,41 @@ router.post('/apply', limiters.codeGuess, requireUser, bindBodyIdentity('userId'
     }
 
     
-    const usageId = `dcu_${Date.now()}_${Math.random().toString(36).substr(2, 8)}`;
+    // single-use race: deterministic per-user slot ids (unique _id) => concurrent applies by the same user can never both win
+    const perUserCap = Number(applyPerUserLimit);
+    const usageSlots = perUserCap > 0
+      ? Array.from({ length: Math.min(Math.floor(perUserCap) || 1, 20) }, (_, k) => `dcu_${discountCode._id}_${userId}_${k + 1}`)
+      : [`dcu_${Date.now()}_${Math.random().toString(36).substr(2, 8)}`];
+    let usageId = null;
     try {
     
-      await DiscountCodeUsage.create({
-        _id: usageId,
-        userId: userId.toString(),
-        codeId: discountCode._id.toString(),
-        code: cleanCode,
-        tripId,
-        discountAmount: Number(discountAmount),
-        usedAt: new Date(),
-      });
+      for (const slot of usageSlots) {
+        try {
+          await DiscountCodeUsage.create({
+            _id: slot,
+            userId: userId.toString(),
+            codeId: discountCode._id.toString(),
+            code: cleanCode,
+            tripId,
+            discountAmount,
+            usedAt: new Date(),
+          });
+          usageId = slot;
+          break;
+        } catch (slotErr) {
+          if (!isDupKey(slotErr)) throw slotErr;
+        }
+      }
+      if (!usageId) {
+        await DiscountCode.updateOne({ _id: discountCode._id }, { $inc: { currentUses: -1 } });
+        return res.status(400).json({ success: false, message: 'لقد استخدمت هذا الكود بالفعل' });
+      }
       console.log(`✅ [DISCOUNT USAGE] recorded: userId=${userId}, code=${cleanCode}, codeId=${discountCode._id}`);
     } catch (usageErr) {
       
       console.error(`❌ [DISCOUNT USAGE] Failed to record usage for ${cleanCode}:`, usageErr.message, usageErr.errors || '');
-      await DiscountCode.updateOne({ _id: discountCode._id }, { $inc: { currentUses: -1 } }).catch(() => {});
-      return res.status(500).json({ success: false, message: `فشل تسجيل استخدام الكود: ${usageErr.message}` });
+      await DiscountCode.updateOne({ _id: discountCode._id }, { $inc: { currentUses: -1 } }).catch((e) => console.warn('[DISCOUNT] use-count rollback failed:', e.message));
+      return res.status(500).json({ success: false, message: `فشل تسجيل استخدام الكود` });
     }
 
     
