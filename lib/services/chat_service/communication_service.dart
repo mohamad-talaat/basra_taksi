@@ -15,8 +15,9 @@ import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 
-const String kBaseUrl = 'http://5.9.160.113:3000/api';
-const String kSocketUrl = 'http://5.9.160.113:3000';
+// Resolved from BackendConfig (HTTPS by default) instead of the raw-IP :3000.
+String get kBaseUrl => BackendConfig.apiBaseUrl;
+String get kSocketUrl => BackendConfig.socketUrl;
 
 class CommunicationService extends GetxService {
   static CommunicationService get to => Get.find();

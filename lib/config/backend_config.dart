@@ -15,14 +15,48 @@ class BackendConfig {
     defaultValue: 'https://5-9-160-113.nip.io',
   );
 
+  // Legacy raw-IP cleartext host (ports :3000 / :8090). Kept reachable on the
+  // VPS for old app versions only; new builds must never talk to it (AUDIT 1.9,
+  // final closure in 4.4).
+  static const String _legacyHost = '5.9.160.113';
+
+  static bool _isLegacyCleartext(String url) {
+    final uri = Uri.tryParse(url);
+    return uri != null && uri.scheme == 'http' && uri.host == _legacyHost;
+  }
+
   static String get backendUrl {
     final saved = _storage.read<String>('backend_url');
-    if (saved != null && saved.isNotEmpty) return saved;
+    // A previous app version may have persisted the raw-IP HTTP url; migrate
+    // it transparently to the HTTPS default instead of keeping cleartext.
+    if (saved != null && saved.isNotEmpty && !_isLegacyCleartext(saved)) {
+      return saved;
+    }
 
     return _defaultVpsUrl;
   }
 
   static String get socketUrl => backendUrl;
+
+  /// REST base (`<backend>/api`) shared by chat and other services.
+  static String get apiBaseUrl => '$backendUrl/api';
+
+  /// Self-hosted OSM tile template, served by nginx at `/tile/` on the HTTPS
+  /// domain (proxied to the tile server on 127.0.0.1:8090).
+  /// Override at build time: `--dart-define=TILE_URL=https://host/tile/{z}/{x}/{y}.png`.
+  static const String _tileUrlEnv =
+      String.fromEnvironment('TILE_URL', defaultValue: '');
+
+  static String get tileUrlTemplate =>
+      _tileUrlEnv.isNotEmpty ? _tileUrlEnv : '$_defaultVpsUrl/tile/{z}/{x}/{y}.png';
+
+  /// Old cleartext tile endpoint. Used only as an automatic runtime fallback if
+  /// the HTTPS `/tile/` route is not live yet (removed in 4.4).
+  static const String legacyTileUrlTemplate =
+      'http://$_legacyHost:8090/tile/{z}/{x}/{y}.png';
+
+  /// True for any raw-IP cleartext tile url (e.g. pushed by remote map config).
+  static bool isLegacyTileUrl(String url) => url.contains('$_legacyHost:8090');
 
   static bool get isBackendEnabled => true;
 

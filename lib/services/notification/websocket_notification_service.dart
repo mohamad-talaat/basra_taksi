@@ -1,3 +1,4 @@
+import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/services/auth/socket_session_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -16,7 +17,8 @@ class WebSocketNotificationService extends GetxService {
   IO.Socket? _socket;
   SocketSessionAuth? _socketAuth;
   Timer? _heartbeatTimer;
-  final String serverUrl = 'http://5.9.160.113:3000';
+  // HTTPS via nginx (BackendConfig), not the raw-IP :3000.
+  String get serverUrl => BackendConfig.socketUrl;
 
   final RxBool isConnected = false.obs;
   final RxList<Map<String, dynamic>> pendingNotifications =

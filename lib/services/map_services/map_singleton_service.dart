@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/services/map_services/map_config_sync.dart';
 import 'package:basra_taksi/services/map_services/map_key_cache.dart';
 import 'package:flutter/material.dart';
@@ -23,8 +24,23 @@ class MapTilerKeyManager {
   static String _mapTilerBaseUrl =
       'https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png';
 
-  // Private self-hosted OSM tile server (VPS) — no subdomains, direct tile path.
-  static String _osmUrl = 'http://5.9.160.113:8090/tile/{z}/{x}/{y}.png';
+  // Private self-hosted OSM tile server (VPS), served over HTTPS by nginx at
+  // /tile/ (AUDIT 1.9). The raw-IP :8090 url is only a runtime fallback.
+  static String _osmUrl = BackendConfig.tileUrlTemplate;
+  static bool _legacyTileFallbackActive = false;
+
+  /// Switches to the old cleartext tile endpoint once (until next resetToOSM).
+  /// Returns true only if the switch actually happened.
+  static bool tryLegacyTileFallback() {
+    if (_legacyTileFallbackActive) return false;
+    _legacyTileFallbackActive = true;
+    _osmUrl = BackendConfig.legacyTileUrlTemplate;
+    return true;
+  }
+
+  static String get _privateTileUrl => _legacyTileFallbackActive
+      ? BackendConfig.legacyTileUrlTemplate
+      : BackendConfig.tileUrlTemplate;
 
   static Future<void> initialize() async {
     if (_isInitialized) return;
@@ -50,8 +66,11 @@ class MapTilerKeyManager {
     if (mapTilerUrl != null) _mapTilerBaseUrl = mapTilerUrl;
 
     if (osmUrl != null) {
-      if (osmUrl.contains('api.maptiler.com')) {
-        _osmUrl = 'http://5.9.160.113:8090/tile/{z}/{x}/{y}.png';
+      // MapTiler urls and remote-config raw-IP cleartext urls are routed to the
+      // private HTTPS tile endpoint.
+      if (osmUrl.contains('api.maptiler.com') ||
+          BackendConfig.isLegacyTileUrl(osmUrl)) {
+        _osmUrl = _privateTileUrl;
       } else {
         _osmUrl = osmUrl;
       }
@@ -126,7 +145,8 @@ class MapTilerKeyManager {
   static String getOsmUrl() => _osmUrl;
 
   static void resetToOSM() {
-    _osmUrl = 'http://5.9.160.113:8090/tile/{z}/{x}/{y}.png';
+    _legacyTileFallbackActive = false;
+    _osmUrl = BackendConfig.tileUrlTemplate;
   }
 
   static Map<String, dynamic> getStatus() => {
@@ -158,6 +178,8 @@ class MapService extends GetxService {
 
   int _consecutiveFailures = 0;
   static const int _maxConsecutiveFailures = 3;
+  int _privateTileFailures = 0;
+  static const int _maxPrivateTileFailures = 8;
 
   @override
   Future<void> onInit() async {
@@ -342,13 +364,21 @@ class MapService extends GetxService {
                       const Duration(milliseconds: 200), forceMapUpdate);
                 }
               } else if (!useMapTiler) {
-                // Private VPS tile server failure — was silently swallowed before.
-                // Log the real reason (connection refused/ATS block/404/etc.)
-                // so it shows up instead of a blank map with no clue why.
+                // Private VPS tile server failure — log the real reason
+                // (connection refused/TLS/404/etc.) instead of a blank map.
                 logger.e(
                   '❌ فشل تحميل بلاطة من السيرفر الخاص | z=${tile.coordinates.z} '
                   'x=${tile.coordinates.x} y=${tile.coordinates.y} | URL: $urlTemplate | error: $error',
                 );
+                // Safety net until nginx /tile/ is confirmed live: after repeated
+                // failures fall back once to the legacy cleartext endpoint.
+                _privateTileFailures++;
+                if (_privateTileFailures >= _maxPrivateTileFailures &&
+                    MapTilerKeyManager.tryLegacyTileFallback()) {
+                  _privateTileFailures = 0;
+                  logger.w('⚠️ HTTPS tiles failing — using legacy tile URL');
+                  Future.microtask(_currentSource.refresh);
+                }
               }
             },
           ),
