@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/models/ad_model.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:http/http.dart' as http;
 
 class AdsRepository {
@@ -16,7 +17,7 @@ class AdsRepository {
 
     final response = await http.get(
       uri,
-      headers: {'x-api-key': BackendConfig.apiSecret.trim()},
+      headers: await SessionAuth.headers(json: false),
     ).timeout(_timeout);
 
     if (response.statusCode != 200) {

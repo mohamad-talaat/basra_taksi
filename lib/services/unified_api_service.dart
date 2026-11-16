@@ -6,12 +6,12 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as client;
 import '../config/backend_config.dart';
 import '../main.dart';
+import 'auth/session_auth.dart';
 
 class UnifiedApiService extends GetxService {
   static UnifiedApiService get to => Get.find<UnifiedApiService>();
 
   final _baseUrl = BackendConfig.backendUrl;
-  final _apiKey = BackendConfig.apiSecret;
 
   final isHealthy = true.obs;
   Timer? _healthTimer;
@@ -32,10 +32,7 @@ class UnifiedApiService extends GetxService {
     try {
       final response = await client.patch(
         Uri.parse('$_baseUrl/api/trips/$tripId/edit-location'),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': _apiKey.trim(),
-        },
+        headers: await SessionAuth.headers(),
         body: json.encode({
           'pickupLocation': pickupLocation?.toMap(),
           'destinationLocation': destinationLocation?.toMap(),
@@ -358,6 +355,35 @@ class UnifiedApiService extends GetxService {
     return data;
   }
 
+  Future<http.Response> _send(String method, Uri uri, Object? body) async {
+    final headers = await SessionAuth.headers();
+
+    switch (method) {
+      case 'GET':
+        return http
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 12));
+      case 'POST':
+        return http
+            .post(uri, headers: headers, body: jsonEncode(body))
+            .timeout(const Duration(seconds: 15));
+      case 'PUT':
+        return http
+            .put(uri, headers: headers, body: jsonEncode(body))
+            .timeout(const Duration(seconds: 12));
+      case 'PATCH':
+        return http
+            .patch(uri, headers: headers, body: jsonEncode(body))
+            .timeout(const Duration(seconds: 12));
+      case 'DELETE':
+        return http
+            .delete(uri, headers: headers)
+            .timeout(const Duration(seconds: 8));
+      default:
+        throw Exception('Invalid HTTP method');
+    }
+  }
+
   Future<Map<String, dynamic>> _request(
     String method,
     String endpoint, {
@@ -369,41 +395,12 @@ class UnifiedApiService extends GetxService {
     for (int i = 0; i <= retries; i++) {
       try {
         final uri = Uri.parse('$_baseUrl$endpoint');
-        final headers = {
-          'Content-Type': 'application/json',
-          'x-api-key': _apiKey.trim(),
-        };
+        var response = await _send(method, uri, sanitizedBody);
 
-        late http.Response response;
-
-        switch (method) {
-          case 'GET':
-            response = await http
-                .get(uri, headers: headers)
-                .timeout(const Duration(seconds: 12));
-            break;
-          case 'POST':
-            response = await http
-                .post(uri, headers: headers, body: jsonEncode(sanitizedBody))
-                .timeout(const Duration(seconds: 15));
-            break;
-          case 'PUT':
-            response = await http
-                .put(uri, headers: headers, body: jsonEncode(sanitizedBody))
-                .timeout(const Duration(seconds: 12));
-            break;
-          case 'PATCH':
-            response = await http
-                .patch(uri, headers: headers, body: jsonEncode(sanitizedBody))
-                .timeout(const Duration(seconds: 12));
-            break;
-          case 'DELETE':
-            response = await http
-                .delete(uri, headers: headers)
-                .timeout(const Duration(seconds: 8));
-            break;
-          default:
-            throw Exception('Invalid HTTP method');
+        // Expired/missing JWT: renew it silently from the Firebase session and replay once.
+        if (response.statusCode == 401 &&
+            await SessionAuth.renewedAfterUnauthorized()) {
+          response = await _send(method, uri, sanitizedBody);
         }
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -610,10 +607,7 @@ class UnifiedApiService extends GetxService {
   Future<Map<String, dynamic>> redeemVoucher(String code, String userId) async {
     try {
       final uri = Uri.parse('$_baseUrl/api/vouchers/redeem');
-      final headers = {
-        'Content-Type': 'application/json',
-        'x-api-key': _apiKey.trim(),
-      };
+      final headers = await SessionAuth.headers();
 
       final response = await http
           .post(

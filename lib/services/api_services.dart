@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 import 'package:basra_taksi/config/backend_config.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:get/get.dart';
 
@@ -14,10 +15,7 @@ class ApiService extends GetxService {
       {String method = 'GET', Map<String, dynamic>? body}) async {
     try {
       final uri = Uri.parse('$baseUrl$path');
-      final headers = {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey.toString().trim(),
-      };
+      final headers = await SessionAuth.headers();
 
       late http.Response response;
       if (method == 'POST') {

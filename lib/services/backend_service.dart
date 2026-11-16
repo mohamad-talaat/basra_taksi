@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:basra_taksi/services/backend_adapter.dart';
 import 'package:basra_taksi/services/auth/secure_session_service.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
@@ -52,14 +53,7 @@ class BackendService {
         'x-api-key': BackendConfig.apiSecret.toString().trim(),
       };
 
-  Future<Map<String, String>> get _authHeaders async {
-    final jwt = await SecureSessionService.getJwt();
-    return {
-      'Content-Type': 'application/json',
-      'x-api-key': BackendConfig.apiSecret.toString().trim(),
-      if (jwt != null) 'Authorization': 'Bearer $jwt',
-    };
-  }
+  Future<Map<String, String>> get _authHeaders => SessionAuth.headers();
 
   Future<Map<String, dynamic>?> firebaseHandshake({
     required String idToken,
@@ -113,7 +107,7 @@ class BackendService {
     return await _retry(() async {
       final response = await http.get(
         Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
-        headers: _headers,
+        headers: await _authHeaders,
       );
       _guard(response);
       if (response.statusCode == 200) {
@@ -133,7 +127,7 @@ class BackendService {
       final response = await http
           .post(
             Uri.parse('${BackendConfig.backendUrl}/api/users'),
-            headers: _headers,
+            headers: await _authHeaders,
             body: jsonEncode(clean),
           )
           .timeout(const Duration(seconds: 10));
@@ -148,7 +142,7 @@ class BackendService {
       final response = await http
           .patch(
             Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
-            headers: _headers,
+            headers: await _authHeaders,
             body: jsonEncode(clean),
           )
           .timeout(const Duration(seconds: 8));
@@ -174,7 +168,7 @@ class BackendService {
       final response = await http
           .post(
             Uri.parse('${BackendConfig.backendUrl}/api/trips'),
-            headers: _headers,
+            headers: await _authHeaders,
             body: jsonEncode(clean),
           )
           .timeout(const Duration(seconds: 10));
@@ -194,7 +188,7 @@ class BackendService {
       final response = await http.get(
         Uri.parse(
             '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
-        headers: _headers,
+        headers: await _authHeaders,
       );
       _guard(response);
       if (response.statusCode == 200) {
@@ -209,7 +203,7 @@ class BackendService {
     return await _retry(() async {
       final response = await http.get(
         Uri.parse('${BackendConfig.backendUrl}/api/collections/$collection'),
-        headers: _headers,
+        headers: await _authHeaders,
       );
       _guard(response);
       if (response.statusCode == 200) {
@@ -230,10 +224,7 @@ class BackendService {
           .patch(
             Uri.parse(
                 '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
-            headers: {
-              'Content-Type': 'application/json',
-              'x-api-key': BackendConfig.apiSecret.toString().trim(),
-            },
+            headers: await _authHeaders,
             body: jsonEncode(clean),
           )
           .timeout(const Duration(seconds: 8));
@@ -250,7 +241,7 @@ class BackendService {
       final cleanData = _clean(data);
       final response = await http.post(
         Uri.parse('${BackendConfig.backendUrl}/api/collections/$coll'),
-        headers: _headers,
+        headers: await _authHeaders,
         body: jsonEncode(cleanData),
       );
       _guard(response);
@@ -315,7 +306,7 @@ class BackendService {
     try {
       final response = await http.delete(
         Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
-        headers: {'x-api-key': BackendConfig.apiSecret.toString().trim()},
+        headers: await SessionAuth.headers(json: false),
       ).timeout(const Duration(seconds: 5));
 
       return response.statusCode >= 200 && response.statusCode < 300;
@@ -349,11 +340,26 @@ class BackendService {
       return (status: 0, reauthRequired: false);
     }
   }
-  Future<T> _retry<T>(Future<T> Function() fn, {T? fallback}) async {
+
+  /// Runs [fn]; on a 401 it renews the JWT silently and replays [fn] once. The session is only
+  /// declared lost when the renewal proves it (no Firebase user / identity refused) or when the
+  /// replay with a fresh JWT is rejected too.
+  Future<T> _withSilentRenewal<T>(Future<T> Function() fn) async {
     try {
       return await fn();
     } on _UnauthorizedException {
-      unawaited(_handleUnauthorized());
+      final outcome = await SessionAuth.ensureSession(force: true);
+      if (outcome == SessionRenewal.renewed) return await fn();
+      if (outcome.sessionLost) rethrow;
+      throw const _UnauthorizedException(sessionLost: false);
+    }
+  }
+
+  Future<T> _retry<T>(Future<T> Function() fn, {T? fallback}) async {
+    try {
+      return await _withSilentRenewal(fn);
+    } on _UnauthorizedException catch (e) {
+      if (e.sessionLost) unawaited(_handleUnauthorized());
       if (fallback != null) return fallback;
       
       return _emptyFor<T>(fallback);
@@ -383,10 +389,7 @@ class BackendService {
       final response = await http.post(
         Uri.parse(
             '${BackendConfig.backendUrl}/api/collections/$collection/query'),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': BackendConfig.apiSecret.toString().trim()
-        },
+        headers: await _authHeaders,
         body: jsonEncode({'filters': filters, 'limit': limit}),
       );
       _guard(response);
@@ -405,7 +408,7 @@ class BackendService {
       final response = await http.delete(
         Uri.parse(
             '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
-        headers: {'x-api-key': BackendConfig.apiSecret.toString().trim()},
+        headers: await SessionAuth.headers(json: false),
       ).timeout(const Duration(seconds: 5));
 
       return response.statusCode >= 200 && response.statusCode < 300;
@@ -420,7 +423,7 @@ class BackendService {
       final response = await http
           .post(
             Uri.parse('${BackendConfig.backendUrl}/api/trips/activate-rush'),
-            headers: _headers,
+            headers: await _authHeaders,
             body: jsonEncode({'tripId': tripId}),
           )
           .timeout(const Duration(seconds: 8));
@@ -446,7 +449,7 @@ class BackendService {
           .post(
             Uri.parse(
                 '${BackendConfig.backendUrl}/api/trips/update-destination'),
-            headers: _headers,
+            headers: await _authHeaders,
             body: jsonEncode({
               'tripId': tripId,
               'newDestination': newDestination,
@@ -475,7 +478,7 @@ class BackendService {
           .post(
             Uri.parse(
                 '${BackendConfig.backendUrl}/api/trips/driver-approve-changes'),
-            headers: _headers,
+            headers: await _authHeaders,
             body: jsonEncode({
               'tripId': tripId,
               'approved': approved,
@@ -493,7 +496,10 @@ class BackendService {
 
 
 class _UnauthorizedException implements Exception {
-  const _UnauthorizedException();
+  /// False when renewal failed for a transient reason: the account must stay signed in.
+  final bool sessionLost;
+
+  const _UnauthorizedException({this.sessionLost = true});
 }
 
 

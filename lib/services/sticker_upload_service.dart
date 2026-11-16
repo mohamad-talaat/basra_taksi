@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
@@ -30,7 +31,7 @@ class StickerUploadService extends GetxService {
               '${BackendConfig.backendUrl}/api/drivers/$driverId/sticker-upload-video'));
 
       request.headers.addAll({
-        'x-api-key': BackendConfig.apiSecret.toString().trim(),
+        ...await SessionAuth.headers(json: false),
         'Accept': 'application/json',
       });
 
@@ -46,10 +47,7 @@ class StickerUploadService extends GetxService {
         final submitRes = await http.post(
           Uri.parse(
               '${BackendConfig.backendUrl}/api/drivers/$driverId/sticker-submit'),
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': BackendConfig.apiSecret.toString().trim(),
-          },
+          headers: await SessionAuth.headers(),
           body: jsonEncode({'imageUrl': videoUrl, 'mediaType': 'video'}),
         );
 

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:get/get.dart';
 import '../config/backend_config.dart';
+import 'auth/session_auth.dart';
 import 'package:http_parser/http_parser.dart';
 
 class VpsImageService extends GetxService {
@@ -24,7 +25,7 @@ class VpsImageService extends GetxService {
       final request = http.MultipartRequest('POST', uri);
 
       request.headers.addAll({
-        'x-api-key': BackendConfig.apiSecret,
+        ...await SessionAuth.headers(json: false),
         'Accept': 'application/json',
       });
 
@@ -59,7 +60,7 @@ class VpsImageService extends GetxService {
       final response = await http
           .post(
             Uri.parse('$_baseUrl/api/images/delete'),
-            headers: {'Content-Type': 'application/json'},
+            headers: await SessionAuth.headers(),
             body: jsonEncode({'url': imageUrl}),
           )
           .timeout(const Duration(seconds: 10));
@@ -80,6 +81,7 @@ class VpsImageService extends GetxService {
       final response = await http
           .get(
             Uri.parse('$_baseUrl/api/images/list/$userId'),
+            headers: await SessionAuth.headers(json: false),
           )
           .timeout(const Duration(seconds: 10));
 

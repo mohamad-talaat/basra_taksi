@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/backend_config.dart';
 import '../main.dart';
+import 'auth/session_auth.dart';
 
 class DataService {
   static final DataService _instance = DataService._();
@@ -10,7 +11,6 @@ class DataService {
   DataService._();
 
   String get _base => BackendConfig.backendUrl;
-  String get _key => BackendConfig.apiSecret.toString().trim();
 
   Map<String, dynamic> _clean(Map<String, dynamic> data) {
     final result = <String, dynamic>{};
@@ -83,7 +83,7 @@ class CollectionReference {
 
       final response = await http.get(
         uri,
-        headers: {'x-api-key': _service._key},
+        headers: await SessionAuth.headers(json: false),
       ).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -109,10 +109,7 @@ class CollectionReference {
       final response = await http
           .post(
             Uri.parse('${_service._base}/api/collections/$_collection'),
-            headers: {
-              'Content-Type': 'application/json',
-              'x-api-key': _service._key
-            },
+            headers: await SessionAuth.headers(),
             body: jsonEncode(clean),
           )
           .timeout(const Duration(seconds: 10));
@@ -147,7 +144,7 @@ class DocumentReference {
     try {
       final response = await http.get(
         Uri.parse('${_service._base}/api/collections/$_collection/$_id'),
-        headers: {'x-api-key': _service._key},
+        headers: await SessionAuth.headers(json: false),
       ).timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 200) {
@@ -175,10 +172,7 @@ class DocumentReference {
       final response = await http
           .post(
             Uri.parse('${_service._base}/api/collections/$_collection'),
-            headers: {
-              'Content-Type': 'application/json',
-              'x-api-key': _service._key
-            },
+            headers: await SessionAuth.headers(),
             body: jsonEncode(clean),
           )
           .timeout(const Duration(seconds: 10));
@@ -198,10 +192,7 @@ class DocumentReference {
       final response = await http
           .patch(
             Uri.parse('${_service._base}/api/collections/$_collection/$_id'),
-            headers: {
-              'Content-Type': 'application/json',
-              'x-api-key': _service._key
-            },
+            headers: await SessionAuth.headers(),
             body: jsonEncode(clean),
           )
           .timeout(const Duration(seconds: 8));
@@ -219,7 +210,7 @@ class DocumentReference {
     try {
       await http.delete(
         Uri.parse('${_service._base}/api/collections/$_collection/$_id'),
-        headers: {'x-api-key': _service._key},
+        headers: await SessionAuth.headers(json: false),
       ).timeout(const Duration(seconds: 5));
     } catch (e) {
       logger.e('❌ Delete failed: $e');

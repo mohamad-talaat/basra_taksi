@@ -7,6 +7,7 @@ import 'package:basra_taksi/services/auth/auth_navigation_service.dart';
 import 'package:basra_taksi/services/auth/auth_storage_helper.dart';
 import 'package:basra_taksi/services/auth/deletion_messages.dart';
 import 'package:basra_taksi/services/auth/secure_session_service.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:basra_taksi/services/socket_location_service.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
 
@@ -200,21 +201,10 @@ class AuthController extends GetxController {
   }
   Future<void> _performJwtHandshake(User firebaseUser) async {
     try {
-      final idToken = await firebaseUser.getIdToken(true);
       final fcmToken = await FirebaseMessaging.instance.getToken();
-
-      final result = await _backend.firebaseHandshake(
-        idToken: idToken!,
-        fcmToken: fcmToken,
-      );
-
-      if (result != null && result['token'] != null) {
-        await SecureSessionService.saveJwt(result['token'] as String);
-        if (fcmToken != null) {
-          await SecureSessionService.saveFcmToken(fcmToken);
-        }
-        logger.i('✅ Node.js JWT saved securely');
-      }
+      final saved =
+          await SessionAuth.establish(firebaseUser, fcmToken: fcmToken);
+      if (saved) logger.i('✅ Node.js JWT saved securely');
     } catch (e) {
       logger.w('⚠️ JWT handshake failed (non-critical): $e');
     }
@@ -281,7 +271,7 @@ class AuthController extends GetxController {
       await SecureSessionService.saveFcmToken(fcmToken);
 
       
-      final jwt = await SecureSessionService.getJwt();
+      final jwt = await SessionAuth.validJwt();
       bool synced = false;
       if (jwt != null) {
         synced = await _backend.updateFcmToken(fcmToken);
@@ -407,6 +397,8 @@ Future<void> _initializeController() async {
               if (currentUser.value != null) {
                 isLoggedIn.value = true;
                 unawaited(_saveLoginState());
+                // Sessions created by older builds have no JWT yet: mint it silently.
+                unawaited(SessionAuth.ensureSession());
                 unawaited(saveFCMToken().catchError((_) {  logger.e("Error:");}));
                 
                 Future.delayed(const Duration(seconds: 2), _precacheUserImages);
@@ -495,6 +487,9 @@ Future<void> _initializeController() async {
     });
 
     
+    // The account exists server-side at this point, so a silent JWT renewal is safe.
+    unawaited(SessionAuth.ensureSession());
+
     final userType = currentUser.value?.userType;
     if (userType == UserType.rider) {
       initializeRiderBalanceListener();

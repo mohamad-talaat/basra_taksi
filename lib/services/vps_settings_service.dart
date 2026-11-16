@@ -5,16 +5,14 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import '../config/backend_config.dart';
 import '../models/app_settings_model.dart';
+import 'auth/session_auth.dart';
 
 class VpsSettingsService extends GetxService {
   static VpsSettingsService to = Get.find<VpsSettingsService>();
 
   String get _baseUrl => BackendConfig.backendUrl;
 
-  Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        'x-api-key': BackendConfig.apiSecret,
-      };
+  Future<Map<String, String>> get _headers => SessionAuth.headers();
 
   final isVPSHealthy = true.obs;
   Timer? _healthCheckTimer;
@@ -58,7 +56,7 @@ class VpsSettingsService extends GetxService {
 
     try {
       final response = await http
-          .get(Uri.parse('$_baseUrl/api/settings'), headers: _headers)
+          .get(Uri.parse('$_baseUrl/api/settings'), headers: await _headers)
           .timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {
@@ -82,7 +80,7 @@ class VpsSettingsService extends GetxService {
       final response = await http
           .put(
             Uri.parse('$_baseUrl/api/settings'),
-            headers: _headers,
+            headers: await _headers,
             body: json.encode(updates),
           )
           .timeout(const Duration(seconds: 10));
