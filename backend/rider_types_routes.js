@@ -3,6 +3,7 @@ const router = express.Router();
 const models = require('./models');
 const { requireAdmin, isAdminReq } = require('./middleware/auth_middleware');
 const { limiters } = require('./middleware/http_hardening');
+const { keyedSettingUpsert, retryOnDupKey } = require('./lib/app_pricing');
 
 // مفاتيح/حقول سرية لا تُقرأ من هذا المسار إلا للأدمن (كان /config/zaincash_config يعيد الـ secretKey لأي حامل للمفتاح)
 const SECRET_KEY_NAME = /zaincash|secret|credential|password|privatekey/i;
@@ -65,18 +66,14 @@ router.put('/config/:key', requireAdmin, limiters.adminWrite, async (req, res) =
     const { key } = req.params;
     const payload = req.body;
 
-    const doc = await models.AppSettings.findOneAndUpdate(
-      { $or: [{ _id: key }, { id: key }, { settingKey: key }] },
-      { 
-        $set: { 
-          id: key, 
-          settingKey: key, 
-          data: payload.data || payload,
-          updatedAt: new Date()
-        } 
-      },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
+    // 1.12: `_id` صريح عند الإنشاء (default الـ schema = 'app_pricing' كان يسبب E11000)
+    const up = keyedSettingUpsert(key, {
+      id: key,
+      settingKey: key,
+      data: payload.data || payload,
+      updatedAt: new Date()
+    }, ['settingKey']);
+    const doc = await retryOnDupKey(() => models.AppSettings.findOneAndUpdate(up.filter, up.update, up.options));
 
     console.log(`✅ app_settings[${key}] saved`);
     res.json({ success: true, key, data: doc.data });

@@ -20,6 +20,7 @@ module.exports = (models) => {
   const { requireAdmin } = require('./middleware/auth_middleware');
   const { limiters } = require('./middleware/http_hardening');
   const { toIqd, applyBalanceOnce } = require('./lib/payment_ledger');
+  const { getOrCreatePricing, upsertPricing } = require('./lib/app_pricing');
 
   // 🔐 كل مسارات اللوحة تتطلب أدمن (JWT، أو الوضع الانتقالي ADMIN_LEGACY_MODE=origin) — ما عدا قراءة /api/settings (يستخدمها التطبيق)
   router.use(['/api/trips/all-active', '/api/stats', '/api/notifications/cleanup', '/api/coupons', '/api/withdrawals',
@@ -578,19 +579,14 @@ router.get('/api/admin/trip-chats', async (req, res) => {
   
   router.get(['/api/settings', '/api/settings/pricing'], async (req, res) => {
     try {
-      
-      let settings = await models.AppSettings.findOne({ _id: 'app_pricing' });
-      
-      if (!settings) {
-        settings = new models.AppSettings({ _id: 'app_pricing' });
-        await settings.save();
-      }
+      // 1.12: get-or-create ذري (لا E11000 عند التزامن)
+      const settings = await getOrCreatePricing(models.AppSettings);
       
       
       res.json(settings.toLegacyFormat());
     } catch (error) {
       console.error('❌ GET Settings Error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 
@@ -602,11 +598,7 @@ router.get('/api/admin/trip-chats', async (req, res) => {
       
       const nestedData = models.AppSettings.fromLegacyFormat(req.body);
 
-      const settings = await models.AppSettings.findOneAndUpdate(
-        { _id: 'app_pricing' },
-        { $set: nestedData },
-        { new: true, upsert: true }
-      );
+      const settings = await upsertPricing(models.AppSettings, nestedData);
 
       console.log('✅ تم الحفظ في قاعدة البيانات بنجاح!');
       const legacyResult = settings.toLegacyFormat();
@@ -628,11 +620,7 @@ router.get('/api/admin/trip-chats', async (req, res) => {
       
       const defaultData = models.AppSettings.fromLegacyFormat({ updatedBy: adminName });
 
-      const settings = await models.AppSettings.findOneAndUpdate(
-        { _id: 'app_pricing' },
-        { $set: defaultData },
-        { new: true, upsert: true }
-      );
+      const settings = await upsertPricing(models.AppSettings, defaultData);
 
       const legacyResult = settings.toLegacyFormat();
       await syncSettingsToFirebase(legacyResult);

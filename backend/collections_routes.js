@@ -6,6 +6,7 @@ const { requireUser, authMode, violation } = require('./middleware/auth_middlewa
 const { limiters } = require('./middleware/http_hardening');
 const { sanitizeUserWrite, sanitizeTripWrite, auditClientBalanceWrite, balanceMode } = require('./middleware/field_guards');
 const { toIqd } = require('./lib/payment_ledger');
+const { keyedSettingUpsert, retryOnDupKey } = require('./lib/app_pricing');
 
 /**
  * /api/collections/*  — طبقة CRUD عامة.
@@ -244,8 +245,14 @@ router.post('/:collection', limiters.collectionsWrite, requireUser, async (req, 
       cleanData.password = await bcrypt.hash(String(cleanData.password), 12);
     }
 
-    await Model.findOneAndUpdate({ [queryField]: docId }, { $set: cleanData },
-      { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: false });
+    if (collection === 'app_settings') {
+      // 1.12: schema _id default = 'app_pricing' كان يتسرب لأي مستند إعداد جديد مفتاحه `id` ⇒ E11000 في كل حفظ (المستند لا يُنشأ أبداً)
+      const up = keyedSettingUpsert(docId, cleanData);
+      await retryOnDupKey(() => Model.findOneAndUpdate(up.filter, up.update, up.options));
+    } else {
+      await Model.findOneAndUpdate({ [queryField]: docId }, { $set: cleanData },
+        { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: false });
+    }
     if (['adminnotifications', 'admin_notifications'].includes(collection) && global.io) {
       try {
         const all = await Model.find({}).sort({ createdAt: -1 }).limit(500).lean();
