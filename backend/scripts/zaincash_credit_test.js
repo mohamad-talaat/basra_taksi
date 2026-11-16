@@ -6,6 +6,7 @@ const { verifyAndCredit } = require('../lib/zaincash_credit');
 const dup = () => Object.assign(new Error('dup'), { code: 11000 });
 function makeEnv() {
     const actions = new Map();
+    const txns = new Map();
     const users = new Map([['u1', { uid: 'u1', balance: 1000, paidTrips: [] }], ['u2', { uid: 'u2', balance: 0, paidTrips: [] }]]);
     const q = (v) => ({ select: () => ({ lean: async () => (v ? JSON.parse(JSON.stringify(v)) : null) }), lean: async () => v });
     const AdminAction = {
@@ -21,7 +22,10 @@ function makeEnv() {
         },
         findOne: ({ uid }) => ({ select: () => ({ lean: async () => users.get(uid) || null }) }),
     };
-    return { actions, users, AdminAction, User };
+    const Transaction = {
+        insertMany: async (docs) => { for (const d of docs) { if (txns.has(d._id)) throw dup(); txns.set(d._id, d); } },
+    };
+    return { actions, txns, users, AdminAction, User, Transaction };
 }
 const seed = (env, id, o = {}) => env.actions.set(`zcexp_${id}`, { _id: `zcexp_${id}`, newState: { amount: 5000, orderId: 'ord1', uid: 'u1', ...o } });
 let passed = 0;
@@ -30,13 +34,21 @@ const t = async (name, fn) => { await fn(); passed++; console.log('  ✅', name)
 (async () => {
     await t('completed + matching amount credits owner once; replay and concurrent calls do not double-credit', async () => {
         const e = makeEnv(); seed(e, 'tx1');
-        const deps = { User: e.User, AdminAction: e.AdminAction, fetchTransaction: async () => ({ status: 'completed', amount: 5000, orderid: 'ord1', id: 'tx1' }) };
+        const deps = { User: e.User, AdminAction: e.AdminAction, Transaction: e.Transaction, fetchTransaction: async () => ({ status: 'completed', amount: 5000, orderid: 'ord1', id: 'tx1' }) };
         const rs = await Promise.all([1, 2, 3].map(() => verifyAndCredit(deps, { txId: 'tx1', callerUid: 'u1' })));
         rs.forEach((r) => { assert.strictEqual(r.status, 200); assert.strictEqual(r.body.credited, true); });
         assert.strictEqual(e.users.get('u1').balance, 6000);
         const again = await verifyAndCredit(deps, { txId: 'tx1', callerUid: 'u1' });
         assert.strictEqual(again.body.replayed, true);
         assert.strictEqual(e.users.get('u1').balance, 6000);
+        assert.strictEqual(e.txns.size, 1);
+        assert.strictEqual(e.txns.get('txn_zc_tx1').userId, 'u1');
+    });
+    await t('redirect-token status `success` is treated as paid (credits once)', async () => {
+        const e = makeEnv(); seed(e, 'tx8');
+        const deps = { User: e.User, AdminAction: e.AdminAction, Transaction: e.Transaction, fetchTransaction: async () => ({ status: 'success', amount: 5000 }) };
+        const r = await verifyAndCredit(deps, { txId: 'tx8', callerUid: 'u1' });
+        assert.strictEqual(r.body.credited, true); assert.strictEqual(e.users.get('u1').balance, 6000);
     });
     await t('replay after the user marker ring was evicted still does not credit (durable done record)', async () => {
         const e = makeEnv(); seed(e, 'tx2');

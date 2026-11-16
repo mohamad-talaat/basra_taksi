@@ -201,9 +201,9 @@ router.post('/verify-and-credit', limiters.financial, requireUser, async (req, r
     if (!config || !config.merchantId || !config.secretKey) {
       return res.status(500).json({ success: false, message: 'إعدادات زين كاش غير مكتملة' });
     }
-    const { User, AdminAction } = require('./models');
+    const { User, AdminAction, Transaction } = require('./models');
     const out = await verifyAndCredit(
-      { User, AdminAction, fetchTransaction: (id) => checkTransaction(config, id) },
+      { User, AdminAction, Transaction, fetchTransaction: (id) => checkTransaction(config, id) },
       { txId, callerUid: req.user ? req.user.uid : null }
     );
     if (out.status === 403 && blocked(req, res, `zaincash verify for foreign tx=${txId}`)) return;

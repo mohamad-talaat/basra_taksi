@@ -11,7 +11,10 @@
  *
  * Pure (dependency-injected) so it can be unit-tested without Mongo or the network.
  */
-const { applyBalanceOnce, isDupKey, toIqd } = require('./payment_ledger');
+const { applyBalanceOnce, isDupKey, toIqd, insertIgnoreDup } = require('./payment_ledger');
+
+// ZainCash reports a paid transaction as `completed` (transaction/get) and `success` (redirect token)
+const PAID_STATUSES = new Set(['completed', 'success']);
 
 const TX_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -22,7 +25,7 @@ const fail = (status, code, message, extra) => ({ status, body: { success: false
  * @param {object} input { txId, callerUid? }  callerUid = authenticated user (null under AUTH_MODE=monitor w/o JWT)
  * @returns {Promise<{status:number, body:object}>}
  */
-async function verifyAndCredit({ User, AdminAction, fetchTransaction }, { txId, callerUid = null }) {
+async function verifyAndCredit({ User, AdminAction, fetchTransaction, Transaction = null }, { txId, callerUid = null }) {
     if (typeof txId !== 'string' || !TX_ID_RE.test(txId)) return fail(400, 'INVALID_TRANSACTION_ID', 'بيانات غير صالحة');
 
     const expected = await AdminAction.findById(`zcexp_${txId}`).select('newState').lean();
@@ -49,7 +52,7 @@ async function verifyAndCredit({ User, AdminAction, fetchTransaction }, { txId, 
     if (!remote || typeof remote !== 'object') return fail(502, 'PROVIDER_UNAVAILABLE', 'تعذر التحقق من زين كاش الآن');
 
     const status = String(remote.status || '').toLowerCase();
-    if (status !== 'completed') {
+    if (!PAID_STATUSES.has(status)) {
         return { status: 200, body: { success: true, credited: false, status: status || 'unknown', amount } };
     }
 
@@ -69,6 +72,12 @@ async function verifyAndCredit({ User, AdminAction, fetchTransaction }, { txId, 
     }
 
     const balance = await applyBalanceOnce(User, owner, amount, `zc_${txId}`);
+
+    // wallet-history row (deterministic _id ⇒ replay-safe); the old client used to write this itself
+    await insertIgnoreDup(Transaction, [{
+        _id: `txn_zc_${txId}`, userId: owner, amount, type: 'credit',
+        reason: 'شحن رصيد عبر زين كاش', status: 'completed', timestamp: new Date(),
+    }], 'zaincash topup');
 
     try {
         await AdminAction.create({
