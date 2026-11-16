@@ -7,6 +7,7 @@ import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/controllers/trip_controller.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -135,10 +136,7 @@ class NotificationService extends GetxService {
       try {
         final response = await http.patch(
           Uri.parse('${BackendConfig.backendUrl}/api/users/$userId'),
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': BackendConfig.apiSecret,
-          },
+          headers: await SessionAuth.headers(),
           body: jsonEncode({'fcmToken': token}),
         );
         if (response.statusCode != 200) logger.w('⚠️ Token Sync Failed');
@@ -199,10 +197,7 @@ class NotificationService extends GetxService {
 
       final response = await http.post(
         Uri.parse(url),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': BackendConfig.apiSecret,
-        },
+        headers: await SessionAuth.headers(),
         body: jsonEncode({
           'tripId': tripId,
           'approved': approved,

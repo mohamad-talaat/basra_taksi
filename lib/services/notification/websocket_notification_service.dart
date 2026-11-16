@@ -1,4 +1,5 @@
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/services/auth/socket_session_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:get/get.dart';
@@ -13,6 +14,7 @@ class WebSocketNotificationService extends GetxService {
   static WebSocketNotificationService get to => Get.find();
 
   IO.Socket? _socket;
+  SocketSessionAuth? _socketAuth;
   Timer? _heartbeatTimer;
   final String serverUrl = 'http://5.9.160.113:3000';
 
@@ -31,7 +33,7 @@ class WebSocketNotificationService extends GetxService {
     try {
       _socket = IO.io(serverUrl, <String, dynamic>{
         'transports': ['websocket', 'polling'],
-        'autoConnect': true,
+        'autoConnect': false,
         'reconnection': true,
         'reconnectionAttempts': 10,
         'reconnectionDelay': 2000,
@@ -64,7 +66,7 @@ class WebSocketNotificationService extends GetxService {
 
       _socket!.on('heartbeat_ack', (data) {});
 
-      _socket!.connect();
+      _socketAuth = SocketSessionAuth.attach(_socket!);
     } catch (e) {
       if (kDebugMode) {
         logger.w('❌ WebSocket connection error: \$e');
@@ -197,6 +199,7 @@ class WebSocketNotificationService extends GetxService {
   @override
   void onClose() {
     _heartbeatTimer?.cancel();
+    _socketAuth?.dispose();
     _socket?.disconnect();
     _socket?.dispose();
     super.onClose();

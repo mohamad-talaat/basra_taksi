@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/models/chat_model.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
+import 'package:basra_taksi/services/auth/socket_session_auth.dart';
 import 'package:basra_taksi/services/notification/fcm_setup.dart';
 import 'package:basra_taksi/services/notification/notification_service.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +22,7 @@ class CommunicationService extends GetxService {
   static CommunicationService get to => Get.find();
 
   late IO.Socket socket;
+  SocketSessionAuth? _socketAuth;
   final AuthController _authController = Get.find<AuthController>();
   final NotificationService _notifService = Get.find<NotificationService>();
   final _messageStreamController = StreamController<ChatMessage>.broadcast();
@@ -51,11 +54,14 @@ class CommunicationService extends GetxService {
             .setExtraHeaders(_headers)
             .build());
 
-    socket.connect();
+    _socketAuth = SocketSessionAuth.attach(socket);
 
     socket.onConnect((_) {
       logger.w('✅ Socket Connected');
       _joinUserRooms();
+      if (currentOpenedChatId != null) {
+        socket.emit('join_chat', currentOpenedChatId);
+      }
     });
 
     socket.onReconnect((_) {
@@ -169,7 +175,8 @@ class CommunicationService extends GetxService {
     socket.emit('join_chat', chatId);
     try {
       final uri = Uri.parse('$kBaseUrl/chat/$chatId/messages?limit=50');
-      final response = await http.get(uri, headers: _headers);
+      final response =
+          await http.get(uri, headers: await SessionAuth.headers());
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -235,7 +242,7 @@ class CommunicationService extends GetxService {
 
       final response = await http.post(
         uri,
-        headers: _headers,
+        headers: await SessionAuth.headers(),
         body: jsonEncode({
           'chatId': chatId,
           'senderId': currentUser.id,
@@ -323,7 +330,7 @@ class CommunicationService extends GetxService {
     try {
       await http.post(
         Uri.parse('$kBaseUrl/chat/$chatId/seen'),
-        headers: _headers,
+        headers: await SessionAuth.headers(),
         body: jsonEncode({'userId': userId}),
       );
     } catch (e) {
@@ -335,7 +342,8 @@ class CommunicationService extends GetxService {
     try {
       final uri = Uri.parse('$kBaseUrl/users/$userId/profile');
 
-      final response = await http.get(uri, headers: _headers);
+      final response =
+          await http.get(uri, headers: await SessionAuth.headers());
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -423,6 +431,7 @@ class CommunicationService extends GetxService {
 
   @override
   void onClose() {
+    _socketAuth?.dispose();
     _messageStreamController.close();
     super.onClose();
   }

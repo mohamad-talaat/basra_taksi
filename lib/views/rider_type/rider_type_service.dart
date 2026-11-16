@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/config/backend_config.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:basra_taksi/views/rider_type/rider_types_config.dart';
 import 'package:http/http.dart' as http;
 
@@ -9,9 +10,7 @@ class RiderTypeService {
     try {
       final response = await http.get(
         Uri.parse('${BackendConfig.backendUrl}/api/rider-types'),
-        headers: {
-          'x-api-key': BackendConfig.apiSecret.toString().trim(),
-        },
+        headers: await SessionAuth.headers(json: false),
       ).timeout(const Duration(seconds: 5));
 
       if (response.statusCode == 200) {

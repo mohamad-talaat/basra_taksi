@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/models/map_config_model.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:basra_taksi/services/map_services/map_singleton_service.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
@@ -13,10 +14,6 @@ class MapConfigSync {
 
   static String get _url =>
       '${BackendConfig.backendUrl}/api/rider-types/config/map_configuration';
-
-  static Map<String, String> get _headers => {
-        'x-api-key': BackendConfig.apiSecret,
-      };
 
   static Future<void> initialize() async {
     if (_isInitialized) return;
@@ -32,7 +29,7 @@ class MapConfigSync {
   static Future<void> _fetchAndApply() async {
     try {
       final res = await http
-          .get(Uri.parse(_url), headers: _headers)
+          .get(Uri.parse(_url), headers: await SessionAuth.headers(json: false))
           .timeout(const Duration(seconds: 8));
 
       if (res.statusCode == 200) {

@@ -1,5 +1,6 @@
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/services/auth/socket_session_auth.dart';
 import 'package:get/get.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:latlong2/latlong.dart';
@@ -12,6 +13,9 @@ class SocketLocationService extends GetxService {
   IO.Socket? get socket => _socket;
 
   IO.Socket? _socket;
+  SocketSessionAuth? _socketAuth;
+  String? _userRoomId;
+  Map<String, String>? _joinedTrip;
 
   final _locationController = StreamController<LatLng>.broadcast();
   final _tripUpdatesController =
@@ -44,13 +48,14 @@ class SocketLocationService extends GetxService {
           serverUrl,
           IO.OptionBuilder()
               .setTransports(['websocket', 'polling'])
-              .enableAutoConnect()
+              .disableAutoConnect()
               .setReconnectionAttempts(5)
               .setReconnectionDelay(2000)
               .setTimeout(60000)
               .build());
 
       _setupEventListeners();
+      _socketAuth = SocketSessionAuth.attach(_socket!);
 
       logger.w('🔌 محاولة الاتصال بـ Socket.io: $serverUrl');
     } catch (e) {
@@ -60,6 +65,7 @@ class SocketLocationService extends GetxService {
 
   void joinUserRoom(String userId) {
     if (!isConnected.value) return;
+    _userRoomId = userId;
     _socket!.emit('join_user_room', userId);
     logger.w('🚪 انضم إلى غرفة المستخدم: $userId');
   }
@@ -82,6 +88,7 @@ class SocketLocationService extends GetxService {
     _socket!.onConnect((_) {
       isConnected.value = true;
       logger.w('✅ Socket.io متصل بنجاح');
+      _rejoinRooms();
     });
 
     _socket!.on('balance_updated', (data) {
@@ -170,7 +177,17 @@ class SocketLocationService extends GetxService {
     });
   }
 
+  /// A reconnect (token upgrade, network drop) lands on a fresh server socket: rooms are lost.
+  void _rejoinRooms() {
+    final userId = _userRoomId;
+    if (userId != null) _socket!.emit('join_user_room', userId);
+    final trip = _joinedTrip;
+    if (trip != null) _socket!.emit('join_trip', trip);
+  }
+
   void disconnect() {
+    _socketAuth?.dispose();
+    _socketAuth = null;
     _socket?.disconnect();
     _socket?.dispose();
     _socket = null;
@@ -188,6 +205,7 @@ class SocketLocationService extends GetxService {
       return;
     }
 
+    _joinedTrip = {'tripId': tripId, 'userId': userId, 'userType': userType};
     _socket!.emit('join_trip', {
       'tripId': tripId,
       'userId': userId,
@@ -223,6 +241,7 @@ class SocketLocationService extends GetxService {
       return;
     }
 
+    _joinedTrip = null;
     _socket!.emit('end_trip', {'tripId': tripId});
     logger.w('🏁 تم إرسال إنهاء الرحلة: $tripId');
   }
@@ -230,6 +249,7 @@ class SocketLocationService extends GetxService {
   void leaveTrip(String tripId) {
     if (!isConnected.value) return;
 
+    _joinedTrip = null;
     _socket!.emit('leave_trip', {'tripId': tripId});
     logger.w('🚪 تم الخروج من الرحلة: $tripId');
   }

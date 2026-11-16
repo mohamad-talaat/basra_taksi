@@ -58,6 +58,14 @@ class SessionAuth {
   static DateTime _cooldownUntil = DateTime.fromMillisecondsSinceEpoch(0);
   static DateTime _lastRenewedAt = DateTime.fromMillisecondsSinceEpoch(0);
   static SessionRenewal _lastFailure = SessionRenewal.unavailable;
+  static final _tokenChanges = StreamController<String>.broadcast();
+
+  /// Emits every JWT that was just issued/renewed (long-lived clients such as sockets listen
+  /// to re-authenticate without polling).
+  static Stream<String> get tokenChanges => _tokenChanges.stream;
+
+  /// The Firebase uid a JWT was issued for (null when it cannot be parsed).
+  static String? uidOf(String jwt) => _claims(jwt)?.uid;
 
   static bool get _silentAllowed =>
       GetStorage().read<bool>('is_logged_in') == true;
@@ -149,7 +157,7 @@ class SessionAuth {
         final refreshed = await _post('/api/auth/refresh', jwt: jwt);
         final token = refreshed?.body['token'];
         if (refreshed?.status == 200 && token is String && token.isNotEmpty) {
-          await SecureSessionService.saveJwt(token);
+          await _store(token);
           return SessionRenewal.renewed;
         }
         final status = refreshed?.status ?? 0;
@@ -192,7 +200,7 @@ class SessionAuth {
 
     final token = response.body['token'];
     if (response.status == 200 && token is String && token.isNotEmpty) {
-      await SecureSessionService.saveJwt(token);
+      await _store(token);
       return SessionRenewal.renewed;
     }
     return switch (response.status) {
@@ -246,6 +254,11 @@ class SessionAuth {
     }
     if (migrated != null) await SecureSessionService.saveJwt(migrated);
     return migrated;
+  }
+
+  static Future<void> _store(String token) async {
+    await SecureSessionService.saveJwt(token);
+    _tokenChanges.add(token);
   }
 
   static Future<String?> _cachedFcmToken() async {

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:basra_taksi/services/sticker_upload_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -42,9 +43,9 @@ class _DriverStickerViewState extends State<DriverStickerView> {
       final url = Uri.parse(
           '${BackendConfig.backendUrl}/api/drivers/$driverId/sticker-status');
 
-      final res = await http.get(url, headers: {
-        'x-api-key': BackendConfig.apiSecret.toString().trim(),
-      }).timeout(const Duration(seconds: 10));
+      final res = await http
+          .get(url, headers: await SessionAuth.headers(json: false))
+          .timeout(const Duration(seconds: 10));
 
       if (res.statusCode == 200 && mounted) {
         setState(() => _stickerData = jsonDecode(res.body));

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/services/auth/socket_session_auth.dart';
 import 'package:get/get.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:basra_taksi/config/backend_config.dart';
@@ -9,6 +10,7 @@ class TripSocketService extends GetxService {
   static TripSocketService get to => Get.find();
 
   IO.Socket? _socket;
+  SocketSessionAuth? _socketAuth;
   final isConnected = false.obs;
 
   String? _currentRiderId;
@@ -36,13 +38,14 @@ class TripSocketService extends GetxService {
         BackendConfig.socketUrl,
         IO.OptionBuilder()
             .setTransports(['websocket', 'polling'])
-            .enableAutoConnect()
+            .disableAutoConnect()
             .setReconnectionAttempts(10)
             .setReconnectionDelay(2000)
             .build(),
       );
 
       _setupEventListeners();
+      _socketAuth = SocketSessionAuth.attach(_socket!);
       logger.w('🔌 [TRIP_SOCKET] Connecting to ${BackendConfig.socketUrl}');
     } catch (e) {
       logger.w('❌ [TRIP_SOCKET] Connection error: $e');
@@ -123,6 +126,8 @@ class TripSocketService extends GetxService {
   void clearRider() => _currentRiderId = null;
 
   void disconnect() {
+    _socketAuth?.dispose();
+    _socketAuth = null;
     _socket?.disconnect();
     _socket?.dispose();
     _socket = null;
