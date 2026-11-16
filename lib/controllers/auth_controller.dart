@@ -1107,6 +1107,7 @@ Future<void> _initializeController() async {
         false;
 
     if (!confirmDelete) return;
+    if (!context.mounted) return;
 
     
     var loadingOpen = false;

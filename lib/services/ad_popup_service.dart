@@ -36,14 +36,17 @@ class AdPopupService {
     try {
       final shown = _readShownAds();
       final ad = await _nextUnseenAd(shown, audience: audience);
-      if (ad == null || !_isReadyToShow(context, canShow)) return;
+      if (ad == null || !context.mounted || !_isReadyToShow(context, canShow)) {
+        return;
+      }
 
       if (!await _preloadImage(context, ad.imageUrl)) return;
-      if (!_isReadyToShow(context, canShow)) return;
+      if (!context.mounted || !_isReadyToShow(context, canShow)) return;
 
       // Persist before showing: even a crash right after must not repeat the same ad.
       shown[ad.id] = ad.expiresAt.millisecondsSinceEpoch;
       await _storage.write(_shownStorageKey, shown);
+      if (!context.mounted) return;
 
       await showDialog<void>(
         context: context,

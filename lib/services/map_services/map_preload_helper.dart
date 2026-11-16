@@ -31,6 +31,7 @@ class MapPreloadHelper {
 
   static Future<void> _showPreloadDialog(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
+    if (!context.mounted) return;
 
     final shouldDownload = await showDialog<bool>(
       context: context,

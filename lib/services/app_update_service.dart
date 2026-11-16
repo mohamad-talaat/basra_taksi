@@ -44,6 +44,10 @@ class AppUpdateService {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final latest = (data['latestAppVersion'] as String? ?? '').trim();
       final isMandatory = data['isUpdateMandatory'] == true;
+      if (!context.mounted) {
+        _checking = false;
+        return;
+      }
       final isIos = Theme.of(context).platform == TargetPlatform.iOS;
       final androidUrl = (data['playStoreUrl'] as String? ?? '').trim();
       final iosUrl = (data['iosStoreUrl'] as String? ?? '').trim();

@@ -246,16 +246,14 @@ class _RiderHomeViewState extends State<RiderHomeView>
       checkAccountStatus();
 
       Future.delayed(const Duration(seconds: 2), () {
-        if (!_isDisposed && mounted) {
-          AppUpdateService().checkAndShow(context).ignore();
-        }
+        if (_isDisposed || !context.mounted) return;
+        AppUpdateService().checkAndShow(context).ignore();
       });
 
       // After the update check, so the two never stack.
       Future.delayed(const Duration(seconds: 4), () {
-        if (!_isDisposed && mounted) {
-          AdPopupService.showIfAvailable(context, audience: 'rider').ignore();
-        }
+        if (_isDisposed || !context.mounted) return;
+        AdPopupService.showIfAvailable(context, audience: 'rider').ignore();
       });
     });
 
