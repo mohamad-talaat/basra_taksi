@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const { limiters } = require('./middleware/http_hardening');
 const { requireUser, blocked } = require('./middleware/auth_middleware');
 const { isDupKey, toIqd } = require('./lib/payment_ledger');
+const { verifyAndCredit } = require('./lib/zaincash_credit');
 
 const loadConfig = async () => {
   try {
@@ -115,7 +116,6 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
       amount,
       orderId,
       serviceType,
-      msisdn: config.msisdn,
       baseUrl: config.baseUrl
     });
     
@@ -177,6 +177,40 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
       message: 'حدث خطأ في الخادم',
       details: 'ZainCash request failed'
     });
+  }
+});
+
+// Provider-side status check (ZainCash "transaction/get"): signed with the merchant secret, which never leaves the server.
+const checkTransaction = async (config, txId) => {
+  const now = Math.floor(Date.now() / 1000);
+  const token = jwt.sign({ id: txId, msisdn: config.msisdn, iat: now, exp: now + 3600 }, config.secretKey);
+  const r = await axios.post(
+    `${config.baseUrl}/transaction/get`,
+    { token, merchantId: config.merchantId },
+    { headers: { 'Content-Type': 'application/json' }, timeout: 8000 }
+  );
+  return r.data;
+};
+
+// Server-side top-up: verifies the transaction with ZainCash and credits the wallet atomically, exactly once.
+// Amount + beneficiary come only from the server-written `zcexp_<txId>` record created by POST /create.
+router.post('/verify-and-credit', limiters.financial, requireUser, async (req, res) => {
+  try {
+    const txId = req.body && req.body.transactionId;
+    const config = await loadConfig();
+    if (!config || !config.merchantId || !config.secretKey) {
+      return res.status(500).json({ success: false, message: 'إعدادات زين كاش غير مكتملة' });
+    }
+    const { User, AdminAction } = require('./models');
+    const out = await verifyAndCredit(
+      { User, AdminAction, fetchTransaction: (id) => checkTransaction(config, id) },
+      { txId, callerUid: req.user ? req.user.uid : null }
+    );
+    if (out.status === 403 && blocked(req, res, `zaincash verify for foreign tx=${txId}`)) return;
+    return res.status(out.status).json(out.body);
+  } catch (error) {
+    console.error('❌ ZainCash verify error:', error.message);
+    return res.status(500).json({ success: false, message: 'حدث خطأ في الخادم' });
   }
 });
 
