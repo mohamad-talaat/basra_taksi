@@ -489,7 +489,7 @@ const DiscountCodeUsageSchema = new mongoose.Schema({
   userId: { type: String, required: true, index: true },
   codeId: { type: String, required: true, index: true },
   code: String,
-  tripId: String,
+  tripId: { type: String, index: true },
   discountAmount: Number,
   usedAt: { type: Date, default: Date.now }
 }, { timestamps: true, strict: false });

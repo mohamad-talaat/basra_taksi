@@ -54,7 +54,7 @@ module.exports = (models) => {
       res.json({ success: true, notifications });
     } catch (error) {
       console.error('❌ Error fetching notifications:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 
@@ -89,7 +89,7 @@ module.exports = (models) => {
       res.json({ success: true, result });
     } catch (error) {
       console.error('❌ Error sending account status notification:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 
@@ -147,7 +147,7 @@ module.exports = (models) => {
       res.json({ success: true, result });
     } catch (error) {
       console.error('❌ Broadcast error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 
@@ -267,6 +267,8 @@ module.exports = (models) => {
       const { imageUrl } = req.body;
       if (!imageUrl) return res.status(400).json({ error: 'imageUrl مطلوبة' });
       if (typeof imageUrl !== 'string' || imageUrl.length > 500) return res.status(400).json({ error: 'imageUrl غير صالحة' });
+      // http(s) فقط (يمنع javascript:/data: في المشغّل الذي تفتحه لوحة الأدمن)
+      if (!/^https?:\/\/[^\s]+$/i.test(imageUrl)) return res.status(400).json({ error: 'imageUrl غير صالحة' });
 
       await models.User.findOneAndUpdate(
         { uid: driverId },
@@ -283,7 +285,7 @@ module.exports = (models) => {
       res.json({ success: true, message: 'تم إرسال الصورة بنجاح، بانتظار مراجعة الإدارة' });
     } catch (e) {
       console.error('❌ sticker-submit:', e);
-      res.status(500).json({ error: e.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 
@@ -312,7 +314,7 @@ module.exports = (models) => {
         commissionExemptUntil: driver.commissionExemptUntil,
       });
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 
@@ -393,7 +395,7 @@ module.exports = (models) => {
       res.json({ success: true, message: `تم تنفيذ الإجراء: ${action}` });
     } catch (e) {
       console.error('❌ commission-exempt:', e);
-      res.status(500).json({ error: e.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 
@@ -405,7 +407,7 @@ module.exports = (models) => {
         .lean();
       res.json({ success: true, count: drivers.length, drivers });
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 
@@ -419,7 +421,7 @@ module.exports = (models) => {
       ]);
       res.json({ success: true, activeExemptions: active, pendingRequests: pending, totalParticipants: total });
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      res.status(500).json({ error: 'Server Error' });
     }
   });
 

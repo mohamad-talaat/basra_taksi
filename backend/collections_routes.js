@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const { requireUser, authMode, violation } = require('./middleware/auth_middleware');
 const { limiters } = require('./middleware/http_hardening');
 const { sanitizeUserWrite, sanitizeTripWrite, auditClientBalanceWrite, balanceMode } = require('./middleware/field_guards');
+const { toIqd } = require('./lib/payment_ledger');
 
 /**
  * /api/collections/*  — طبقة CRUD عامة.
@@ -51,6 +52,15 @@ const OWNER = {
   withdrawal_requests: ['userId'], zaincash_withdrawals: ['userId'], zaincash_transactions: ['userId'],
   notifications: ['userId'], support_chats: ['userId'],
 };
+// 1.5: collections لا يستعملها تطبيق الموبايل عبر الـ CRUD العام (الشات له مساراته) ⇒ أدمن فقط (monitor = تسجيل، enforce = 403)
+const CHAT_ADMIN_ONLY = new Set(['trip_chats', 'trip_chat_messages', 'support_chat_messages']);
+// أنواع معاملات يولّدها السيرفر فقط (processTripPayment): كتابتها من عميل = تزوير (تُجمّع في إحصائيات العمولة)
+const SERVER_TX_TYPES = new Set(['commission', 'trip_payment', 'trip_earning', 'discount_reimbursement', 'change_transfer', 'change_received']);
+const WITHDRAWAL_COLLECTIONS = new Set(['withdrawal_requests', 'zaincash_withdrawals']);
+// طلب السحب بعد إنشائه: حقوله المالية لا تتغير من العميل (TOCTOU مع موافقة الأدمن) ولا يُعدّل بعد المعالجة
+const WITHDRAWAL_IMMUTABLE = ['userId', 'amount', 'method', 'accountNumber', 'msisdn', 'phone', 'requestedAt'];
+const RATING_RATER_FIELDS = ['raterUserId', 'raterId', 'ratedById'];
+const ADMIN_NOTIF = new Set(['admin_notifications', 'adminnotifications']);
 const FINANCIAL_STATUS_FIELDS = ['status', 'processedAt', 'rejectionReason', 'completedAt', 'rejectedAt', 'approvedAt', 'approvedBy'];
 const SOFT_FIELDS = ['isDeleted', 'deletedAt', 'deletedBy', 'deleteReason'];
 const SECRET_KEY_RE = /secret|password|privatekey|credential/i;
@@ -69,6 +79,26 @@ function blocked(req, res, reason) {
   violation(req, res, () => { proceed = true; }, reason);
   return !proceed;
 }
+
+// الطلب المُعالج ⇒ 409؛ المعلّق ⇒ حذف الحقول المالية من التعديل. true = تم الرد.
+function lockWithdrawalEdit(res, existing, data) {
+  if (existing.status && existing.status !== 'pending') { bad(res, 409, 'Request already processed'); return true; }
+  WITHDRAWAL_IMMUTABLE.forEach((k) => delete data[k]);
+  return false;
+}
+// طلب سحب أكبر من الرصيد: يُسجّل دائماً، ويُرفض (409) فقط مع WITHDRAWAL_REQUIRE_BALANCE=1 (الموافقة تتحقق من الرصيد أيضاً في dashboard_endpoints)
+async function overdraftBlocked(req, res, data) {
+  const uid = String(data.userId || (req.user && req.user.uid) || '');
+  if (!uid) return false;
+  const u = await models.User.findOne({ uid }).select('balance').lean();
+  const bal = u ? (Number(u.balance) || 0) : 0;
+  if (!u || data.amount <= bal) return false;
+  console.warn(`[WITHDRAWAL-OVERDRAFT] user=${uid} amount=${data.amount} balance=${bal} ip=${req.ip}`);
+  if (process.env.WITHDRAWAL_REQUIRE_BALANCE !== '1') return false;
+  res.status(409).json({ error: 'Insufficient balance', code: 'INSUFFICIENT_BALANCE' });
+  return true;
+}
+const ratingOwnedBy = (doc, uid) => RATING_RATER_FIELDS.some((f) => doc && doc[f] && String(doc[f]) === String(uid));
 
 function convertDates(obj) {
   Object.keys(obj).forEach((k) => {
@@ -174,9 +204,12 @@ router.post('/:collection', limiters.collectionsWrite, requireUser, async (req, 
         const usersOther = collection === 'users' && docId !== req.user.uid;
         if ((!owned || claimsOther || usersOther) && blocked(req, res, `collections write ${collection}/${docId}`)) return;
       }
+      if (CHAT_ADMIN_ONLY.has(collection) && blocked(req, res, `collections ${collection} is admin-only`)) return;
+      if (collection === 'ratings' && existing && req.user && !ratingOwnedBy(existing, req.user.uid)
+        && blocked(req, res, `overwrite rating ${docId}`)) return;
 
       if (collection === 'users') {
-        const { clean, stripped } = sanitizeUserWrite(cleanData, { isCreate: !existing });
+        const { clean, stripped } = sanitizeUserWrite(cleanData, { isCreate: !existing, existingBalance: existing && existing.balance });
         if (stripped.length) console.warn(`[USER-WRITE] stripped [${stripped}] uid=${docId} ip=${req.ip}`);
         cleanData = clean; cleanData.uid = docId;
         if (existing && cleanData.balance !== undefined && Number(cleanData.balance) !== Number(existing.balance)) {
@@ -190,10 +223,19 @@ router.post('/:collection', limiters.collectionsWrite, requireUser, async (req, 
         } else {
           ['paymentStatus', 'paymentDetails', 'driverGets', 'receivedAmount', 'lockToken'].forEach((k) => delete cleanData[k]);
         }
-      } else if (['withdrawal_requests', 'zaincash_withdrawals'].includes(collection)) {
+      } else if (collection === 'transactions') {
+        if (SERVER_TX_TYPES.has(String(cleanData.type)) && blocked(req, res, `forged transaction type ${cleanData.type}`)) return;
+        if (existing) ['userId', 'amount', 'type'].forEach((k) => delete cleanData[k]);
+      } else if (WITHDRAWAL_COLLECTIONS.has(collection)) {
         FINANCIAL_STATUS_FIELDS.forEach((k) => delete cleanData[k]);
-        if (!existing) cleanData.status = 'pending';
-        if (!existing && !(Number(cleanData.amount) > 0)) return bad(res, 400, 'amount must be > 0');
+        if (existing) {
+          if (lockWithdrawalEdit(res, existing, cleanData)) return;
+        } else {
+          cleanData.status = 'pending';
+          cleanData.amount = toIqd(cleanData.amount);
+          if (!(cleanData.amount > 0)) return bad(res, 400, 'amount must be > 0');
+          if (await overdraftBlocked(req, res, cleanData)) return;
+        }
       } else if (['admin_notifications', 'adminnotifications'].includes(collection)) {
         if (cleanData.type !== 'withdrawal_request') return bad(res, 403, 'Only withdrawal_request notifications allowed');
       }
@@ -263,6 +305,9 @@ router.post('/:collection/query', limiters.bulkRead, requireUser, async (req, re
     let projection = null;
 
     if (!admin) {
+      if (CHAT_ADMIN_ONLY.has(collection) && blocked(req, res, `query ${collection}`)) return;
+      // إشعارات الإدارة: لا إشعارات السحب الخاصة بغيرك (نفس تصفية GET القائمة)
+      if (ADMIN_NOTIF.has(collection)) query = { $and: [query, { type: { $ne: 'withdrawal_request' } }] };
       if (ADMIN_ONLY.has(collection) || collection === 'app_settings' || (collection === 'payment_transactions' && !req.user)) {
         return bad(res, 403, 'Admin privileges required');
       }
@@ -304,6 +349,7 @@ router.get('/:collection/:docId', requireUser, async (req, res) => {
     if (!Model) return bad(res, 404, 'Unknown collection');
     const admin = isAdm(req);
     if (!admin && ADMIN_ONLY.has(collection)) return bad(res, 403, 'Admin privileges required');
+    if (!admin && CHAT_ADMIN_ONLY.has(collection) && blocked(req, res, `read ${collection}/${docId}`)) return;
     if (!admin && collection === 'app_settings' && /zaincash|secret|key|credential|password/i.test(docId)) {
       return bad(res, 403, 'Forbidden');
     }
@@ -321,6 +367,8 @@ router.get('/:collection/:docId', requireUser, async (req, res) => {
     const f = keyFor(collection);
     let doc = f === '_id' ? await Model.findById(String(docId)).lean() : await Model.findOne({ [f]: String(docId) }).lean();
     if (!doc) return bad(res, 404, 'Not Found');
+    // إشعارات طلبات السحب (أرقام/مبالغ غيرك) للأدمن فقط — نفس تصفية GET القائمة
+    if (!admin && ADMIN_NOTIF.has(collection) && doc.type === 'withdrawal_request') return bad(res, 404, 'Not Found');
 
     if (!admin) {
       if (req.user && OWNER[collection] && !ownerOf(collection, doc, req.user.uid)) {
@@ -362,8 +410,11 @@ router.patch('/:collection/:docId', limiters.collectionsWrite, requireUser, asyn
       if (req.user && !ownerOf(collection, existing, req.user.uid)) {
         if (blocked(req, res, `patch ${collection}/${docId}`)) return;
       }
+      if (CHAT_ADMIN_ONLY.has(collection) && blocked(req, res, `collections ${collection} is admin-only`)) return;
+      if (collection === 'ratings' && req.user && !ratingOwnedBy(existing, req.user.uid)
+        && blocked(req, res, `patch rating ${docId}`)) return;
       if (collection === 'users') {
-        const { clean, stripped } = sanitizeUserWrite(updates);
+        const { clean, stripped } = sanitizeUserWrite(updates, { existingBalance: existing.balance });
         if (stripped.length) console.warn(`[USER-PATCH] stripped [${stripped}] uid=${docId} ip=${req.ip}`);
         updates = clean;
         if (updates.balance !== undefined && Number(updates.balance) !== Number(existing.balance)) {
@@ -373,8 +424,9 @@ router.patch('/:collection/:docId', limiters.collectionsWrite, requireUser, asyn
         const { clean, stripped } = sanitizeTripWrite(updates);
         if (stripped.length) console.warn(`[TRIP-PATCH] stripped [${stripped}] trip=${docId}`);
         updates = clean;
-      } else if (['withdrawal_requests', 'zaincash_withdrawals'].includes(collection)) {
+      } else if (WITHDRAWAL_COLLECTIONS.has(collection)) {
         FINANCIAL_STATUS_FIELDS.forEach((k) => delete updates[k]);
+        if (lockWithdrawalEdit(res, existing, updates)) return;
       } else if (['transactions'].includes(collection)) {
         ['userId', 'amount', 'type'].forEach((k) => delete updates[k]);
       }

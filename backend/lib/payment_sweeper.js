@@ -11,6 +11,7 @@
  *  - INSUFFICIENT_FUNDS (WALLET_ENFORCE_BALANCE=1) happens before any balance moves -> plan is cleared, lock released.
  */
 const { applyDeltasOnce, insertIgnoreDup, isDupKey } = require('./payment_ledger');
+const { couponConsumedForTrip } = require('./coupon_usage');
 
 const STUCK_AFTER_MS = 5 * 60 * 1000;
 const LOCK_TTL_MS = 120 * 1000; // same TTL processTripPayment uses
@@ -63,15 +64,17 @@ async function finishOne(models, redisManager, tripId) {
         // same deterministic ids as processTripPayment => never double-logged / double-consumed
         if (trip.discountCodeId && DiscountCodeUsage) {
             try {
-                await DiscountCodeUsage.create({
-                    _id: `dcu_pay_${tripId}`, userId: String(trip.riderId), codeId: String(trip.discountCodeId),
-                    code: trip.discountCode || '', tripId: String(tripId),
-                    discountAmount: plan.paymentDetails && plan.paymentDetails.discountAmount, usedAt: new Date(),
-                });
-                await DiscountCode.findOneAndUpdate(
-                    { _id: trip.discountCodeId, $expr: { $lt: ['$currentUses', '$maxUses'] } },
-                    { $inc: { currentUses: 1 } }
-                );
+                if (!(await couponConsumedForTrip(DiscountCodeUsage, { tripId, riderId: trip.riderId, codeId: trip.discountCodeId }))) {
+                    await DiscountCodeUsage.create({
+                        _id: `dcu_pay_${tripId}`, userId: String(trip.riderId), codeId: String(trip.discountCodeId),
+                        code: trip.discountCode || '', tripId: String(tripId),
+                        discountAmount: plan.paymentDetails && plan.paymentDetails.discountAmount, usedAt: new Date(),
+                    });
+                    await DiscountCode.findOneAndUpdate(
+                        { _id: trip.discountCodeId, $expr: { $lt: ['$currentUses', '$maxUses'] } },
+                        { $inc: { currentUses: 1 } }
+                    );
+                }
             } catch (couponErr) {
                 if (!isDupKey(couponErr)) console.warn(`[PAYMENT-SWEEP] coupon step failed trip=${tripId}:`, couponErr.message);
             }

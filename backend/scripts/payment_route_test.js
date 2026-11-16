@@ -53,7 +53,10 @@ function setup({ users, trips, failSaveOnce = false }) {
         AppSettings: { findOne: () => chain(() => null) },
         Transaction: { insertMany: async (docs) => { for (const d of docs) { if (log.txn.some((x) => x._id === d._id)) { const e = new Error('dup'); e.code = 11000; throw e; } log.txn.push(d); } } },
         WalletTransaction: { insertMany: async (docs) => { for (const d of docs) { if (log.wt.some((x) => x._id === d._id)) { const e = new Error('dup'); e.code = 11000; throw e; } log.wt.push(d); } } },
-        DiscountCodeUsage: { create: async (d) => { if (log.usage.some((x) => x._id === d._id)) { const e = new Error('dup'); e.code = 11000; throw e; } log.usage.push(d); } },
+        DiscountCodeUsage: {
+            findOne: (f) => chain(() => log.usage.find((x) => x.tripId === f.tripId && x.codeId === f.codeId && x.userId === f.userId) || null),
+            create: async (d) => { if (log.usage.some((x) => x._id === d._id)) { const e = new Error('dup'); e.code = 11000; throw e; } log.usage.push(d); },
+        },
         DiscountCode: { findOneAndUpdate: async () => { log.inc = (log.inc || 0) + 1; } },
     };
     const router = makeRouter(models, null, null, null);
@@ -119,6 +122,20 @@ const mute = () => { if (process.env.H_DEBUG) return () => {}; const o = { l: co
         const x = setup({ users: [{ uid: 'r', balance: 20000 }, { uid: 'd', balance: 0 }], trips: [wallet({ discountCodeId: 'c1', discountCode: 'X', discountAmount: 500, fare: 4500 })] });
         const un = mute(); await x.pay('t1'); x.T.get('t1').paymentStatus = 'pending'; x.T.get('t1').paymentLock = false; await x.pay('t1'); un();
         assert.strictEqual(x.log.usage.length, 1); assert.strictEqual(x.log.inc, 1);
+    });
+    await t('1.5 coupon already consumed by /apply (usage row for this trip) -> payment does NOT consume it again', async () => {
+        const x = setup({ users: [{ uid: 'r', balance: 20000 }, { uid: 'd', balance: 0 }], trips: [wallet({ discountCodeId: 'c1', discountCode: 'X', discountAmount: 500, fare: 4500 })] });
+        x.log.usage.push({ _id: 'dcu_c1_r_1', userId: 'r', codeId: 'c1', code: 'X', tripId: 't1', discountAmount: 500 }); // what POST /apply writes
+        const un = mute(); const r = await x.pay('t1'); un();
+        assert.strictEqual(r.s, 200, JSON.stringify(r));
+        assert.strictEqual(x.log.usage.length, 1, 'no dcu_pay_ row'); assert.ok(!x.log.inc, 'currentUses must not be incremented twice');
+        assert.strictEqual(x.T.get('t1').paymentStatus, 'paid');
+    });
+    await t('1.5 coupon with usage of ANOTHER trip/user is still consumed by the payment (no /apply for this trip)', async () => {
+        const x = setup({ users: [{ uid: 'r', balance: 20000 }, { uid: 'd', balance: 0 }], trips: [wallet({ discountCodeId: 'c1', discountCode: 'X', discountAmount: 500, fare: 4500 })] });
+        x.log.usage.push({ _id: 'dcu_c1_r_1', userId: 'r', codeId: 'c1', code: 'X', tripId: 'OTHER', discountAmount: 500 });
+        const un = mute(); await x.pay('t1'); un();
+        assert.strictEqual(x.log.usage.length, 2); assert.strictEqual(x.log.inc, 1);
     });
     await t('WALLET_ENFORCE_BALANCE=1: insufficient → 409 INSUFFICIENT_BALANCE, nothing moved, plan/lock cleared', async () => {
         process.env.WALLET_ENFORCE_BALANCE = '1';

@@ -24,7 +24,7 @@ app.post('/api/users', requireUser, async (req, res) => {
     if (existing && existing.isDeleted) return res.status(403).json({ error: 'Account deleted', code: 'ACCOUNT_DELETED' });
 
     const isAdminCaller = !!(req.admin || req.adminCompat);
-    const { clean, stripped } = sanitizeUserWrite(body, { isAdmin: isAdminCaller, isCreate: !existing });
+    const { clean, stripped } = sanitizeUserWrite(body, { isAdmin: isAdminCaller, isCreate: !existing, existingBalance: existing && existing.balance });
     if (stripped.length) console.warn(`[USER-WRITE] stripped [${stripped}] uid=${uid} ip=${req.ip}`);
     if (existing && clean.balance !== undefined && Number(clean.balance) !== Number(existing.balance)) {
       await auditClientBalanceWrite(models, { uid, actor: req.user && req.user.uid, oldBalance: existing.balance, newBalance: clean.balance, route: 'POST /api/users' });
@@ -80,7 +80,7 @@ app.patch('/api/users/:uid', requireSelfOrAdmin('uid'), async (req, res) => {
     const existing = await models.User.findOne({ uid }).select('balance').lean();
     if (!existing) return res.json({ success: true, user: null });
 
-    const { clean, stripped } = sanitizeUserWrite(req.body || {}, { isAdmin: !!(req.admin || req.adminCompat) });
+    const { clean, stripped } = sanitizeUserWrite(req.body || {}, { isAdmin: !!(req.admin || req.adminCompat), existingBalance: existing && existing.balance });
     if (stripped.length) console.warn(`[USER-PATCH] stripped [${stripped}] uid=${uid} ip=${req.ip}`);
     if (clean.balance !== undefined && Number(clean.balance) !== Number(existing.balance)) {
       await auditClientBalanceWrite(models, { uid, actor: req.user && req.user.uid, oldBalance: existing.balance, newBalance: clean.balance, route: 'PATCH /api/users' });

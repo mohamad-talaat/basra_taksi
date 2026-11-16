@@ -11,6 +11,7 @@ const fareCalc = require('./lib/fare_calc');
 const { normalizePaymentMethod, isElectronic } = require('./lib/payment_method');
 const { urgentFeeFromSettings } = require('./lib/trip_rush_routes');
 const { findOtherActiveTrip, keepClaimOrRelease } = require('./lib/trip_accept');
+const { couponConsumedForTrip } = require('./lib/coupon_usage');
 
 const tripCreationLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -252,9 +253,11 @@ module.exports = (models, io, redisManager, notificationService) => {
                 const { DiscountCode, DiscountCodeUsage } = models;
                 try {
                     // _id حتمي ⇒ إعادة تنفيذ الدفع لا تستهلك الكوبون مرتين
-                    let firstTime = true;
+                    // POST /discount-codes/apply يستهلك الكوبون عند التطبيق ⇒ لو سُجّل usage لهذه الرحلة لا نستهلكه ثانيةً (1.5)
+                    let firstTime = !(await couponConsumedForTrip(DiscountCodeUsage, { tripId: trip._id, riderId: trip.riderId, codeId: trip.discountCodeId }));
+                    if (!firstTime) console.log(`[PAYMENT] Coupon already consumed for trip=${trip._id} — skipped`);
                     try {
-                        await DiscountCodeUsage?.create({
+                        if (firstTime) await DiscountCodeUsage?.create({
                             _id: `dcu_pay_${trip._id.toString()}`,
                             userId:         trip.riderId.toString(),
                             codeId:         trip.discountCodeId.toString(),

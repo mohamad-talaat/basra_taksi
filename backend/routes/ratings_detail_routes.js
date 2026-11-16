@@ -1,11 +1,11 @@
 // routes/ratings_detail_routes.js — منقول حرفياً من server.js (الأسطر 1417-1504) بلا تغيير في المنطق
 module.exports = function register(ctx) {
-  const { app, models, mongoose } = ctx;
+  const { app, models, mongoose, requireSelfOrAdmin } = ctx;
 
 // ==========================================================================
 // Captain ratings breakdown - rolling last-3-months window (was 6; ?months=N overrides, 0 = all)
 // ==========================================================================
-app.get('/api/captain/ratings/breakdown/:driverId', async (req, res) => {
+app.get('/api/captain/ratings/breakdown/:driverId', requireSelfOrAdmin('driverId'), async (req, res) => {
   try {
     const { driverId } = req.params;
     if (!driverId) {
@@ -84,7 +84,7 @@ app.get('/api/captain/ratings/breakdown/:driverId', async (req, res) => {
     });
   } catch (error) {
     console.error('captain/ratings/breakdown error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to load ratings' });
   }
 });
 
@@ -92,7 +92,7 @@ app.get('/api/captain/ratings/breakdown/:driverId', async (req, res) => {
 const { splitRatingComment, extractRatingTags } = require('../rating_tags');
 
 // NEW: unified ratings for ANY user (driver / rider / dashboard). Same shape as /captain/ratings/breakdown + recent list.
-app.get('/api/ratings/unified/:userId', async (req, res) => {
+app.get('/api/ratings/unified/:userId', requireSelfOrAdmin('userId'), async (req, res) => {
   try {
     const userId = String(req.params.userId);
     const parsedMonths = parseInt(req.query.months, 10);
@@ -164,7 +164,7 @@ app.get('/api/ratings/unified/:userId', async (req, res) => {
     });
   } catch (error) {
     console.error('ratings/unified error:', error.message);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to load ratings' });
   }
 });
 };

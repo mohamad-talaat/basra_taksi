@@ -19,10 +19,10 @@ const USER_PRIVILEGED = new Set([
   '_id', 'uid', 'createdAt', 'updatedAt',
 ]);
 
-/** يمنع تغيير الرصيد من العميل بالكامل عند CLIENT_BALANCE_WRITES=block ، ويدقّقه عند audit */
-const balanceMode = () => (process.env.CLIENT_BALANCE_WRITES || 'audit').toLowerCase(); // allow | audit | block
+/** يمنع تغيير الرصيد من العميل بالكامل عند block ، ويمنع الرفع فقط عند decrease_only (الإنقاص/السحب مسموح)، ويدقّقه عند audit */
+const balanceMode = () => (process.env.CLIENT_BALANCE_WRITES || 'audit').toLowerCase(); // allow | audit | decrease_only | block
 
-function sanitizeUserWrite(body, { isAdmin = false, isCreate = false } = {}) {
+function sanitizeUserWrite(body, { isAdmin = false, isCreate = false, existingBalance } = {}) {
   if (isAdmin) return { clean: { ...body }, stripped: [] };
   const clean = {};
   const stripped = [];
@@ -39,6 +39,11 @@ function sanitizeUserWrite(body, { isAdmin = false, isCreate = false } = {}) {
     if (k === 'balance') {
       if (isCreate) { stripped.push(k); continue; }       // حساب جديد يبدأ بـ 0 دائماً
       if (balanceMode() === 'block') { stripped.push(k); continue; }
+      // decrease_only: رفع الرصيد (أو قيمة غير رقمية) من العميل مرفوض؛ الرفع يكون من السيرفر/الأدمن فقط
+      if (balanceMode() === 'decrease_only') {
+        const nv = Number(v);
+        if (!Number.isFinite(nv) || nv > (Number(existingBalance) || 0)) { stripped.push(k); continue; }
+      }
     }
     clean[k] = v;
   }

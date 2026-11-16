@@ -93,14 +93,26 @@ router.post('/firebase-login', loginLimiter, async (req, res) => {
 });
 
 
+// JWT المستخدم فقط (HS256 مثبّتة؛ توكن الأدمن/الأدوار الأخرى مرفوض). نفس أكواد/أشكال الردود القديمة.
+function verifyBearerUser(req) {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith('Bearer ')) return { status: 401, error: 'No token' };
+  try {
+    const d = jwt.verify(auth.slice(7).trim(), JWT_SECRET, { algorithms: ['HS256'] });
+    if (!d.uid || d.role === 'admin' || d.typ === 'admin') return { status: 401, error: 'Invalid token' };
+    return { uid: String(d.uid) };
+  } catch (_) {
+    return { status: 401, error: 'Invalid token' };
+  }
+}
+
 router.post('/refresh', async (req, res) => {
   try {
-    const auth = req.headers.authorization;
-    if (!auth?.startsWith('Bearer ')) return res.status(401).json({ error: 'No token' });
+    const who = verifyBearerUser(req);
+    if (who.error) return res.status(who.status).json({ error: who.error });
 
-    const old = jwt.verify(auth.split(' ')[1], JWT_SECRET);
-    const user = await models.User.findOne({ uid: old.uid }).lean();
-    if (!user || user.isBanned || user.isBlocked) {
+    const user = await models.User.findOne({ uid: who.uid }).lean();
+    if (!user || user.isBanned || user.isBlocked || user.isDeleted) {
       return res.status(403).json({ error: 'Account unavailable' });
     }
 
@@ -114,15 +126,17 @@ router.post('/refresh', async (req, res) => {
 
 router.patch('/fcm', async (req, res) => {
   try {
-    const auth = req.headers.authorization;
-    if (!auth?.startsWith('Bearer ')) return res.status(401).json({ error: 'No token' });
+    const who = verifyBearerUser(req);
+    if (who.error) return res.status(who.status).json({ error: who.error });
+    const uid = who.uid;
 
-    const { uid } = jwt.verify(auth.split(' ')[1], JWT_SECRET);
-    const { fcmToken } = req.body;
+    const { fcmToken } = req.body || {};
     if (!fcmToken) return res.status(400).json({ error: 'fcmToken required' });
+    // نص فقط (كائن مثل {"$ne":..} كان يُخزَّن كما هو) وبطول معقول
+    if (typeof fcmToken !== 'string' || fcmToken.length > 4096) return res.status(400).json({ error: 'fcmToken invalid' });
 
     await models.User.updateOne(
-      { uid },
+      { uid, isDeleted: { $ne: true }, isBanned: { $ne: true }, isBlocked: { $ne: true } },
       { $set: { fcmToken, fcmUpdatedAt: new Date(), updatedAt: new Date() } }
     );
 
