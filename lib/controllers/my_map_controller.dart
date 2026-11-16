@@ -89,6 +89,7 @@ class MyMapController extends GetxController {
 
   bool _riderTrackingSetup = false;
   Worker? _riderLocationWorker;
+  Worker? _mapCenterDebounceWorker;
 
   bool _isManualMove = false;
 
@@ -145,12 +146,16 @@ class MyMapController extends GetxController {
   @override
   void onClose() {
     _isDisposed = true;
+    final hadMapController = _isMapControllerInitialized;
     _isMapControllerInitialized = false;
 
     _mapMovementTimer?.cancel();
     _searchDebounceTimer?.cancel();
 
     _riderLocationWorker?.dispose();
+    _riderLocationWorker = null;
+    _mapCenterDebounceWorker?.dispose();
+    _mapCenterDebounceWorker = null;
 
     _mapAnimationController?.stop();
     _mapAnimationController?.dispose();
@@ -161,12 +166,23 @@ class MyMapController extends GetxController {
     additionalStops.clear();
     searchResults.clear();
 
+    // Dispose after the current frame so a FlutterMap that is still
+    // detaching from this controller never sees a disposed notifier.
+    if (hadMapController) {
+      final controllerToDispose = mapController;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        try {
+          controllerToDispose.dispose();
+        } catch (e) {
+          if (kDebugMode) debugPrint('MapController dispose skipped: $e');
+        }
+      });
+    }
     try {
-      if (_isMapControllerInitialized) {
-        mapController.dispose();
-      }
       searchController.dispose();
-    } catch (e) {}
+    } catch (e) {
+      if (kDebugMode) debugPrint('searchController dispose skipped: $e');
+    }
 
     super.onClose();
   }
@@ -739,7 +755,8 @@ class MyMapController extends GetxController {
   }
 
   void _setupEnhancedListeners() {
-    debounce(mapCenter, (LatLng center) {
+    _mapCenterDebounceWorker?.dispose();
+    _mapCenterDebounceWorker = debounce(mapCenter, (LatLng center) {
       if (!_isDisposed && !_isManualMove) {
         _onMapMovement();
       }

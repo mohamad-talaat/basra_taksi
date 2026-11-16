@@ -34,6 +34,16 @@ var logger = Logger(
 );
 
 bool _fcmListenersRegistered = false;
+StreamSubscription<RemoteMessage>? _fcmOnMessageSub;
+StreamSubscription<RemoteMessage>? _fcmOnOpenedAppSub;
+
+void _cancelFcmListeners() {
+  _fcmOnMessageSub?.cancel();
+  _fcmOnMessageSub = null;
+  _fcmOnOpenedAppSub?.cancel();
+  _fcmOnOpenedAppSub = null;
+  _fcmListenersRegistered = false;
+}
 
 
 @pragma('vm:entry-point')
@@ -132,9 +142,11 @@ void main() async {
 
   if (!_fcmListenersRegistered) {
     _fcmListenersRegistered = true;
-    FirebaseMessaging.onMessage.listen(handleForegroundMessage);
+    _fcmOnMessageSub =
+        FirebaseMessaging.onMessage.listen(handleForegroundMessage);
 
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
+    _fcmOnOpenedAppSub =
+        FirebaseMessaging.onMessageOpenedApp.listen((message) {
       logger.i('🔔 [FCM] onMessageOpenedApp: ${message.data["action"]}');
       // FIX (2026-09-26): this used to only log. When the app is
       // backgrounded (not killed) and the driver taps the notification
@@ -236,6 +248,9 @@ class _ForegroundCleaner extends WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       fcmLocalNotifications.cancelAll();
+    } else if (state == AppLifecycleState.detached) {
+      _cancelFcmListeners();
+      WidgetsBinding.instance.removeObserver(this);
     }
   }
 }

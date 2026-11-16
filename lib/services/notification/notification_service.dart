@@ -35,6 +35,10 @@ class NotificationService extends GetxService {
 
   final RxBool isAppInForeground = true.obs;
 
+  StreamSubscription<String>? _tokenRefreshSub;
+  StreamSubscription<RemoteMessage>? _openedAppSub;
+  _AppLifecycleObserver? _lifecycleObserver;
+
   final RxMap<String, int> unreadChatPerTrip = <String, int>{}.obs;
 
   void clearChatCountForTrip(String tripId) {
@@ -66,7 +70,11 @@ class NotificationService extends GetxService {
   }
 
   void _setupAppLifecycleListener() {
-    WidgetsBinding.instance.addObserver(_AppLifecycleObserver(
+    final previousObserver = _lifecycleObserver;
+    if (previousObserver != null) {
+      WidgetsBinding.instance.removeObserver(previousObserver);
+    }
+    final observer = _AppLifecycleObserver(
       onResumed: () {
         isAppInForeground.value = true;
 
@@ -75,7 +83,9 @@ class NotificationService extends GetxService {
       onPaused: () {
         isAppInForeground.value = false;
       },
-    ));
+    );
+    _lifecycleObserver = observer;
+    WidgetsBinding.instance.addObserver(observer);
 
     clearAllNotifications();
   }
@@ -152,7 +162,8 @@ class NotificationService extends GetxService {
       final userId = AuthController.to.currentUser.value?.id;
       if (userId != null) _syncTokenToVPS(userId, token);
     }
-    _fcm.onTokenRefresh.listen((newToken) {
+    await _tokenRefreshSub?.cancel();
+    _tokenRefreshSub = _fcm.onTokenRefresh.listen((newToken) {
       final userId = AuthController.to.currentUser.value?.id;
       if (userId != null) _syncTokenToVPS(userId, newToken);
     });
@@ -170,7 +181,8 @@ class NotificationService extends GetxService {
     // here; fcm_setup.dart's handleForegroundMessage is now the single
     // source of truth for foreground messages (sound + banner + dedup).
 
-    FirebaseMessaging.onMessageOpenedApp.listen((msg) {
+    _openedAppSub?.cancel();
+    _openedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((msg) {
       Future.delayed(const Duration(milliseconds: 300), () {
         handleNotificationTap(msg);
       });
@@ -855,6 +867,15 @@ class NotificationService extends GetxService {
   @override
   void onClose() {
     _cancelAllListeners();
+    unawaited(_tokenRefreshSub?.cancel());
+    _tokenRefreshSub = null;
+    unawaited(_openedAppSub?.cancel());
+    _openedAppSub = null;
+    final observer = _lifecycleObserver;
+    if (observer != null) {
+      WidgetsBinding.instance.removeObserver(observer);
+      _lifecycleObserver = null;
+    }
     _audio.dispose();
     super.onClose();
   }
