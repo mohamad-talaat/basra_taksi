@@ -29,10 +29,6 @@ class _DriverTripHistoryViewState extends State<DriverTripHistoryView> {
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
         title: const Text('تاريخ رحلات السائق'),
-        centerTitle: true,
-        backgroundColor: const Color(0xFF1E3A8A),
-        foregroundColor: Colors.white,
-        elevation: 0,
       ),
       body: RefreshIndicator(
         onRefresh: _load,

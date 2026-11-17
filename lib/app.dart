@@ -1,11 +1,13 @@
 import 'package:basra_taksi/controllers/app_controller.dart';
 import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/core/theme/app_spacing.dart';
 import 'package:basra_taksi/routes/app_pages.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/services/binding/app_binding.dart';
 import 'package:basra_taksi/utils/app_upgrade_wrapper.dart';
 import 'package:basra_taksi/views/common/no_internet_overlay.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 class MyApp extends StatelessWidget {
@@ -49,31 +51,98 @@ class MyApp extends StatelessWidget {
     );
   }
 
-  ThemeData _lightTheme() => ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        primarySwatch: Colors.blue,
-        primaryColor: Colors.blue,
-        fontFamily: 'Cairo',
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
-          brightness: Brightness.light,
-        ),
-        extensions: const <ThemeExtension<dynamic>>[AppPalette.light],
-      );
+  ThemeData _lightTheme() => _buildTheme(Brightness.light, AppPalette.light);
 
-  ThemeData _darkTheme() => ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        primarySwatch: Colors.blue,
-        primaryColor: Colors.blue,
-        fontFamily: 'Cairo',
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
-          brightness: Brightness.dark,
+  ThemeData _darkTheme() => _buildTheme(Brightness.dark, AppPalette.dark);
+
+  /// One identity for every screen (light & dark). Screens must NOT set their
+  /// own AppBar colors — they inherit [AppBarTheme] from here.
+  ThemeData _buildTheme(Brightness brightness, AppPalette p) {
+    final dark = brightness == Brightness.dark;
+    final barBg = dark ? p.surface : AppColors.primaryDark;
+    final barFg = dark ? p.textPrimary : AppColors.white;
+    const buttonShape =
+        RoundedRectangleBorder(borderRadius: AppSpacing.borderMd);
+    const buttonSize = Size(64, AppSpacing.minTouchTarget);
+
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      primarySwatch: Colors.blue,
+      primaryColor: Colors.blue,
+      fontFamily: 'Cairo',
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.primary,
+        brightness: brightness,
+      ),
+      extensions: <ThemeExtension<dynamic>>[p],
+    );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: p.background,
+      appBarTheme: AppBarTheme(
+        backgroundColor: barBg,
+        foregroundColor: barFg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        iconTheme: IconThemeData(color: barFg),
+        actionsIconTheme: IconThemeData(color: barFg),
+        titleTextStyle: TextStyle(
+          fontFamily: 'Cairo',
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: barFg,
         ),
-        extensions: const <ThemeExtension<dynamic>>[AppPalette.dark],
-      );
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+      ),
+      cardTheme: CardThemeData(
+        color: p.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppSpacing.borderLg,
+          side: BorderSide(color: p.border.withValues(alpha: 0.6)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: AppSpacing.borderXl),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppSpacing.borderSheetTop,
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: AppSpacing.borderMd),
+      ),
+      dividerTheme: DividerThemeData(color: p.border, space: 1, thickness: 1),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: buttonSize,
+          shape: buttonShape,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: buttonSize,
+          shape: buttonShape,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: buttonSize,
+          shape: buttonShape,
+        ),
+      ),
+    );
+  }
 }
 
 class _NotFoundPage extends StatelessWidget {
@@ -83,7 +152,7 @@ class _NotFoundPage extends StatelessWidget {
       Get.offAllNamed(AppRoutes.SPLASH);
     });
     return Scaffold(
-      backgroundColor: Colors.orange,
+      backgroundColor: AppColors.brand,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

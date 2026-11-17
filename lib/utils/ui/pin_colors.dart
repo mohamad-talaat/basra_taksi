@@ -1,3 +1,4 @@
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class PinColors {
@@ -8,13 +9,13 @@ class PinColors {
   static Color getColorForStep(String step) {
     switch (step) {
       case pickup:
-        return Colors.black;
+        return AppColors.black;
       case destination:
-        return Colors.red;
+        return AppColors.danger;
       case additionalStop:
-        return Colors.red;
+        return AppColors.danger;
       default:
-        return Colors.grey;
+        return AppColors.neutral500;
     }
   }
 

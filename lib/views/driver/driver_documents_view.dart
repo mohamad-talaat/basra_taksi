@@ -8,9 +8,6 @@ class DriverDocumentsView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الوثائق'),
-        centerTitle: true,
-        backgroundColor: Colors.orange,
-        foregroundColor: Colors.white,
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

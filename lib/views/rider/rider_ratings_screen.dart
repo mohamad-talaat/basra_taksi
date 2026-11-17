@@ -79,10 +79,6 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
         title: const Text('تقييماتي'),
-        centerTitle: true,
-        backgroundColor: _accent,
-        foregroundColor: Colors.white,
-        elevation: 0,
       ),
       body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
     );

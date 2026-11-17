@@ -19,7 +19,6 @@ class _RiderSettingsViewState extends State<RiderSettingsView> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الإعدادات'),
-        centerTitle: true,
       ),
       body: ListView(
         children: [

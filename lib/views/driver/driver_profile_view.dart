@@ -574,8 +574,6 @@ class _DriverProfileCompletionViewEnhancedState
     return Scaffold(
       appBar: AppBar(
         title: const Text('إكمال الملف الشخصي - العراق'),
-        centerTitle: true,
-        backgroundColor: Colors.green.shade700,
       ),
       body: _isInitializing
           ? const Center(

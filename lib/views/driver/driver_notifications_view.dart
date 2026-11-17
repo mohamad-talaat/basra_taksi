@@ -83,9 +83,6 @@ class _DriverNotificationsViewState extends State<DriverNotificationsView> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الإشعارات'),
-        centerTitle: true,
-        backgroundColor: Colors.orange,
-        foregroundColor: Colors.white,
         actions: [_buildMenu(userId)],
       ),
       body: Obx(() {

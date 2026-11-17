@@ -391,8 +391,6 @@ class _ZainCashWebViewState extends State<_ZainCashWebView> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('زين كاش'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
       ),
       body: Stack(
         children: [

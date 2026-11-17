@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 /// Palette shared by every widget of the optimisation dialog.
+/// Thin aliases over [AppColors] so the dialog follows the app identity.
 class FixColors {
   FixColors._();
 
-  static const accent = Color(0xFF5B4FCF);
-  static const accentDark = Color(0xFF7C3AED);
-  static const blue = Color(0xFF3B82F6);
-  static const green = Color(0xFF10B981);
-  static const amber = Color(0xFFB45309);
+  static const accent = AppColors.primaryDark;
+  static const accentDark = AppColors.primary;
+  static const blue = AppColors.primary;
+  static const green = AppColors.success;
+  static const amber = AppColors.warningDark;
 }

@@ -141,7 +141,6 @@ class _RiderProfileViewState extends State<RiderProfileView> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الملف الشخصي'),
-        centerTitle: true,
       ),
       body: Obx(() {
         final user = _authController.currentUser.value;

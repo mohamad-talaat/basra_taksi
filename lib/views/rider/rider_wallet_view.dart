@@ -18,10 +18,6 @@ class RiderWalletView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('المحفظة'),
-        centerTitle: true,
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-        elevation: 0,
         actions: [
           IconButton(
             onPressed: () =>

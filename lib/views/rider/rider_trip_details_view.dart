@@ -16,7 +16,6 @@ class RiderTripDetailsView extends StatelessWidget {
           'تفاصيل الرحلة',
           style: TextStyle(fontSize: 15),
         ),
-        centerTitle: true,
         actions: [
           if (trip != null)
             IconButton(

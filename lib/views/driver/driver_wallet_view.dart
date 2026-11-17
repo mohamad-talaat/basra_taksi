@@ -9,6 +9,9 @@ import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/models/payment_model.dart';
 import 'package:basra_taksi/models/trip_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/core/theme/app_spacing.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 
 class PaymentModel {
   final String id;
@@ -45,6 +48,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
   final RxList<TripModel> recentTrips = <TripModel>[].obs;
   final RxBool isLoadingTransactions = false.obs;
   final RxBool isLoadingTrips = false.obs;
+  final RxBool transactionsError = false.obs;
 
   @override
   void initState() {
@@ -56,16 +60,17 @@ class _DriverWalletViewState extends State<DriverWalletView> {
 
   Widget _buildQuickActions() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 15),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        color: context.palette.surface,
+        borderRadius: AppSpacing.borderLg,
+        border: Border.all(color: context.palette.border.withValues(alpha: 0.6)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+            color: context.palette.shadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -79,7 +84,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 20),
+          AppSpacing.vXl,
           Row(
             children: [
               Expanded(
@@ -90,7 +95,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                   onPressed: () => BaseWalletHelper.showAddBalanceDialog(),
                 ),
               ),
-              const SizedBox(width: 16),
+              AppSpacing.hLg,
               Expanded(
                 child: BaseWalletHelper.buildActionButton(
                   icon: Icons.account_balance,
@@ -163,12 +168,14 @@ class _DriverWalletViewState extends State<DriverWalletView> {
   Future<void> _loadRecentTransactions() async {
     try {
       isLoadingTransactions.value = true;
+      transactionsError.value = false;
       final userId = authController.currentUser.value?.id;
       if (userId == null) return;
 
       final transactions = await _getRecentTransactions(userId);
       recentTransactions.value = transactions;
     } catch (e) {
+      transactionsError.value = true;
       logger.w('خطأ في تحميل المعاملات: $e');
     } finally {
       isLoadingTransactions.value = false;
@@ -271,7 +278,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
       return allTransactions.take(10).toList();
     } catch (e) {
       logger.w('خطأ في جلب المعاملات: $e');
-      return [];
+      rethrow;
     }
   }
 
@@ -380,9 +387,6 @@ class _DriverWalletViewState extends State<DriverWalletView> {
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
         title: const Text('المحفظة'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-        elevation: 0,
         actions: [
           IconButton(
             onPressed: () =>
@@ -404,11 +408,11 @@ class _DriverWalletViewState extends State<DriverWalletView> {
           child: Column(
             children: [
               _buildBalanceCard(),
-              const SizedBox(height: 20),
+              AppSpacing.vXl,
               _buildQuickActions(),
-              const SizedBox(height: 20),
+              AppSpacing.vXl,
               _buildEarningsOverview(),
-              const SizedBox(height: 20),
+              AppSpacing.vXl,
               _buildTransactionHistory(),
             ],
           ),
@@ -419,18 +423,18 @@ class _DriverWalletViewState extends State<DriverWalletView> {
 
   Widget _buildBalanceCard() {
     return Container(
-      margin: const EdgeInsets.all(15),
-      padding: const EdgeInsets.all(25),
+      margin: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.xxl),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.blue, Colors.blueAccent],
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [AppColors.primaryDark, AppColors.primary],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppSpacing.borderXl,
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withOpacity(0.3),
+            color: Colors.blue.withValues(alpha: 0.3),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -447,12 +451,16 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                 size: 30,
               ),
               const SizedBox(width: 10),
-              const Text(
-                'الرصيد الحالي',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
+              const Flexible(
+                child: Text(
+                  'الرصيد الحالي',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -460,7 +468,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: const Text(
@@ -473,19 +481,24 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          AppSpacing.vXl,
           Obx(() {
             final userBalance =
                 authController.currentUser.value?.balance ?? 0.0;
 
             final roundedBalance =
                 IraqiCurrencyHelper.roundDownTo250(userBalance);
-            return Text(
-              '$roundedBalance د.ع',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 36,
-                fontWeight: FontWeight.bold,
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '$roundedBalance د.ع',
+                maxLines: 1,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 36,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             );
           }),
@@ -493,7 +506,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
           Text(
             'آخر تحديث: ${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withValues(alpha: 0.8),
               fontSize: 14,
             ),
           ),
@@ -504,16 +517,17 @@ class _DriverWalletViewState extends State<DriverWalletView> {
 
   Widget _buildEarningsOverview() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 15),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        color: context.palette.surface,
+        borderRadius: AppSpacing.borderLg,
+        border: Border.all(color: context.palette.border.withValues(alpha: 0.6)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+            color: context.palette.shadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -527,7 +541,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 20),
+          AppSpacing.vXl,
           Row(
             children: [
               Expanded(
@@ -609,9 +623,9 @@ class _DriverWalletViewState extends State<DriverWalletView> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -640,9 +654,9 @@ class _DriverWalletViewState extends State<DriverWalletView> {
       child: Container(
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.3)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Column(
           children: [
@@ -667,20 +681,17 @@ class _DriverWalletViewState extends State<DriverWalletView> {
 
   Widget _buildTransactionHistory() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 15),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.blue.shade50, Colors.white],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        borderRadius: BorderRadius.circular(20),
+        color: context.palette.surface,
+        borderRadius: AppSpacing.borderXl,
+        border: Border.all(color: context.palette.border.withValues(alpha: 0.6)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: context.palette.shadow,
             blurRadius: 12,
-            offset: const Offset(0, 6),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -691,7 +702,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
             children: [
               const Icon(Icons.history_rounded,
                   color: Colors.blueAccent, size: 22),
-              const SizedBox(width: 8),
+              AppSpacing.hSm,
               const Text(
                 'المعاملات الأخيرة',
                 style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
@@ -719,14 +730,16 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               }),
             ],
           ),
-          const SizedBox(height: 15),
+          AppSpacing.vLg,
           Obx(() {
             if (isLoadingTransactions.value) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(25),
-                  child: CircularProgressIndicator(color: Colors.blueAccent),
-                ),
+              return const SkeletonList(itemCount: 4, padding: EdgeInsets.zero);
+            }
+
+            if (transactionsError.value) {
+              return AppErrorState(
+                onRetry: _loadDynamicData,
+                message: 'تعذّر جلب المعاملات، تحقق من الاتصال ثم حاول مرة أخرى.',
               );
             }
 
@@ -737,30 +750,13 @@ class _DriverWalletViewState extends State<DriverWalletView> {
             ];
 
             if (combinedList.isEmpty) {
-              return Container(
-                padding: const EdgeInsets.all(40),
-                alignment: Alignment.center,
-                child: Column(
-                  children: [
-                    Icon(Icons.receipt_long_rounded,
-                        size: 56, color: Colors.grey[400]),
-                    const SizedBox(height: 14),
-                    Text(
-                      'لا توجد معاملات حديثة',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey[700],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'ستظهر هنا آخر الحركات والرحلات الخاصة بك',
-                      style: TextStyle(fontSize: 13, color: Colors.grey[500]),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
+              return AppEmptyState(
+                icon: Icons.receipt_long_rounded,
+                title: 'لا توجد معاملات حديثة',
+                message: 'ستظهر هنا آخر الحركات والرحلات الخاصة بك',
+                actionLabel: 'تحديث',
+                actionIcon: Icons.refresh_rounded,
+                onAction: _loadDynamicData,
               );
             }
 
@@ -780,17 +776,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                     curve: Curves.easeInOut,
                     margin: const EdgeInsets.symmetric(vertical: 6),
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
+                    decoration: _transactionCardDecoration(),
                     child: _buildTransactionItem(
                       _getTransactionTitle(transaction),
                       _getTransactionAmount(transaction),
@@ -806,17 +792,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                     curve: Curves.easeInOut,
                     margin: const EdgeInsets.symmetric(vertical: 6),
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
+                    decoration: _transactionCardDecoration(),
                     child: _buildTransactionItem(
                       'رحلة إلى ${cleanAddress(trip.destinationLocation.address)}',
                       '+ ${IraqiCurrencyHelper.roundDownTo250(trip.fare * 0.8)} د.ع',
@@ -847,10 +823,26 @@ class _DriverWalletViewState extends State<DriverWalletView> {
     return parts.take(2).join(' - ').trim();
   }
 
+  BoxDecoration _transactionCardDecoration() {
+    final palette = context.palette;
+    return BoxDecoration(
+      color: palette.surface,
+      borderRadius: AppSpacing.borderMd,
+      border: Border.all(color: palette.border.withValues(alpha: 0.6)),
+      boxShadow: [
+        BoxShadow(
+          color: palette.shadow,
+          blurRadius: 8,
+          offset: const Offset(0, 3),
+        ),
+      ],
+    );
+  }
+
   Widget _buildTransactionItem(
       String title, String amount, String date, IconData icon, Color color) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 15),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         children: [
           Container(
@@ -858,17 +850,19 @@ class _DriverWalletViewState extends State<DriverWalletView> {
             height: 40,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
             ),
             child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(width: 15),
+          AppSpacing.hLg,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -884,6 +878,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               ],
             ),
           ),
+          AppSpacing.hSm,
           Text(
             amount,
             style: TextStyle(
@@ -915,7 +910,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               child: const Icon(Icons.account_balance,
                   color: Colors.green, size: 24),
             ),
-            const SizedBox(width: 12),
+            AppSpacing.hMd,
             const Text('سحب الأرباح'),
           ],
         ),
@@ -928,14 +923,14 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppSpacing.borderSm,
                   border: Border.all(color: Colors.green.shade200),
                 ),
                 child: Row(
                   children: [
                     const Icon(Icons.account_balance_wallet,
                         color: Colors.green, size: 20),
-                    const SizedBox(width: 8),
+                    AppSpacing.hSm,
                     Text(
                       'الرصيد المتاح: ',
                       style: TextStyle(color: Colors.grey[700], fontSize: 14),
@@ -951,30 +946,31 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              AppSpacing.vLg,
               const Text('طريقة السحب:',
                   style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Obx(() => Column(
+              AppSpacing.vSm,
+              Obx(() => RadioGroup<String>(
+                  groupValue: withdrawMethod.value,
+                  onChanged: (v) {
+                    if (v != null) withdrawMethod.value = v;
+                  },
+                  child: Column(
                     children: [
-                      RadioListTile<String>(
+                      const RadioListTile<String>(
                         value: 'manual',
-                        groupValue: withdrawMethod.value,
-                        onChanged: (v) => withdrawMethod.value = v!,
-                        title: const Text('سحب يدوي (عبر الإدارة)'),
-                        subtitle: const Text('يتم التحويل خلال 24 ساعة',
+                        title: Text('سحب يدوي (عبر الإدارة)'),
+                        subtitle: Text('يتم التحويل خلال 24 ساعة',
                             style: TextStyle(fontSize: 12)),
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                       ),
                       RadioListTile<String>(
                         value: 'zaincash',
-                        groupValue: withdrawMethod.value,
-                        onChanged: (v) => withdrawMethod.value = v!,
                         title: Row(
                           children: [
                             const Text('زين كاش'),
-                            const SizedBox(width: 8),
+                            AppSpacing.hSm,
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
@@ -994,8 +990,8 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                         contentPadding: EdgeInsets.zero,
                       ),
                     ],
-                  )),
-              const SizedBox(height: 16),
+                  ))),
+              AppSpacing.vLg,
               TextField(
                 controller: amountController,
                 keyboardType: TextInputType.number,
@@ -1007,7 +1003,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                   helperText: 'الحد الأدنى: 50 د.ع',
                 ),
               ),
-              const SizedBox(height: 12),
+              AppSpacing.vMd,
               TextField(
                 controller: phoneController,
                 keyboardType: TextInputType.phone,
@@ -1018,18 +1014,18 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                   helperText: 'للتواصل معك بخصوص السحب',
                 ),
               ),
-              const SizedBox(height: 12),
+              AppSpacing.vMd,
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppSpacing.borderSm,
                 ),
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(Icons.info_outline, size: 18, color: Colors.blue),
-                    SizedBox(width: 8),
+                    AppSpacing.hSm,
                     Expanded(
                       child: Text(
                         'سيتم إرسال طلبك للإدارة وسيتم التواصل معك خلال 24 ساعة لإتمام التحويل',
@@ -1145,12 +1141,9 @@ class _DriverWalletViewState extends State<DriverWalletView> {
       Container(
         height: Get.height * 0.7,
         padding: const EdgeInsets.all(20),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
-          ),
+        decoration: BoxDecoration(
+          color: context.palette.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1171,47 +1164,31 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            AppSpacing.vXl,
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _loadDynamicData,
                 child: Obx(() {
                   if (isLoadingTransactions.value) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
+                    return const SingleChildScrollView(
+                      physics: AlwaysScrollableScrollPhysics(),
+                      child: SkeletonList(itemCount: 5, padding: EdgeInsets.zero),
+                    );
+                  }
+
+                  if (transactionsError.value) {
+                    return AppErrorState(
+                      onRetry: _loadDynamicData,
+                      message:
+                          'تعذّر جلب المعاملات، تحقق من الاتصال ثم حاول مرة أخرى.',
                     );
                   }
 
                   if (recentTransactions.isEmpty && recentTrips.isEmpty) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.receipt_long,
-                            size: 64,
-                            color: Colors.grey[400],
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'لا توجد معاملات',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'ستظهر هنا المعاملات والرحلات الجديدة',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.grey[500],
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
+                    return const AppEmptyState(
+                      icon: Icons.receipt_long_rounded,
+                      title: 'لا توجد معاملات',
+                      message: 'ستظهر هنا المعاملات والرحلات الجديدة',
                     );
                   }
 
@@ -1308,7 +1285,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
           content: Row(
             children: [
               CircularProgressIndicator(),
-              SizedBox(width: 16),
+              AppSpacing.hLg,
               Text('جاري تحديث البيانات...'),
             ],
           ),
@@ -1346,12 +1323,9 @@ class _DriverWalletViewState extends State<DriverWalletView> {
       Container(
         height: Get.height * 0.6,
         padding: const EdgeInsets.all(20),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
-          ),
+        decoration: BoxDecoration(
+          color: context.palette.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1372,7 +1346,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            AppSpacing.vXl,
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
@@ -1417,14 +1391,14 @@ class _DriverWalletViewState extends State<DriverWalletView> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        color: color.withValues(alpha: 0.1),
+        borderRadius: AppSpacing.borderMd,
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           Icon(icon, color: color, size: 32),
-          const SizedBox(width: 16),
+          AppSpacing.hLg,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1437,7 +1411,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                     color: color,
                   ),
                 ),
-                const SizedBox(height: 4),
+                AppSpacing.vXs,
                 Text(
                   value,
                   style: TextStyle(

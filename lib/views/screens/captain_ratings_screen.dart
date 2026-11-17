@@ -73,10 +73,6 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
         title: const Text('تقييماتي'),
-        centerTitle: true,
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-        elevation: 0,
       ),
       body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
     );

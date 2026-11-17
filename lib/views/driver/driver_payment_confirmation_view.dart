@@ -1,5 +1,6 @@
 import 'package:basra_taksi/services/unified_api_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:basra_taksi/services/data_service.dart';
@@ -7,6 +8,11 @@ import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/models/trip_model.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/core/theme/app_spacing.dart';
+import 'package:basra_taksi/core/theme/app_text.dart';
+import 'package:basra_taksi/widgets/app_card.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 
 class DriverPaymentConfirmationView extends StatefulWidget {
   const DriverPaymentConfirmationView({super.key});
@@ -25,8 +31,15 @@ class _DriverPaymentConfirmationViewState
   TripModel get trip => _trip!;
   set trip(TripModel t) => _trip = t;
   bool _isLoading = false;
-  Color _inputColor = Colors.orange;
+  Color _inputColor = AppColors.warning;
   bool _isElectronicPayment = false;
+
+  /// Same rule used everywhere else on this screen: a zero/negative newFare is
+  /// not an override, fall back to the original fare.
+  double get _effectiveFare {
+    final newFare = trip.newFare;
+    return (newFare != null && newFare > 0) ? newFare : trip.fare;
+  }
 
   /// 🛡️ A trip whose fare (and newFare override) is zero or missing is
   /// almost certainly the result of the rider booking before the fare
@@ -34,10 +47,10 @@ class _DriverPaymentConfirmationViewState
   /// or validate against, so we must not force the driver to manually
   /// type a number here — that manual number is what was causing
   /// incorrect commission/debt deductions from the driver's wallet.
-  bool get _isZeroFareTrip => _roundToNearest250(trip.newFare ?? trip.fare) <= 0;
+  bool get _isZeroFareTrip => _roundToNearest250(_effectiveFare) <= 0;
 
   Future<void> _confirmPayment() async {
-    final displayFare = _roundToNearest250(trip.newFare ?? trip.fare);
+    final displayFare = _roundToNearest250(_effectiveFare);
 
     
     // 🛡️ Zero-fare safeguard: skip manual amount collection entirely and
@@ -148,7 +161,8 @@ class _DriverPaymentConfirmationViewState
       }
     });
   }
-void _initTrip() {
+
+  void _initTrip() {
     final args = Get.arguments;
 
     if (args != null) {
@@ -187,6 +201,7 @@ void _initTrip() {
       });
     }
   }
+
   Future<void> _fetchLatestTripData(String tripId) async {
     try {
       final api = UnifiedApiService.to;
@@ -359,14 +374,14 @@ void _initTrip() {
 
   void _onAmountChanged() {
     final amount = double.tryParse(_amountController.text) ?? 0;
-    final displayFare = _roundToNearest250(trip.newFare ?? trip.fare);
+    final displayFare = _roundToNearest250(_effectiveFare);
     if (mounted) {
       setState(() {
         _inputColor = amount < displayFare
-            ? Colors.red
+            ? AppColors.danger
             : amount == displayFare
-                ? Colors.orange
-                : Colors.green;
+                ? AppColors.warning
+                : AppColors.success;
       });
     }
   }
@@ -379,34 +394,37 @@ void _initTrip() {
 
   void _showError(String message) {
     Get.snackbar('خطأ', message,
-        backgroundColor: Colors.red, colorText: Colors.white);
+        backgroundColor: AppColors.danger, colorText: AppColors.white);
   }
- 
-   @override
+
+  @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    // Loading state: skeleton while the trip is being recovered/fetched.
     if (_trip == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: const Text('تأكيد المبلغ'),
+        ),
+        body: const SafeArea(child: _PaymentSkeleton()),
       );
     }
 
-    
     final double fare = trip.fare;
     final double? newFare = trip.newFare;
     final double? originalFare = trip.originalFare;
     final double? discountAmount = trip.discountAmount;
 
-    
-    final double finalNetPrice = (newFare != null && newFare > 0 && newFare < fare) 
-        ? newFare 
-        : fare;
+    final double finalNetPrice =
+        (newFare != null && newFare > 0 && newFare < fare) ? newFare : fare;
 
-    
-    final double originalPrice = (originalFare != null && originalFare > finalNetPrice)
-        ? originalFare
-        : ((newFare != null && newFare < fare) ? fare : finalNetPrice);
+    final double originalPrice =
+        (originalFare != null && originalFare > finalNetPrice)
+            ? originalFare
+            : ((newFare != null && newFare < fare) ? fare : finalNetPrice);
 
-    
     final double discountVal = (discountAmount != null && discountAmount > 0)
         ? discountAmount
         : (originalPrice > finalNetPrice ? (originalPrice - finalNetPrice) : 0.0);
@@ -420,286 +438,161 @@ void _initTrip() {
         _showError('يجب تأكيد المبلغ أولاً');
       },
       child: Scaffold(
-        backgroundColor: Colors.grey.shade50,
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: const Text('تأكيد المبلغ'),
-          backgroundColor: Colors.white,
-          elevation: 0,
-          centerTitle: true,
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 20),
-              _buildWarningBannerWithParams(hasDiscount, discountVal, finalNetPrice, originalPrice),
-              const SizedBox(height: 40),
-              
-              
-              if (hasDiscount) ...[
-                _buildAmountRow('السعر الإجمالي قبل الخصم',
-                    _roundToNearest250(originalPrice).toStringAsFixed(0)),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.green.shade200),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildWarningBanner(
+                    hasDiscount, discountVal, finalNetPrice, originalPrice),
+                AppSpacing.vXxl,
+                if (hasDiscount) ...[
+                  _buildAmountRow('السعر الإجمالي قبل الخصم',
+                      _roundToNearest250(originalPrice).toStringAsFixed(0)),
+                  AppSpacing.vSm,
+                  _notice(
+                    color: AppColors.success,
+                    icon: Icons.discount_rounded,
+                    centered: true,
+                    child: Text(
+                      'خصم ${discountVal.toStringAsFixed(0)} دينار',
+                      style: AppText.bodyStrong
+                          .copyWith(color: palette.textPrimary),
+                    ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.discount,
-                          color: Colors.green.shade700, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'خصم ${discountVal.toStringAsFixed(0)} دينار',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.green.shade900,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _buildAmountRow('المبلغ المطلوب استلامه نقداً',
-                    _roundToNearest250(finalNetPrice).toStringAsFixed(0),
-                    isDiscounted: true),
-              ] else
-                _buildAmountRow('قيمة الرحلة',
-                    _roundToNearest250(finalNetPrice).toStringAsFixed(0)),
-                    
-              const SizedBox(height: 30),
-              if (_isZeroFareTrip) ...[
-                _buildZeroFareNotice(),
-                const SizedBox(height: 40),
-              ] else if (!_isElectronicPayment) ...[
-                _buildInputSectionWithParams(finalNetPrice),
-                const SizedBox(height: 40),
-              ] else ...[
-                _buildElectronicPaymentInfo(),
-                const SizedBox(height: 40),
+                  AppSpacing.vSm,
+                  _buildAmountRow('المبلغ المطلوب استلامه نقداً',
+                      _roundToNearest250(finalNetPrice).toStringAsFixed(0),
+                      isDiscounted: true),
+                ] else
+                  _buildAmountRow('قيمة الرحلة',
+                      _roundToNearest250(finalNetPrice).toStringAsFixed(0)),
+                AppSpacing.vXxl,
+                if (_isZeroFareTrip)
+                  _buildZeroFareNotice()
+                else if (!_isElectronicPayment)
+                  _buildInputSection(finalNetPrice)
+                else
+                  _buildElectronicPaymentInfo(),
+                AppSpacing.vXxl,
+                _buildConfirmButton(),
               ],
-              _buildConfirmButton(),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
-   Widget _buildWarningBannerWithParams(bool hasDiscount, double discountVal, double finalNetPrice, double originalPrice) {
-    final collectCash = _roundToNearest250(finalNetPrice);
-    final totalFare = _roundToNearest250(originalPrice);
 
-    return Column(children: [
-      if (!_isElectronicPayment)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.orange.shade50,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.orange.shade200),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.info_outline, color: Colors.orange.shade700),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'يرجى إدخال المبلغ المستلم من الراكب بدقة. يمكن إدخال مبلغ أكبر إذا لم تتوفر فكة، والباقي سيُضاف لرصيد الراكب.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.orange.shade900,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        )
-      else
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.green.shade50,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.green.shade200),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.account_balance_wallet, color: Colors.green.shade700),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'تم خصم المبلغ من محفظة الراكب إلكترونيًا. لا حاجة لإدخال أي مبلغ.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.green.shade900,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      if (hasDiscount && discountVal > 0) ...[
-        const SizedBox(height: 12),
-        Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Colors.blue.shade50, Colors.blue.shade100],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.blue.shade300, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.blue.shade100.withOpacity(0.5),
-                  blurRadius: 6,
-                  offset: const Offset(0, 3),
-                )
-              ]
-            ),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.stars, color: Colors.blue.shade800, size: 26),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(
-                      'تهانينا! تعويض الخصم مضمون 🎉',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue.shade900,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.blue.shade900,
-                          height: 1.6,
-                        ),
-                        children: [
-                          const TextSpan(text: 'هذه الرحلة مدعومة بكوبون خصم. ستحصل من الراكب نقداً على '),
-                          TextSpan(
-                            text: '${collectCash.toInt()} د.ع',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange),
-                          ),
-                          const TextSpan(text: ' فقط، بينما سيقوم النظام تلقائياً بإضافة قيمة الخصم المتبقية البالغة '),
-                          TextSpan(
-                            text: '${discountVal.toInt()} د.ع',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
-                          ),
-                          const TextSpan(text: ' مباشرةً إلى محفظتك الإلكترونية ليرتفع صافي أرباحك إلى '),
-                          TextSpan(
-                            text: '${totalFare.toInt()} د.ع',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue),
-                          ),
-                          const TextSpan(text: ' كاملة.'),
-                        ],
-                      ),
-                    ),
-                  ]))
-            ]))
-      ]
-    ]);
+  /// Tinted info block that works in light and dark (alpha tint of [color]).
+  Widget _notice({
+    required Color color,
+    required IconData icon,
+    required Widget child,
+    bool centered = false,
+  }) {
+    return Container(
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: AppSpacing.borderMd,
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisAlignment:
+            centered ? MainAxisAlignment.center : MainAxisAlignment.start,
+        crossAxisAlignment:
+            centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 22),
+          AppSpacing.hMd,
+          centered ? Flexible(child: child) : Expanded(child: child),
+        ],
+      ),
+    );
   }
 
-  Widget _buildInputSectionWithParams(double finalNetPrice) {
-    final receivedAmount = double.tryParse(_amountController.text) ?? 0;
-    final displayFare = _roundToNearest250(finalNetPrice);
-    final changeAmount =
-        receivedAmount > displayFare ? receivedAmount - displayFare : 0.0;
+  Widget _buildWarningBanner(bool hasDiscount, double discountVal,
+      double finalNetPrice, double originalPrice) {
+    final palette = context.palette;
+    final collectCash = _roundToNearest250(finalNetPrice);
+    final totalFare = _roundToNearest250(originalPrice);
+    final bodyStyle =
+        AppText.label.copyWith(color: palette.textPrimary, height: 1.6);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'المبلغ المستلم',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
-          ),
-          textAlign: TextAlign.right,
-        ),
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Row(
-            children: [
-              IconButton(
-                icon: Icon(Icons.close, color: Colors.grey.shade600),
-                onPressed: () => _amountController.clear(),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: _amountController,
-                  textAlign: TextAlign.right,
-                  keyboardType: TextInputType.number,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: _inputColor,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    hintText: '0',
-                    hintStyle: TextStyle(color: Colors.grey),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (changeAmount > 0) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.green.shade200),
+        if (!_isElectronicPayment)
+          _notice(
+            color: AppColors.warning,
+            icon: Icons.info_outline_rounded,
+            child: Text(
+              'يرجى إدخال المبلغ المستلم من الراكب بدقة. يمكن إدخال مبلغ أكبر إذا لم تتوفر فكة، والباقي سيُضاف لرصيد الراكب.',
+              style: bodyStyle,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          )
+        else
+          _notice(
+            color: AppColors.success,
+            icon: Icons.account_balance_wallet_rounded,
+            child: Text(
+              'تم خصم المبلغ من محفظة الراكب إلكترونيًا. لا حاجة لإدخال أي مبلغ.',
+              style: bodyStyle,
+            ),
+          ),
+        if (hasDiscount && discountVal > 0) ...[
+          AppSpacing.vMd,
+          _notice(
+            color: AppColors.primary,
+            icon: Icons.stars_rounded,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${changeAmount.toStringAsFixed(0)} دينار',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.green.shade900,
-                  ),
+                  'تهانينا! تعويض الخصم مضمون 🎉',
+                  style: AppText.subtitle.copyWith(color: palette.textPrimary),
                 ),
-                Row(
-                  children: [
-                    Icon(Icons.account_balance_wallet,
-                        color: Colors.green.shade700, size: 18),
-                    const SizedBox(width: 6),
-                    Text(
-                      'تحويل الي الراكب',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.green.shade900,
+                AppSpacing.vXs,
+                Text.rich(
+                  TextSpan(
+                    style: bodyStyle,
+                    children: [
+                      const TextSpan(
+                          text:
+                              'هذه الرحلة مدعومة بكوبون خصم. ستحصل من الراكب نقداً على '),
+                      TextSpan(
+                        text: '${collectCash.toInt()} د.ع',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.warningDark),
                       ),
-                    ),
-                  ],
+                      const TextSpan(
+                          text:
+                              ' فقط، بينما سيقوم النظام تلقائياً بإضافة قيمة الخصم المتبقية البالغة '),
+                      TextSpan(
+                        text: '${discountVal.toInt()} د.ع',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.successDark),
+                      ),
+                      const TextSpan(
+                          text:
+                              ' مباشرةً إلى محفظتك الإلكترونية ليرتفع صافي أرباحك إلى '),
+                      TextSpan(
+                        text: '${totalFare.toInt()} د.ع',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primaryDark),
+                      ),
+                      const TextSpan(text: ' كاملة.'),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -708,319 +601,53 @@ void _initTrip() {
       ],
     );
   }
- 
-   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-
-Widget _buildWarningBanner() {
-    
-    final discountVal = trip.discountAmount ?? 0.0;
-    final hasDiscount = discountVal > 0 || (trip.originalFare != null && trip.originalFare! > trip.fare);
-    
-    final collectCash = _roundToNearest250(trip.fare);
-    final totalFare = _roundToNearest250(trip.originalFare ?? (trip.fare + discountVal));
-
-    return Column(children: [
-      if (!_isElectronicPayment)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.orange.shade50,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.orange.shade200),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.info_outline, color: Colors.orange.shade700),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'يرجى إدخال المبلغ المستلم من الراكب بدقة. يمكن إدخال مبلغ أكبر إذا لم تتوفر فكة، والباقي سيُضاف لرصيد الراكب.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.orange.shade900,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        )
-      else
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.green.shade50,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.green.shade200),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.account_balance_wallet, color: Colors.green.shade700),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'تم خصم المبلغ من محفظة الراكب إلكترونيًا. لا حاجة لإدخال أي مبلغ.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.green.shade900,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      if (hasDiscount && discountVal > 0) ...[
-        const SizedBox(height: 12),
-        Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Colors.blue.shade50, Colors.blue.shade100],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.blue.shade300, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.blue.shade100.withOpacity(0.5),
-                  blurRadius: 6,
-                  offset: const Offset(0, 3),
-                )
-              ]
-            ),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.stars, color: Colors.blue.shade800, size: 26),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(
-                      'تهانينا! تعويض الخصم مضمون 🎉',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue.shade900,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.blue.shade900,
-                          height: 1.6,
-                        ),
-                        children: [
-                          const TextSpan(text: 'هذه الرحلة مدعومة بكوبون خصم. ستحصل من الراكب نقداً على '),
-                          TextSpan(
-                            text: '${collectCash.toInt()} د.ع',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange),
-                          ),
-                          const TextSpan(text: ' فقط، بينما سيقوم النظام تلقائياً بإضافة قيمة الخصم المتبقية البالغة '),
-                          TextSpan(
-                            text: '${discountVal.toInt()} د.ع',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
-                          ),
-                          const TextSpan(text: ' مباشرةً إلى محفظتك الإلكترونية ليرتفع صافي أرباحك إلى '),
-                          TextSpan(
-                            text: '${totalFare.toInt()} د.ع',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue),
-                          ),
-                          const TextSpan(text: ' كاملة.'),
-                        ],
-                      ),
-                    ),
-                  ]))
-            ]))
-      ]
-    ]);
-  } 
 
   Widget _buildAmountRow(String label, String amount,
       {bool isDiscounted = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
+    final palette = context.palette;
+    final accent = isDiscounted ? AppColors.successDark : AppColors.primary;
+    return AppCard(
+      elevated: false,
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Text(
-                amount,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: isDiscounted ? Colors.green : Colors.orange,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text('دينار',
-                  style: TextStyle(
-                      fontSize: 14,
-                      color: isDiscounted ? Colors.green : Colors.orange)),
-            ],
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.bodyLarge.copyWith(color: palette.textPrimary),
+            ),
           ),
-          Text(label,
-              style: const TextStyle(fontSize: 15, color: Colors.black87)),
+          AppSpacing.hMd,
+          Text(
+            amount,
+            style: AppText.headline.copyWith(color: accent),
+          ),
+          AppSpacing.hXs,
+          Text('دينار', style: AppText.body.copyWith(color: accent)),
         ],
       ),
     );
   }
 
   Widget _buildZeroFareNotice() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.red.shade50, Colors.red.shade100],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.red.shade300, width: 2),
-      ),
+    final palette = context.palette;
+    return _notice(
+      color: AppColors.danger,
+      icon: Icons.error_outline_rounded,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.error_outline, color: Colors.red.shade700, size: 48),
-          const SizedBox(height: 12),
           Text(
             'تعذر تحديد قيمة الرحلة',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.red.shade900,
-            ),
+            style: AppText.title.copyWith(color: palette.textPrimary),
           ),
-          const SizedBox(height: 8),
+          AppSpacing.vSm,
           Text(
             'لم يتم حساب سعر هذه الرحلة بشكل صحيح عند الطلب، لذلك سيتم إنهاء الرحلة بدون تحصيل أي مبلغ وبدون خصم أي عمولة من محفظتك. لن يتم احتساب أي عمولة عليك لهذه الرحلة.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.red.shade900,
-              height: 1.5,
-            ),
+            style: AppText.body.copyWith(color: palette.textPrimary, height: 1.5),
           ),
         ],
       ),
@@ -1028,45 +655,30 @@ Widget _buildWarningBanner() {
   }
 
   Widget _buildElectronicPaymentInfo() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.green.shade50, Colors.green.shade100],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.green.shade300, width: 2),
-      ),
+    final palette = context.palette;
+    return AppCard(
+      color: AppColors.success.withValues(alpha: 0.10),
+      borderColor: AppColors.success.withValues(alpha: 0.35),
+      elevated: false,
+      padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
         children: [
-          Icon(Icons.check_circle, color: Colors.green.shade700, size: 48),
-          const SizedBox(height: 12),
-          Text(
-            '💳 دفع إلكتروني',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.green.shade900,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const Icon(Icons.check_circle_rounded,
+              color: AppColors.success, size: 48),
+          AppSpacing.vMd,
+          Text('💳 دفع إلكتروني',
+              style: AppText.headline.copyWith(color: palette.textPrimary)),
+          AppSpacing.vSm,
           Text(
             'تم خصم المبلغ من محفظة الراكب تلقائيًا',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 15,
-              color: Colors.green.shade800,
-            ),
+            style: AppText.bodyLarge.copyWith(color: palette.textSecondary),
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-            ),
+          AppSpacing.vLg,
+          AppCard(
+            elevated: false,
+            padding: AppSpacing.cardPaddingCompact,
+            radius: AppSpacing.radiusMd,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -1075,16 +687,17 @@ Widget _buildWarningBanner() {
                   width: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.green),
+                    color: AppColors.success,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  'جاري معالجة الدفع...',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.green.shade900,
-                    fontWeight: FontWeight.w600,
+                AppSpacing.hMd,
+                Flexible(
+                  child: Text(
+                    'جاري معالجة الدفع...',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodyStrong
+                        .copyWith(color: palette.textPrimary),
                   ),
                 ),
               ],
@@ -1095,51 +708,48 @@ Widget _buildWarningBanner() {
     );
   }
 
-  Widget _buildInputSection() {
+  Widget _buildInputSection(double finalNetPrice) {
+    final palette = context.palette;
     final receivedAmount = double.tryParse(_amountController.text) ?? 0;
-    final displayFare = _roundToNearest250(trip.newFare ?? trip.fare);
+    final displayFare = _roundToNearest250(finalNetPrice);
     final changeAmount =
         receivedAmount > displayFare ? receivedAmount - displayFare : 0.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'المبلغ المستلم',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: Colors.black87,
-          ),
-          textAlign: TextAlign.right,
+          style: AppText.subtitle.copyWith(color: palette.textPrimary),
         ),
-        const SizedBox(height: 12),
+        AppSpacing.vMd,
         Container(
           decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(12),
+            color: palette.surfaceVariant,
+            borderRadius: AppSpacing.borderMd,
+            border: Border.all(color: _inputColor.withValues(alpha: 0.6)),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
           child: Row(
             children: [
               IconButton(
-                icon: Icon(Icons.close, color: Colors.grey.shade600),
-                onPressed: () => _amountController.clear(),
+                tooltip: 'مسح',
+                constraints: AppSpacing.minTouchConstraints,
+                icon: Icon(Icons.close_rounded, color: palette.textSecondary),
+                onPressed: _amountController.clear,
               ),
               Expanded(
                 child: TextField(
                   controller: _amountController,
-                  textAlign: TextAlign.right,
+                  textAlign: TextAlign.start,
                   keyboardType: TextInputType.number,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: _inputColor,
-                  ),
-                  decoration: const InputDecoration(
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: AppText.display.copyWith(color: _inputColor),
+                  decoration: InputDecoration(
                     border: InputBorder.none,
                     hintText: '0',
-                    hintStyle: TextStyle(color: Colors.grey),
+                    hintStyle: TextStyle(color: palette.textDisabled),
                   ),
                 ),
               ),
@@ -1147,38 +757,23 @@ Widget _buildWarningBanner() {
           ),
         ),
         if (changeAmount > 0) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.green.shade200),
-            ),
+          AppSpacing.vMd,
+          _notice(
+            color: AppColors.success,
+            icon: Icons.account_balance_wallet_rounded,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${changeAmount.toStringAsFixed(0)} دينار',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.green.shade900,
+                Expanded(
+                  child: Text(
+                    'تحويل الي الراكب',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body.copyWith(color: palette.textPrimary),
                   ),
                 ),
-                Row(
-                  children: [
-                    Icon(Icons.account_balance_wallet,
-                        color: Colors.green.shade700, size: 18),
-                    const SizedBox(width: 6),
-                    Text(
-                      'تحويل الي الراكب',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.green.shade900,
-                      ),
-                    ),
-                  ],
+                Text(
+                  '${changeAmount.toStringAsFixed(0)} دينار',
+                  style: AppText.subtitle.copyWith(color: AppColors.successDark),
                 ),
               ],
             ),
@@ -1190,18 +785,17 @@ Widget _buildWarningBanner() {
 
   Widget _buildConfirmButton() {
     final isDisabled = _isElectronicPayment || _isLoading;
+    final color = _isZeroFareTrip
+        ? AppColors.danger
+        : (_isElectronicPayment ? AppColors.success : AppColors.primary);
 
     return ElevatedButton(
       onPressed: isDisabled ? null : _confirmPayment,
       style: ElevatedButton.styleFrom(
-        backgroundColor: _isZeroFareTrip
-            ? Colors.red.shade600
-            : (_isElectronicPayment ? Colors.green : Colors.orange),
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        backgroundColor: color,
+        foregroundColor: AppColors.white,
+        minimumSize: const Size.fromHeight(52),
+        shape: const RoundedRectangleBorder(borderRadius: AppSpacing.borderMd),
         elevation: 2,
       ),
       child: _isLoading
@@ -1209,7 +803,7 @@ Widget _buildWarningBanner() {
               height: 24,
               width: 24,
               child: CircularProgressIndicator(
-                color: Colors.white,
+                color: AppColors.white,
                 strokeWidth: 2,
               ),
             )
@@ -1217,10 +811,7 @@ Widget _buildWarningBanner() {
               _isZeroFareTrip
                   ? 'إنهاء الرحلة بدون تحصيل'
                   : (_isElectronicPayment ? 'جاري المعالجة...' : 'تأكيد المبلغ'),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: AppText.title,
             ),
     );
   }
@@ -1230,5 +821,37 @@ Widget _buildWarningBanner() {
     WidgetsBinding.instance.removeObserver(this);
     _amountController.dispose();
     super.dispose();
+  }
+}
+
+/// Loading state of the payment screen (matches the populated layout).
+class _PaymentSkeleton extends StatelessWidget {
+  const _PaymentSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'جاري التحميل',
+      child: const AppShimmer(
+        child: SingleChildScrollView(
+          physics: NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SkeletonBox(height: 72, radius: AppSpacing.radiusMd),
+              AppSpacing.vXxl,
+              SkeletonBox(height: 56, radius: AppSpacing.radiusMd),
+              AppSpacing.vXxl,
+              SkeletonBox(height: 20, width: 120),
+              AppSpacing.vMd,
+              SkeletonBox(height: 64, radius: AppSpacing.radiusMd),
+              AppSpacing.vXxl,
+              SkeletonBox(height: 52, radius: AppSpacing.radiusMd),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -9,9 +9,6 @@ class DriverHelpView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('المساعدة والدعم'),
-        centerTitle: true,
-        backgroundColor: Colors.orange,
-        foregroundColor: Colors.white,
       ),
       body: ListView(
         children: [

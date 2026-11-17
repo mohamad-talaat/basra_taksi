@@ -8,9 +8,6 @@ class DriverVehicleView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('معلومات المركبة'),
-        centerTitle: true,
-        backgroundColor: Colors.orange,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),

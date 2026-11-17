@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:basra_taksi/services/backend_adapter.dart';
 import 'package:basra_taksi/controllers/wallet_controller.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
+import 'package:basra_taksi/core/theme/app_spacing.dart';
 
 class BaseWalletHelper {
   static const String whatsappNumber = '+9647712998898';
@@ -18,7 +19,7 @@ class BaseWalletHelper {
     Get.find<ZainCashService>();
     Get.dialog(
       Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const RoundedRectangleBorder(borderRadius: AppSpacing.borderLg),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -31,15 +32,15 @@ class BaseWalletHelper {
                 child:
                     const Icon(Icons.payment, size: 40, color: Colors.purple),
               ),
-              const SizedBox(height: 16),
+              AppSpacing.vLg,
               const Text('الدفع بزين كاش',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
+              AppSpacing.vSm,
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: Colors.purple.shade50,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppSpacing.borderSm,
                 ),
                 child: const Text(
                   '✅ دفع آمن وسريع\n💳 الحد الأدنى: 5000 د.ع',
@@ -47,19 +48,19 @@ class BaseWalletHelper {
                   textAlign: TextAlign.center,
                 ),
               ),
-              const SizedBox(height: 16),
+              AppSpacing.vLg,
               TextFormField(
                 controller: amountController,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'المبلغ بالدينار العراقي',
                   hintText: 'مثال: 10000',
-                  prefixIcon: const Icon(Icons.attach_money),
+                  prefixIcon: Icon(Icons.attach_money),
                   suffixText: 'د.ع',
                   contentPadding:
-                      const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                      EdgeInsets.symmetric(vertical: 14, horizontal: 12),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                      borderRadius: AppSpacing.borderMd),
                   helperText: 'سيتم إضافة المبلغ لرصيدك مباشرة بعد الدفع',
                   helperMaxLines: 2,
                 ),
@@ -82,7 +83,7 @@ class BaseWalletHelper {
                   return null;
                 },
               ),
-              const SizedBox(height: 20),
+              AppSpacing.vXl,
               Row(
                 children: [
                   Expanded(
@@ -91,7 +92,7 @@ class BaseWalletHelper {
                       child: const Text('إلغاء'),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  AppSpacing.hMd,
                   Expanded(
                     flex: 2,
                     child: Obx(() => ElevatedButton.icon(
@@ -175,8 +176,8 @@ class BaseWalletHelper {
                             backgroundColor: Colors.purple,
                             foregroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(48),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
+                            shape: const RoundedRectangleBorder(
+                                borderRadius: AppSpacing.borderMd),
                           ),
                         )),
                   ),
@@ -212,7 +213,7 @@ class BaseWalletHelper {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withOpacity(0.3),
+            color: Colors.blue.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, 10),
             spreadRadius: 2,
@@ -233,8 +234,8 @@ class BaseWalletHelper {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(20)),
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: AppSpacing.borderXl),
                 child: Text(subtitle,
                     style: const TextStyle(
                         color: Colors.white,
@@ -243,7 +244,7 @@ class BaseWalletHelper {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          AppSpacing.vLg,
           Text(
             '${balance.toStringAsFixed(2)} د.ع',
             style: const TextStyle(
@@ -252,12 +253,12 @@ class BaseWalletHelper {
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1.2),
           ),
-          const SizedBox(height: 8),
+          AppSpacing.vSm,
           Container(
               height: 4,
               width: 60,
               decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.3),
+                  color: Colors.white.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(2))),
         ],
       ),
@@ -276,14 +277,14 @@ class BaseWalletHelper {
         backgroundColor: color,
         foregroundColor: Colors.white,
         elevation: 4,
-        shadowColor: color.withOpacity(0.3),
+        shadowColor: color.withValues(alpha: 0.3),
         padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const RoundedRectangleBorder(borderRadius: AppSpacing.borderLg),
       ),
       child: Column(
         children: [
           Icon(icon, size: 28),
-          const SizedBox(height: 8),
+          AppSpacing.vSm,
           Text(label,
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -302,12 +303,12 @@ class BaseWalletHelper {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppSpacing.borderLg,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           border: Border.all(color: Colors.grey.shade300),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppSpacing.borderLg,
           color: isComingSoon ? Colors.grey.shade50 : Colors.white,
         ),
         child: Row(
@@ -315,11 +316,11 @@ class BaseWalletHelper {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12)),
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: AppSpacing.borderMd),
               child: Icon(icon, color: color, size: 24),
             ),
-            const SizedBox(width: 16),
+            AppSpacing.hLg,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,13 +334,13 @@ class BaseWalletHelper {
                               color:
                                   isComingSoon ? Colors.grey : Colors.black87)),
                       if (isComingSoon) ...[
-                        const SizedBox(width: 8),
+                        AppSpacing.hSm,
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                               color: Colors.orange.shade100,
-                              borderRadius: BorderRadius.circular(8)),
+                              borderRadius: AppSpacing.borderSm),
                           child: Text('قريباً',
                               style: TextStyle(
                                   fontSize: 10,
@@ -349,7 +350,7 @@ class BaseWalletHelper {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  AppSpacing.vXs,
                   Text(subtitle,
                       style: TextStyle(color: Colors.grey[600], fontSize: 14)),
                 ],
@@ -371,11 +372,11 @@ class BaseWalletHelper {
             colors: [Colors.orange.shade50, Colors.orange.shade100],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppSpacing.borderLg,
         border: Border.all(color: Colors.orange.shade200, width: 1),
         boxShadow: [
           BoxShadow(
-              color: Colors.orange.withOpacity(0.1),
+              color: Colors.orange.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, 4))
         ],
@@ -386,11 +387,11 @@ class BaseWalletHelper {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
                 color: Colors.orange.shade100,
-                borderRadius: BorderRadius.circular(12)),
+                borderRadius: AppSpacing.borderMd),
             child: Icon(Icons.warning_amber_rounded,
                 color: Colors.orange.shade700, size: 28),
           ),
-          const SizedBox(width: 16),
+          AppSpacing.hLg,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -400,22 +401,22 @@ class BaseWalletHelper {
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: Colors.orange.shade800)),
-                const SizedBox(height: 4),
+                AppSpacing.vXs,
                 Text('برجاء شحن حسابك بالرصيد',
                     style:
                         TextStyle(fontSize: 14, color: Colors.orange.shade700)),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          AppSpacing.hMd,
           ElevatedButton(
             onPressed: onRecharge,
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.orange.shade600,
               foregroundColor: Colors.white,
               elevation: 2,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+              shape: const RoundedRectangleBorder(
+                  borderRadius: AppSpacing.borderSm),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             ),
             child: const Text('شحن الآن',
@@ -442,13 +443,13 @@ class BaseWalletHelper {
                 decoration: BoxDecoration(
                     color: Colors.grey[300],
                     borderRadius: BorderRadius.circular(2.5))),
-            const SizedBox(height: 20),
+            AppSpacing.vXl,
             const Text('إضافة رصيد',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
+            AppSpacing.vSm,
             const Text('اختر طريقة إضافة الرصيد المناسبة لك',
                 style: TextStyle(color: Colors.grey, fontSize: 16)),
-            const SizedBox(height: 24),
+            AppSpacing.vXxl,
             buildPaymentMethod(
               icon: Icons.confirmation_number,
               title: 'كود الشحن',
@@ -459,7 +460,7 @@ class BaseWalletHelper {
                 showVoucherDialog();
               },
             ),
-            const SizedBox(height: 12),
+            AppSpacing.vMd,
             buildPaymentMethod(
               icon: Icons.payment,
               title: 'زين كاش',
@@ -470,7 +471,7 @@ class BaseWalletHelper {
                 showZainCashDialog();
               },
             ),
-            const SizedBox(height: 12),
+            AppSpacing.vMd,
             buildPaymentMethod(
               icon: Icons.credit_card,
               title: 'بطاقة ائتمان',
@@ -485,7 +486,7 @@ class BaseWalletHelper {
                     colorText: Colors.white);
               },
             ),
-            const SizedBox(height: 24),
+            AppSpacing.vXxl,
           ],
         ),
       ),
@@ -499,7 +500,7 @@ class BaseWalletHelper {
 
     Get.dialog(
       Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const RoundedRectangleBorder(borderRadius: AppSpacing.borderLg),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -513,18 +514,18 @@ class BaseWalletHelper {
                 child: const Icon(Icons.confirmation_number_outlined,
                     size: 40, color: Colors.blue),
               ),
-              const SizedBox(height: 16),
+              AppSpacing.vLg,
               const Text('شحن رصيد المحفظة',
                   style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w600,
                       color: Colors.black87)),
-              const SizedBox(height: 8),
+              AppSpacing.vSm,
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                     color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(8)),
+                    borderRadius: AppSpacing.borderSm),
                 child: const Text(
                   '📌 احصل على كود الشحن من الإدارة عبر واتساب\nوأدخله هنا ليضاف رصيدك فوراً ✅',
                   style: TextStyle(
@@ -532,16 +533,16 @@ class BaseWalletHelper {
                   textAlign: TextAlign.center,
                 ),
               ),
-              const SizedBox(height: 12),
+              AppSpacing.vMd,
               TextField(
                 controller: voucherController,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   hintText: 'مثال: ABC123XYZ',
-                  hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
+                  hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
                   contentPadding:
-                      const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                      EdgeInsets.symmetric(vertical: 14, horizontal: 12),
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                      borderRadius: AppSpacing.borderMd),
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -550,7 +551,7 @@ class BaseWalletHelper {
                     letterSpacing: 2),
                 inputFormatters: [UpperCaseTextFormatter()],
               ),
-              const SizedBox(height: 20),
+              AppSpacing.vXl,
               OutlinedButton.icon(
                 onPressed: () => openWhatsAppChat(),
                 icon: const Icon(Icons.chat_outlined, color: Colors.green),
@@ -559,11 +560,11 @@ class BaseWalletHelper {
                   foregroundColor: Colors.green,
                   side: const BorderSide(color: Colors.green),
                   minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                  shape: const RoundedRectangleBorder(
+                      borderRadius: AppSpacing.borderMd),
                 ),
               ),
-              const SizedBox(height: 16),
+              AppSpacing.vLg,
               Row(
                 children: [
                   Expanded(
@@ -572,7 +573,7 @@ class BaseWalletHelper {
                           child: const Text('إلغاء',
                               style: TextStyle(
                                   fontSize: 15, color: Colors.grey)))),
-                  const SizedBox(width: 12),
+                  AppSpacing.hMd,
                   Expanded(
                     child: Obx(() => ElevatedButton(
                           onPressed: walletController.isLoading.value
@@ -590,8 +591,8 @@ class BaseWalletHelper {
                                 const Color.fromARGB(255, 198, 243, 33),
                             foregroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(48),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
+                            shape: const RoundedRectangleBorder(
+                                borderRadius: AppSpacing.borderMd),
                           ),
                           child: walletController.isLoading.value
                               ? const SizedBox(
@@ -633,7 +634,7 @@ class BaseWalletHelper {
               child: const Icon(Icons.account_balance,
                   color: Colors.green, size: 24),
             ),
-            const SizedBox(width: 12),
+            AppSpacing.hMd,
             const Text('سحب الأرباح'),
           ],
         ),
@@ -646,49 +647,50 @@ class BaseWalletHelper {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppSpacing.borderSm,
                   border: Border.all(color: Colors.green.shade200),
                 ),
                 child: Row(
                   children: [
                     const Icon(Icons.account_balance_wallet,
                         color: Colors.green, size: 20),
-                    const SizedBox(width: 8),
+                    AppSpacing.hSm,
                     Text('الرصيد المتاح: ',
                         style:
                             TextStyle(color: Colors.grey[700], fontSize: 14)),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              AppSpacing.vLg,
               const Text('طريقة السحب:',
                   style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Obx(() => Column(
+              AppSpacing.vSm,
+              Obx(() => RadioGroup<String>(
+                  groupValue: withdrawMethod.value,
+                  onChanged: (v) {
+                    if (v != null) withdrawMethod.value = v;
+                  },
+                  child: const Column(
                     children: [
                       RadioListTile<String>(
                         value: 'manual',
-                        groupValue: withdrawMethod.value,
-                        onChanged: (v) => withdrawMethod.value = v!,
-                        title: const Text('سحب يدوي (عبر الإدارة)'),
-                        subtitle: const Text('يتم التحويل خلال 24 ساعة',
+                        title: Text('سحب يدوي (عبر الإدارة)'),
+                        subtitle: Text('يتم التحويل خلال 24 ساعة',
                             style: TextStyle(fontSize: 12)),
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                       ),
                       RadioListTile<String>(
                         value: 'zaincash',
-                        groupValue: withdrawMethod.value,
-                        onChanged: (v) => withdrawMethod.value = v!,
-                        title: const Text('زين كاش (تحويل سريع)'),
-                        subtitle: const Text('سيتم معالجة الطلب خلال 24 ساعة',
+                        title: Text('زين كاش (تحويل سريع)'),
+                        subtitle: Text('سيتم معالجة الطلب خلال 24 ساعة',
                             style: TextStyle(fontSize: 12)),
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                       ),
                     ],
-                  )),
-              const SizedBox(height: 16),
+                  ))),
+              AppSpacing.vLg,
               TextField(
                 controller: amountController,
                 keyboardType: TextInputType.number,
@@ -702,7 +704,7 @@ class BaseWalletHelper {
                       : 'الحد الأدنى: 50 د.ع',
                 ),
               ),
-              const SizedBox(height: 12),
+              AppSpacing.vMd,
               Obx(() => withdrawMethod.value == 'zaincash'
                   ? TextField(
                       controller: phoneController,
@@ -725,14 +727,14 @@ class BaseWalletHelper {
                         helperText: 'للتواصل معك بخصوص السحب',
                       ),
                     )),
-              const SizedBox(height: 12),
+              AppSpacing.vMd,
               Obx(() => Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: withdrawMethod.value == 'zaincash'
                           ? Colors.purple.shade50
                           : Colors.blue.shade50,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: AppSpacing.borderSm,
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -742,7 +744,7 @@ class BaseWalletHelper {
                             color: withdrawMethod.value == 'zaincash'
                                 ? Colors.purple
                                 : Colors.blue),
-                        const SizedBox(width: 8),
+                        AppSpacing.hSm,
                         Expanded(
                           child: Text(
                             withdrawMethod.value == 'zaincash'
@@ -860,7 +862,7 @@ class BaseWalletHelper {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       CircularProgressIndicator(),
-                      SizedBox(height: 16),
+                      AppSpacing.vLg,
                       Text('جاري معالجة طلب السحب...'),
                     ],
                   ),

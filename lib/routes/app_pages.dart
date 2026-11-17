@@ -1,4 +1,4 @@
-﻿import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/middleware/payment_lock_middleware.dart';
 import 'package:basra_taksi/services/chat_service/chat_page_basic.dart';
 import 'package:basra_taksi/views/rider/rider_home.dart';
@@ -305,8 +305,6 @@ class DriverProfileView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الملف الشخصي'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
       ),
       body: const Center(
         child: Text('شاشة الملف الشخصي للسائق - قيد التطوير'),

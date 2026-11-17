@@ -76,7 +76,7 @@ class _RiderNotificationsViewState extends State<RiderNotificationsView> {
 
     if (userId == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('الإشعارات'), centerTitle: true),
+        appBar: AppBar(title: const Text('الإشعارات'),),
         body: const Center(child: Text('يرجى تسجيل الدخول')),
       );
     }

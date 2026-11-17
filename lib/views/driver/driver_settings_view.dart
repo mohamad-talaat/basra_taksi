@@ -28,9 +28,6 @@ class _DriverSettingsViewState extends State<DriverSettingsView> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الإعدادات'),
-        centerTitle: true,
-        backgroundColor: Colors.orange,
-        foregroundColor: Colors.white,
       ),
       body: ListView(
         children: [

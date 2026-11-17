@@ -128,9 +128,6 @@ class _DriverStickerViewState extends State<DriverStickerView> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('🎯 برنامج الملصق'),
-        centerTitle: true,
-        backgroundColor: Colors.green.shade700,
-        foregroundColor: Colors.white,
       ),
       body: Column(children: [
         Obx(() {

@@ -9,7 +9,6 @@ class RiderHelpView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('المساعدة والدعم'),
-        centerTitle: true,
       ),
       body: ListView(
         children: [

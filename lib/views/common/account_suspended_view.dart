@@ -1,4 +1,5 @@
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/services/backend_adapter.dart';
@@ -205,7 +206,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
       backgroundColor: const Color(0xFFF5F5F5),
       appBar: AppBar(
         title: const Text('حساب معلق'),
-        backgroundColor: Colors.red.shade600,
+        backgroundColor: AppColors.dangerDark,
         foregroundColor: Colors.white,
         centerTitle: true,
         automaticallyImplyLeading: false,
