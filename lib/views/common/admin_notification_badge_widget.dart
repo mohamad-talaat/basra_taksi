@@ -11,18 +11,18 @@ class AdminNotificationBadgeWidget extends StatelessWidget {
       required this.onTap,
       this.size = 40,
       this.top,
-      this.left,
-      this.right,
+      this.start,
+      this.end,
       this.bottom});
-  final double? top, left, right, bottom;
+  final double? top, start, end, bottom;
 
   @override
   Widget build(BuildContext context) {
     final userId = Get.find<AuthController>().currentUser.value?.id;
-    return Positioned(
+    return PositionedDirectional(
       top: top,
-      left: left,
-      right: right,
+      start: start,
+      end: end,
       bottom: bottom,
       child: StreamBuilder<QuerySnapshot>(
         stream: BackendAdapter.instance
@@ -55,8 +55,8 @@ class AdminNotificationBadgeWidget extends StatelessWidget {
                       color: unreadCount > 0 ? Colors.orange : Colors.grey),
                 ),
                 if (unreadCount > 0)
-                  Positioned(
-                      right: 0,
+                  PositionedDirectional(
+                      start: 0,
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: const BoxDecoration(

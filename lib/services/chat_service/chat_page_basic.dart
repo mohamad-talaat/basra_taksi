@@ -143,6 +143,8 @@ class _ChatPageState extends State<ChatPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(otherUserName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             const Text('متصل الآن',
@@ -208,8 +210,8 @@ class _ChatPageState extends State<ChatPage> {
                 return ActionChip(
                   label: Text(quickMessages[index],
                       style: TextStyle(color: primaryColor, fontSize: 12)),
-                  backgroundColor: primaryColor.withOpacity(0.05),
-                  side: BorderSide(color: primaryColor.withOpacity(0.2)),
+                  backgroundColor: primaryColor.withValues(alpha: 0.05),
+                  side: BorderSide(color: primaryColor.withValues(alpha: 0.2)),
                   onPressed: () => _handleSend(quickMessages[index]),
                 );
               },
@@ -274,7 +276,7 @@ class _ChatPageState extends State<ChatPage> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.chat_bubble_outline,
-              size: 64, color: color.withOpacity(0.3)),
+              size: 64, color: color.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
           Text('ابدأ المحادثة الآن',
               style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
@@ -286,20 +288,21 @@ class _ChatPageState extends State<ChatPage> {
   Widget _buildMessageBubble(ChatMessage msg, bool isMe, Color color) {
     final timeStr = intl.DateFormat('hh:mm a').format(msg.timestamp);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsetsDirectional.only(bottom: 8),
       child: Align(
-        alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+        alignment:
+            isMe ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
         child: Container(
           constraints: BoxConstraints(
               maxWidth: MediaQuery.of(context).size.width * 0.75),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: isMe ? color : Colors.grey.shade200,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(16),
-              topRight: const Radius.circular(16),
-              bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
-              bottomRight: isMe ? Radius.zero : const Radius.circular(16),
+            borderRadius: BorderRadiusDirectional.only(
+              topStart: const Radius.circular(16),
+              topEnd: const Radius.circular(16),
+              bottomEnd: isMe ? const Radius.circular(16) : Radius.zero,
+              bottomStart: isMe ? Radius.zero : const Radius.circular(16),
             ),
           ),
           child: Column(

@@ -375,7 +375,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
   Widget _buildNotificationIcon() {
     return AdminNotificationBadgeWidget(
       top: MediaQuery.of(context).padding.top + 30,
-      left: 10,
+      end: 10,
       onTap: () => Get.toNamed(AppRoutes.DRIVER_NOTIFICATIONS),
     );
   }

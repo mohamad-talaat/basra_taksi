@@ -152,7 +152,7 @@ class _RiderHomeViewState extends State<RiderHomeView>
   Widget _buildNotificationIcon() {
     return AdminNotificationBadgeWidget(
       top: MediaQuery.of(context).padding.top + 40,
-      left: 10,
+      end: 10,
       onTap: () => Get.toNamed(AppRoutes.RIDER_NOTIFICATIONS),
     );
   }
