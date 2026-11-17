@@ -8,8 +8,8 @@ class DriverAboutView extends StatelessWidget {
   Widget build(BuildContext context) {
     final gradient = LinearGradient(
       colors: [Colors.orange.shade800, Colors.deepOrange.shade900],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
+      begin: AlignmentDirectional.topEnd,
+      end: AlignmentDirectional.bottomStart,
     );
 
     return Scaffold(
@@ -86,7 +86,7 @@ class DriverAboutView extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Align(
-                alignment: Alignment.centerRight,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   "المستندات القانونية",
                   style: TextStyle(
@@ -463,10 +463,10 @@ class PolicyView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsetsDirectional.only(start: 12),
             decoration: BoxDecoration(
-                border: Border(
-                    right: BorderSide(
+                border: BorderDirectional(
+                    start: BorderSide(
                         color: Colors.orange.withOpacity(0.5), width: 3))),
             child: Text(
               section['content']!,

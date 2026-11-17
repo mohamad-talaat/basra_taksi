@@ -524,9 +524,9 @@ class _RiderHomeViewState extends State<RiderHomeView>
   }
 
   Widget _buildDebugTripButton() {
-    return Positioned(
+    return PositionedDirectional(
       top: MediaQuery.of(context).padding.top + 130,
-      left: 10,
+      end: 10,
       child: Column(
         children: [
           const SizedBox(height: 8),
@@ -641,9 +641,9 @@ class _RiderHomeViewState extends State<RiderHomeView>
                 mapController: mapController,
                 onCancel: _showBottomSheetAfterSelection,
               ),
-              Positioned(
+              PositionedDirectional(
                 top: MediaQuery.of(context).padding.top + 40,
-                right: 10,
+                start: 10,
                 child: SmartBalanceWidget(
                   balance: authController.currentBalance.value,
                   isDriver: false,
@@ -664,12 +664,12 @@ class _RiderHomeViewState extends State<RiderHomeView>
               Obx(() {
                 if (shouldShowBottomSheet.value &&
                     _appSettingsService.isSettingsLoaded.value) {
-                  return AnimatedPositioned(
+                  return AnimatedPositionedDirectional(
                     duration: const Duration(milliseconds: 300),
                     curve: Curves.easeInOut,
                     bottom: 5,
-                    left: 5,
-                    right: 5,
+                    start: 5,
+                    end: 5,
                     child: AnimatedSize(
                       duration: const Duration(milliseconds: 300),
                       curve: Curves.easeInOut,

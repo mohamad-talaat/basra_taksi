@@ -167,8 +167,8 @@ class _DriverHomeViewState extends State<DriverHomeView>
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
                             colors: [Colors.red.shade300, Colors.red.shade700],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
+                            begin: AlignmentDirectional.topEnd,
+                            end: AlignmentDirectional.bottomStart,
                           ),
                           boxShadow: [
                             BoxShadow(
@@ -585,9 +585,9 @@ class _DriverHomeViewState extends State<DriverHomeView>
                     }),
                     if (kDebugMode) _buildDebugTripButton(),
                     _buildMenuButton(),
-                    Positioned(
+                    PositionedDirectional(
                       top: MediaQuery.of(context).padding.top + 30,
-                      right: 10,
+                      start: 10,
                       child: SmartBalanceWidget(
                         balance: authController.currentBalance.value,
                         isDriver: true,
@@ -748,8 +748,8 @@ class _DriverHomeViewState extends State<DriverHomeView>
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [Colors.orange.shade400, Colors.orange.shade600],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: AlignmentDirectional.topEnd,
+            end: AlignmentDirectional.bottomStart,
           ),
           shape: BoxShape.circle,
           boxShadow: [
@@ -842,8 +842,8 @@ class _DriverHomeViewState extends State<DriverHomeView>
   }
 
   Widget _buildMenuButton() {
-    return Positioned(
-      right: 16,
+    return PositionedDirectional(
+      start: 16,
       top: MediaQuery.of(context).padding.top - 25,
       child: SafeArea(
         child: GestureDetector(
@@ -870,9 +870,9 @@ class _DriverHomeViewState extends State<DriverHomeView>
   }
 
   Widget _buildDebugTripButton() {
-    return Positioned(
+    return PositionedDirectional(
       top: MediaQuery.of(context).padding.top + 130,
-      left: 10,
+      end: 10,
       child: Column(
         children: [
           FloatingActionButton(
@@ -1049,8 +1049,8 @@ class _DriverHomeViewState extends State<DriverHomeView>
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
                             colors: [mainColor.shade300, mainColor.shade600],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
+                            begin: AlignmentDirectional.topEnd,
+                            end: AlignmentDirectional.bottomStart,
                           ),
                           boxShadow: [
                             BoxShadow(
