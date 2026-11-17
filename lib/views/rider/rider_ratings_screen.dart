@@ -1,4 +1,6 @@
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
@@ -76,7 +78,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('تقييماتي'),
       ),
@@ -85,44 +87,32 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
   }
 
   Widget _buildBody() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: const [SkeletonList(itemCount: 5)],
+      );
+    }
 
     if (_error != null) {
-      return ListView(
-        children: [
-          const SizedBox(height: 120),
-          Icon(Icons.error_outline, size: 56, color: Colors.grey.shade400),
-          const SizedBox(height: 12),
-          Text(_error!,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
-          const SizedBox(height: 16),
-          Center(
-              child: OutlinedButton(
-                  onPressed: _load, child: const Text('إعادة المحاولة'))),
-        ],
+      return AppErrorState(
+        onRetry: _load,
+        message: _error,
+        icon: Icons.error_outline_rounded,
       );
     }
 
     if (_total == 0) {
-      return ListView(
-        children: [
-          const SizedBox(height: 100),
-          Icon(Icons.star_border_rounded,
-              size: 64, color: Colors.grey.shade300),
-          const SizedBox(height: 12),
-          Text('لا يوجد تقييمات بعد',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 15)),
-          const SizedBox(height: 6),
-          Text('سيظهر تقييم السائقين لك هنا بعد إتمام رحلاتك',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-        ],
+      return const AppEmptyState(
+        icon: Icons.star_border_rounded,
+        accent: _accent,
+        title: 'لا يوجد تقييمات بعد',
+        message: 'سيظهر تقييم السائقين لك هنا بعد إتمام رحلاتك',
       );
     }
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
         _buildSummaryCard(),
@@ -131,7 +121,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
             style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: Colors.grey.shade800)),
+                color: context.palette.textPrimary)),
         const SizedBox(height: 10),
         _buildBreakdownCard(),
         const SizedBox(height: 20),
@@ -148,7 +138,8 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
         const SizedBox(height: 12),
         Text('تتحدّث التقييمات تلقائيًا بعد كل رحلة',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey.shade500, fontSize: 11.5)),
+            style: TextStyle(
+                color: context.palette.textDisabled, fontSize: 11.5)),
       ],
     );
   }
@@ -213,7 +204,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -281,7 +272,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
               child: LinearProgressIndicator(
                 value: ratio,
                 minHeight: 10,
-                backgroundColor: Colors.grey.shade200,
+                backgroundColor: context.palette.border,
                 valueColor: AlwaysStoppedAnimation<Color>(_colorForStar(star)),
               ),
             ),
@@ -291,7 +282,8 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
             width: 78,
             child: Text('$label ($count)',
                 textAlign: TextAlign.end,
-                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+                style: TextStyle(
+                    fontSize: 11.5, color: context.palette.textSecondary),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),
           ),

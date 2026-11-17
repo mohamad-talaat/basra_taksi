@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/trip_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:basra_taksi/views/common/trip_history_widgets.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 
 class RiderTripHistoryView extends StatefulWidget {
   const RiderTripHistoryView({super.key});
@@ -12,6 +15,7 @@ class RiderTripHistoryView extends StatefulWidget {
 
 class _RiderTripHistoryViewState extends State<RiderTripHistoryView> {
   final TripController tripController = Get.find<TripController>();
+  bool _hasError = false;
 
   @override
   void initState() {
@@ -20,13 +24,19 @@ class _RiderTripHistoryViewState extends State<RiderTripHistoryView> {
   }
 
   Future<void> _load() async {
-    await tripController.loadTripHistory();
+    if (mounted && _hasError) setState(() => _hasError = false);
+    try {
+      await tripController.loadTripHistory();
+    } catch (e) {
+      logSwallowed('RiderTripHistory.load', e);
+      if (mounted) setState(() => _hasError = true);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('تاريخ الرحلات'),
       ),
@@ -34,7 +44,13 @@ class _RiderTripHistoryViewState extends State<RiderTripHistoryView> {
         onRefresh: _load,
         child: Obx(() {
           if (tripController.isLoadingHistory.value) {
-            return const Center(child: CircularProgressIndicator());
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: const [SkeletonList(itemCount: 5)],
+            );
+          }
+          if (_hasError && tripController.tripHistory.isEmpty) {
+            return AppErrorState(onRetry: _load);
           }
           return TripHistoryList(
             trips: tripController.tripHistory.toList(),

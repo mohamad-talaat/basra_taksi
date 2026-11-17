@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/models/trip_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/views/common/report_trip_dialog.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 
 /// Shared trip-history UI for BOTH rider and driver so the two screens look identical.
 /// role: 'rider' | 'driver' (only changes the counterpart line, the money label and the report type).
@@ -27,8 +29,14 @@ class _TripHistoryListState extends State<TripHistoryList> {
   @override
   Widget build(BuildContext context) {
     final all = widget.trips;
-    if (all.isEmpty)
-      return _empty('لا توجد رحلات سابقة', 'ستظهر هنا جميع رحلاتك بعد إتمامها');
+    if (all.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.history_rounded,
+        accent: _g2,
+        title: 'لا توجد رحلات سابقة',
+        message: 'ستظهر هنا جميع رحلاتك بعد إتمامها',
+      );
+    }
 
     final completed =
         all.where((t) => t.status == TripStatus.completed).toList();
@@ -55,7 +63,8 @@ class _TripHistoryListState extends State<TripHistoryList> {
             padding: const EdgeInsets.only(top: 40),
             child: Center(
               child: Text('لا توجد رحلات في هذا التصنيف',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 14)),
+                  style: TextStyle(
+                      color: context.palette.textDisabled, fontSize: 14)),
             ),
           )
         else
@@ -73,13 +82,20 @@ class _TripHistoryListState extends State<TripHistoryList> {
           child: Column(children: [
             Icon(icon, color: Colors.white70, size: 20),
             const SizedBox(height: 6),
-            Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold)),
+            ),
             const SizedBox(height: 2),
             Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
           ]),
         );
@@ -94,7 +110,7 @@ class _TripHistoryListState extends State<TripHistoryList> {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-              color: _g2.withOpacity(0.35),
+              color: _g2.withValues(alpha: 0.35),
               blurRadius: 18,
               offset: const Offset(0, 8))
         ],
@@ -120,14 +136,16 @@ class _TripHistoryListState extends State<TripHistoryList> {
           label: Text('$label ($count)'),
           selected: sel,
           showCheckmark: false,
-          selectedColor: _g2.withOpacity(0.12),
-          backgroundColor: Colors.white,
+          selectedColor: _g2.withValues(alpha: 0.12),
+          backgroundColor: context.palette.surface,
           labelStyle: TextStyle(
             fontSize: 12.5,
             fontWeight: sel ? FontWeight.bold : FontWeight.w500,
-            color: sel ? _g1 : Colors.grey.shade700,
+            color: sel
+                ? (Theme.of(context).brightness == Brightness.dark ? _g2 : _g1)
+                : context.palette.textSecondary,
           ),
-          side: BorderSide(color: sel ? _g2 : Colors.grey.shade300),
+          side: BorderSide(color: sel ? _g2 : context.palette.border),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           onSelected: (_) => setState(() => _filter = value),
@@ -144,25 +162,6 @@ class _TripHistoryListState extends State<TripHistoryList> {
       ]),
     );
   }
-
-  Widget _empty(String title, String sub) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: 120),
-          Icon(Icons.history_rounded, size: 80, color: Colors.grey.shade300),
-          const SizedBox(height: 16),
-          Text(title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade600)),
-          const SizedBox(height: 8),
-          Text(sub,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade500)),
-        ],
-      );
 }
 
 String _money(num v) => v
@@ -185,11 +184,11 @@ class TripHistoryCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-              color: color.withOpacity(0.16),
+              color: color.withValues(alpha: 0.16),
               blurRadius: 16,
               offset: const Offset(0, 6))
         ],
@@ -210,7 +209,7 @@ class TripHistoryCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                          color: color.withOpacity(0.12),
+                          color: color.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(_statusIcon(trip.status), size: 14, color: color),
@@ -222,15 +221,25 @@ class TripHistoryCard extends StatelessWidget {
                                 fontWeight: FontWeight.bold)),
                       ]),
                     ),
-                    const Spacer(),
-                    Icon(Icons.access_time_rounded,
-                        size: 15, color: Colors.grey.shade500),
-                    const SizedBox(width: 4),
-                    Text(_formatDate(trip.createdAt),
-                        style: TextStyle(
-                            color: Colors.grey.shade700,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Icon(Icons.access_time_rounded,
+                                size: 15, color: context.palette.textDisabled),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(_formatDate(trip.createdAt),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: context.palette.textSecondary,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ]),
+                    ),
                   ]),
                   const SizedBox(height: 14),
 
@@ -248,7 +257,8 @@ class TripHistoryCard extends StatelessWidget {
                                   color: Color(0xFF10B981))),
                           Text('د.ع',
                               style: TextStyle(
-                                  fontSize: 11.5, color: Colors.grey.shade600)),
+                                  fontSize: 11.5,
+                                  color: context.palette.textSecondary)),
                         ]),
                   ]),
                   const SizedBox(height: 14),
@@ -276,26 +286,25 @@ class TripHistoryCard extends StatelessWidget {
             // footer
             Container(
               margin: const EdgeInsets.only(top: 12),
-              padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 16, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 16, 0),
               decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                color: context.palette.surfaceVariant,
+                border: Border(top: BorderSide(color: context.palette.border)),
               ),
               child: Row(children: [
                 Expanded(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: _copy,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 4, horizontal: 0),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.receipt_long_rounded,
                             size: 15,
-                            color: Colors.grey.shade600,
+                            color: context.palette.textSecondary,
                           ),
                           const SizedBox(width: 4),
 
@@ -307,7 +316,7 @@ class TripHistoryCard extends StatelessWidget {
                               maxLines: 1,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey.shade700,
+                                color: context.palette.textSecondary,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 1,
                               ),
@@ -334,7 +343,8 @@ class TripHistoryCard extends StatelessWidget {
                   icon: const Icon(Icons.flag_rounded, size: 17),
                   label: const Text('إبلاغ عن مشكلة'),
                   style: TextButton.styleFrom(
-                    foregroundColor: Colors.red.shade600,
+                    foregroundColor: AppColors.danger,
+                    minimumSize: const Size(0, 48),
                     textStyle: const TextStyle(
                         fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
@@ -353,10 +363,12 @@ class TripHistoryCard extends StatelessWidget {
         Column(children: [
           const Icon(Icons.circle, size: 12, color: Color(0xFF10B981)),
           Expanded(
-            child: Container(
-                width: 2,
-                margin: const EdgeInsets.symmetric(vertical: 3),
-                color: Colors.grey.shade300),
+            child: Builder(
+              builder: (context) => Container(
+                  width: 2,
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  color: context.palette.border),
+            ),
           ),
           const Icon(Icons.location_on_rounded,
               size: 18, color: Color(0xFFEF4444)),
@@ -374,31 +386,41 @@ class TripHistoryCard extends StatelessWidget {
     );
   }
 
-  Widget _addr(String label, String text) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-          const SizedBox(height: 1),
-          Text(text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-        ],
+  Widget _addr(String label, String text) => Builder(
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: TextStyle(
+                    fontSize: 11, color: context.palette.textDisabled)),
+            const SizedBox(height: 1),
+            Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 13.5, fontWeight: FontWeight.w600)),
+          ],
+        ),
       );
 
-  Widget _pill(IconData icon, String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(10)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 14, color: Colors.grey.shade600),
-          const SizedBox(width: 5),
-          Text(text,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade800)),
-        ]),
+  Widget _pill(IconData icon, String text) => Builder(
+        builder: (context) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+              color: context.palette.surfaceVariant,
+              borderRadius: BorderRadius.circular(10)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 14, color: context.palette.textSecondary),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12, color: context.palette.textPrimary)),
+            ),
+          ]),
+        ),
       );
 
   static String _paymentLabel(String m) {
