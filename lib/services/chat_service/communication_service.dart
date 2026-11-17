@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:convert';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/main.dart';
@@ -14,6 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 // Resolved from BackendConfig (HTTPS by default) instead of the raw-IP :3000.
 String get kBaseUrl => BackendConfig.apiBaseUrl;
@@ -222,6 +224,7 @@ class CommunicationService extends GetxService {
     if (currentUser == null) return false;
 
     final tempId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
+    final clientMessageId = '${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(1 << 30).toRadixString(16)}';
     final tempMsg = ChatMessage(
       id: null,
       tempId: tempId,
@@ -240,18 +243,27 @@ class CommunicationService extends GetxService {
 
     try {
       final uri = Uri.parse('$kBaseUrl/chat/send');
+      final payload = jsonEncode({
+        'chatId': chatId,
+        'senderId': currentUser.id,
+        'receiverId': receiverId,
+        'message': message,
+        'tripId': tripId,
+        // Idempotency key: the same id is re-sent on retry, the server stores the message once.
+        'clientMessageId': clientMessageId,
+      });
 
-      final response = await http.post(
-        uri,
-        headers: await SessionAuth.headers(),
-        body: jsonEncode({
-          'chatId': chatId,
-          'senderId': currentUser.id,
-          'receiverId': receiverId,
-          'message': message,
-          'tripId': tripId,
-        }),
-      );
+      Future<http.Response> post() async => http
+          .post(uri, headers: await SessionAuth.headers(), body: payload)
+          .timeout(const Duration(seconds: 12));
+
+      http.Response response;
+      try {
+        response = await post();
+      } on Exception catch (e) {
+        logSwallowed('chat.send.retry', e); // lost response / flaky network: one safe retry (deduplicated server-side)
+        response = await post();
+      }
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);

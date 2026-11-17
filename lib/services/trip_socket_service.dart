@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/models/trip_model.dart';
+import 'package:basra_taksi/services/socket_resilience.dart';
 
 class TripSocketService extends GetxService {
   static TripSocketService get to => Get.find();
@@ -39,8 +40,7 @@ class TripSocketService extends GetxService {
         IO.OptionBuilder()
             .setTransports(['websocket', 'polling'])
             .disableAutoConnect()
-            .setReconnectionAttempts(10)
-            .setReconnectionDelay(2000)
+            .resilient()
             .build(),
       );
 
@@ -110,7 +110,7 @@ class TripSocketService extends GetxService {
   void registerRider(String riderId) {
     _currentRiderId = riderId;
     if (isConnected.value) {
-      _socket!.emit('register_rider', riderId);
+      emitWithAckRetry(_socket!, 'register_rider', riderId);
       logger.w('✅ [SOCKET] Rider Registered: $riderId');
     }
   }
@@ -118,7 +118,7 @@ class TripSocketService extends GetxService {
   void registerDriver(String driverId) {
     _currentDriverId = driverId;
     if (isConnected.value) {
-      _socket!.emit('register_driver', driverId);
+      emitWithAckRetry(_socket!, 'register_driver', driverId);
       logger.w('🚖 [SOCKET] Driver Online: $driverId');
     }
   }

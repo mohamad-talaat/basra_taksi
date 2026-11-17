@@ -1,6 +1,7 @@
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/services/auth/socket_session_auth.dart';
+import 'package:basra_taksi/services/socket_resilience.dart';
 import 'package:get/get.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:latlong2/latlong.dart';
@@ -49,8 +50,7 @@ class SocketLocationService extends GetxService {
           IO.OptionBuilder()
               .setTransports(['websocket', 'polling'])
               .disableAutoConnect()
-              .setReconnectionAttempts(5)
-              .setReconnectionDelay(2000)
+              .resilient()
               .setTimeout(60000)
               .build());
 
@@ -64,9 +64,9 @@ class SocketLocationService extends GetxService {
   }
 
   void joinUserRoom(String userId) {
+    _userRoomId = userId; // remembered even while offline so _rejoinRooms() restores it on connect
     if (!isConnected.value) return;
-    _userRoomId = userId;
-    _socket!.emit('join_user_room', userId);
+    emitWithAckRetry(_socket!, 'join_user_room', userId);
     logger.w('🚪 انضم إلى غرفة المستخدم: $userId');
   }
 
@@ -180,9 +180,9 @@ class SocketLocationService extends GetxService {
   /// A reconnect (token upgrade, network drop) lands on a fresh server socket: rooms are lost.
   void _rejoinRooms() {
     final userId = _userRoomId;
-    if (userId != null) _socket!.emit('join_user_room', userId);
+    if (userId != null) emitWithAckRetry(_socket!, 'join_user_room', userId);
     final trip = _joinedTrip;
-    if (trip != null) _socket!.emit('join_trip', trip);
+    if (trip != null) emitWithAckRetry(_socket!, 'join_trip', trip);
   }
 
   void disconnect() {
@@ -200,17 +200,13 @@ class SocketLocationService extends GetxService {
     required String userId,
     required String userType,
   }) {
+    _joinedTrip = {'tripId': tripId, 'userId': userId, 'userType': userType}; // remembered even while offline so _rejoinRooms() restores it on connect
     if (!isConnected.value) {
       logger.w('⚠️ Socket غير متصل - تخطي joinTrip');
       return;
     }
 
-    _joinedTrip = {'tripId': tripId, 'userId': userId, 'userType': userType};
-    _socket!.emit('join_trip', {
-      'tripId': tripId,
-      'userId': userId,
-      'userType': userType,
-    });
+    emitWithAckRetry(_socket!, 'join_trip', _joinedTrip!);
 
     logger.w('📍 تم الانضمام للرحلة: $tripId ($userType)');
   }

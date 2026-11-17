@@ -551,7 +551,8 @@ const MessageSchema = new mongoose.Schema({
   tripId: { type: String, required: true },
   timestamp: { type: Date, default: Date.now, index: -1 },
   read: { type: Boolean, default: false },
-  readAt: { type: Date }
+  readAt: { type: Date },
+  clientMessageId: { type: String } // idempotency key from the app (optional; old clients omit it)
 }, { timestamps: true });
 
 const ChatSchema = new mongoose.Schema({
@@ -621,6 +622,7 @@ TripSchema.index({ status: 1, nearbyDriverIds: 1, createdAt: -1 }, BG); // drive
 TripSchema.index({ paymentState: 1 }, { ...BG, sparse: true });          // lib/payment_sweeper.js (runs every minute)
 MessageSchema.index({ chatId: 1, timestamp: 1 }, BG);                   // chat history sorted by time
 MessageSchema.index({ chatId: 1, receiverId: 1, read: 1 }, BG);         // unread count + mark-as-read
+MessageSchema.index({ chatId: 1, senderId: 1, clientMessageId: 1 }, { ...BG, unique: true, partialFilterExpression: { clientMessageId: { $type: 'string' } } }); // idempotent chat send (2.9)
 TripChatMessageSchema.index({ chatId: 1, timestamp: 1 }, BG);
 SupportChatMessageSchema.index({ chatId: 1, timestamp: 1 }, BG);
 TransactionSchema.index({ userId: 1, createdAt: -1 }, BG);              // GET /transactions/:userId (sort createdAt, limit 50)

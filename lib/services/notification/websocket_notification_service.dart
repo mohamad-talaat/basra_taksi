@@ -37,8 +37,10 @@ class WebSocketNotificationService extends GetxService {
         'transports': ['websocket', 'polling'],
         'autoConnect': false,
         'reconnection': true,
-        'reconnectionAttempts': 10,
-        'reconnectionDelay': 2000,
+        'reconnectionAttempts': 1000000,
+        'reconnectionDelay': 1000,
+        'reconnectionDelayMax': 15000,
+        'randomizationFactor': 0.5,
       });
 
       _socket!.onConnect((_) {

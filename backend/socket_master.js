@@ -8,6 +8,12 @@ const PureWebSocketNotificationService = require('./websocket_notification_pure'
 const logger = require('./lib/logger');
 const { guardedJoin, guardedJoinTrip } = require('./middleware/socket_guard');
 
+/** Optional Socket.IO ack (additive: old clients send none, so this is a no-op for them). */
+function ackReply(ack, ok) {
+  if (typeof ack !== 'function') return;
+  try { ack({ ok: ok !== false }); } catch (e) { logger.debug('[SOCKET-ACK] ack failed:', e && e.message); }
+}
+
 module.exports = function setupMasterSocket(io) {
   const onlineDrivers = new Map();
   const onlineRiders = new Map();
@@ -26,12 +32,12 @@ module.exports = function setupMasterSocket(io) {
     
     
     
-    socket.on('register_rider', (data) => {
+    socket.on('register_rider', (data, ack) => {
       const riderId = typeof data === 'string' ? data : data?.riderId;
-      if (!riderId) return;
+      if (!riderId) return ackReply(ack, false);
       
       const riderRoom = `user:${riderId}`;
-      if (!guardedJoin(socket, riderRoom)) return;
+      if (!guardedJoin(socket, riderRoom)) return ackReply(ack, false);
       socket.join('riders');
       
       onlineRiders.set(riderId, {
@@ -43,23 +49,25 @@ module.exports = function setupMasterSocket(io) {
       
       logger.debug(`✅ Rider ${riderId} online (Total: ${onlineRiders.size})`);
       socket.emit('rider_registration_confirmed', { riderId, room: riderRoom, timestamp: Date.now() });
+      ackReply(ack, true);
     });
     
     
-socket.on('join_chat', (data) => {
+socket.on('join_chat', (data, ack) => {
   const chatId = typeof data === 'string' ? data : data?.chatId;
+  if (!chatId) ackReply(ack, false);
   if (chatId) {
-    guardedJoin(socket, `chat:${chatId}`);
+    ackReply(ack, guardedJoin(socket, `chat:${chatId}`));
     logger.debug(`📡 User joined chat room: chat:${chatId}`);
   }
 });
     
-    socket.on('register_driver', async (data) => {
+    socket.on('register_driver', async (data, ack) => {
       const driverId = typeof data === 'string' ? data : data?.driverId;
-      if (!driverId) return;
+      if (!driverId) return ackReply(ack, false);
       const driverRoom = `driver:${driverId}`;
       const userRoom = `user:${driverId}`;
-      if (!guardedJoin(socket, driverRoom) || !guardedJoin(socket, userRoom)) return;
+      if (!guardedJoin(socket, driverRoom) || !guardedJoin(socket, userRoom)) return ackReply(ack, false);
       socket.join('drivers');
       onlineDrivers.set(driverId, {
         socketId: socket.id,
@@ -75,12 +83,14 @@ socket.on('join_chat', (data) => {
       } catch (e) { logger.error('❌ isOnline update error:', e.message); }
       logger.debug(`✅ Driver ${driverId} online (Total: ${onlineDrivers.size})`);
       socket.emit('driver_registration_confirmed', { driverId, room: driverRoom, timestamp: Date.now() });
+      ackReply(ack, true);
     });
 
     
-    socket.on('join_user_room', (userId) => {
+    socket.on('join_user_room', (userId, ack) => {
+      if (!(userId && typeof userId === 'string')) ackReply(ack, false);
       if (userId && typeof userId === 'string') {
-        guardedJoin(socket, `user:${userId}`);
+        ackReply(ack, guardedJoin(socket, `user:${userId}`));
         logger.debug(`👥 Socket ${socket.id} joined user:${userId}`);
       }
     });
@@ -287,10 +297,11 @@ io.to('admins').emit('refresh_chat_list', { chatId, tripId });
       }
     });
     
-    socket.on('join_trip', (data) => {
+    socket.on('join_trip', async (data, ack) => {
       const { tripId } = data;
+      if (!tripId) ackReply(ack, false);
       if (tripId) {
-        guardedJoinTrip(socket, tripId, `trip:${tripId}`);
+        ackReply(ack, await guardedJoinTrip(socket, tripId, `trip:${tripId}`));
         logger.debug(`📍 Socket ${socket.id} joined trip ${tripId}`);
       }
     });

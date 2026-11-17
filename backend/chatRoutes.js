@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { requireUser, requireSelfOrAdmin, bindBodyIdentity, blocked } = require('./middleware/auth_middleware');
 const { limiters } = require('./middleware/http_hardening');
+const { parseClientMessageId, saveOnce } = require('./lib/chat_dedup');
 
 // محادثة الرحلة: يقرأها طرفاها فقط (إن كانت موجودة ويوجد participants)
 const chatMemberGuard = (models) => async (req, res, next) => {
@@ -35,17 +36,19 @@ module.exports = (models, io) => {
             }
 
             
-            const newMessage = new models.Message({
+            const clientMessageId = parseClientMessageId(req.body.clientMessageId);
+            const { message: newMessage, duplicate } = await saveOnce(models.Message, {
                 chatId,
                 senderId,
                 receiverId,
                 message: message.trim(),
                 tripId,
                 timestamp: new Date(),
-                read: false
+                read: false,
+                ...(clientMessageId ? { clientMessageId } : {})
             });
-
-            await newMessage.save();
+            // Retry of an already-saved message: answer with it, no second broadcast/push.
+            if (duplicate) return res.json({ success: true, message: newMessage });
 
             
             await models.Chat.findOneAndUpdate(
