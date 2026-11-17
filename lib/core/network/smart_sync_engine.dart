@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
@@ -17,8 +18,7 @@ class SmartSyncEngine extends GetxService {
   final _lastSyncTime = <String, DateTime>{};
   static const _minSyncGap = Duration(seconds: 5);
 
-  final _apiSecret = const String.fromEnvironment('API_SECRET',
-      defaultValue: 'default_secret_change_me');
+  final _apiSecret = BackendConfig.apiSecret;
 
   @override
   void onInit() {

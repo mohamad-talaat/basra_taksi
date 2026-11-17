@@ -7,6 +7,7 @@
  */
 const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
+const { apiKeyMatches } = require('../lib/api_key');
 
 /* ───────────────────────── Rate limiters ───────────────────────── */
 // مفتاح العدّ: الأدمن/المستخدم المصادَق أولاً، وإلا IP  (شبكات الموبايل CGNAT تشارك IP لذلك لا نعتمد IP وحده)
@@ -148,8 +149,7 @@ function validateApiKey(req, res, next) {
   if (req.admin) return next();
 
   const received = String(req.headers['x-api-key'] || '').trim();
-  const valid = String(process.env.API_SECRET || '').trim();
-  if (valid && received && timingSafeEqualStr(received, valid)) return next();
+  if (apiKeyMatches(received)) return next();
   return res.status(401).json({ error: 'Unauthorized - Valid API Key Required' });
 }
 

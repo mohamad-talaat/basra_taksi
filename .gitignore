@@ -17,6 +17,9 @@
 android/app/jks__debugging
 **/*service-account*.json
 **/serviceAccountKey.json
+# Build-time secrets for --dart-define-from-file (API_SECRET) — only the example is tracked
+/env/*.json
+!/env/*.example.json
 **/*-adminsdk-*.json
 **/google-services.json
 **/GoogleService-Info.plist

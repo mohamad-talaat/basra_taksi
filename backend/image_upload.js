@@ -3,15 +3,15 @@ const router = express.Router();
 const path = require('path');
 const sharp = require('sharp');
 const fs = require('fs').promises;
-const { limiters, validateApiKey, timingSafeEqualStr } = require('./middleware/http_hardening');
+const { limiters, validateApiKey } = require('./middleware/http_hardening');
+const { apiKeyMatches } = require('./lib/api_key');
 const { requireSelfOrAdmin, requireUser, blocked } = require('./middleware/auth_middleware');
 const G = require('./middleware/upload_guard');
 
 // المفتاح الثابت المكتوب في الكود حُذف — يُقارن بـ API_SECRET من .env (نفس القيمة الحالية) بمقارنة آمنة زمنياً
 const keyGuard = (req, res, next) => {
   if (req.admin || req.adminCompat) return next();
-  const k = String(req.headers['x-api-key'] || '');
-  if (process.env.API_SECRET && timingSafeEqualStr(k, process.env.API_SECRET)) return next();
+  if (apiKeyMatches(req.headers['x-api-key'])) return next();
   return res.status(401).json({ error: 'Unauthorized' });
 };
 

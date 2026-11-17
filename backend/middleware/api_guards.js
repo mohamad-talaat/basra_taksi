@@ -1,4 +1,6 @@
 // middleware/api_guards.js — منقول حرفياً من server.js (الأسطر 268-312) بلا تغيير في المنطق
+const { apiKeyMatches } = require('../lib/api_key');
+
 module.exports = function register(ctx) {
   const { rateLimit, app } = ctx;
 
@@ -35,10 +37,8 @@ const validateApiKey = (req, res, next) => {
     return next();
   }
 
-  const receivedKey = (req.headers['x-api-key'] || req.headers['X-API-Key'] || '').toString().trim();
-  const validKey = (process.env.API_SECRET || '').toString().trim();
-
-  if (receivedKey === validKey && validKey !== '') {
+  // x-api-key = معرّف تطبيق (يقبل API_SECRET + API_SECRET_PREVIOUS للتدوير) — الحماية الحقيقية = JWT
+  if (apiKeyMatches(req.headers['x-api-key'])) {
     return next();
   }
 

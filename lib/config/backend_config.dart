@@ -68,12 +68,25 @@ class BackendConfig {
 
   static bool get isOptimizedSystemActive => true;
 
-  static const String _apiSecretEnv = String.fromEnvironment(
-    'API_SECRET',
-    defaultValue: 'BasraTaxi2025SecureKey32Chars',
-  );
+  /// `x-api-key` app identifier (NOT an auth factor — real auth = JWT). It is
+  /// injected at build time only and has no literal in source (AUDIT 1.6):
+  ///   flutter run   --dart-define-from-file=env/secrets.json   (scripts/run_dev.ps1)
+  ///   release build -> scripts/build_release.ps1
+  static const String _apiSecretEnv = String.fromEnvironment('API_SECRET');
 
-  static String get apiSecret => _apiSecretEnv;
+  static bool get hasApiSecret => _apiSecretEnv.trim().isNotEmpty;
+
+  static bool _warnedMissingSecret = false;
+
+  static String get apiSecret {
+    if (!hasApiSecret && kDebugMode && !_warnedMissingSecret) {
+      _warnedMissingSecret = true;
+      debugPrint(
+          '⚠️ API_SECRET is empty: the server will answer 401. Run with '
+          '--dart-define-from-file=env/secrets.json (scripts/run_dev.ps1).');
+    }
+    return _apiSecretEnv;
+  }
 
   static const int requestTimeout = 10;
   static const int maxRetries = 2;
