@@ -53,8 +53,9 @@ class AuthNavigationService {
   }
 
   static Future<void> _navigateDriver(UserModel user) async {
-    // The session payload already says "approved + complete": no extra round trip.
-    if (user.isApproved && user.isProfileComplete) {
+    // Approval is only granted by an admin after reviewing a complete profile, so an approved
+    // driver is complete by definition (a stale isProfileComplete=false must not bounce them).
+    if (user.isApproved) {
       Get.offAllNamed(AppRoutes.DRIVER_HOME);
       return;
     }

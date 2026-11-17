@@ -21,7 +21,7 @@ app.post('/api/users', requireUser, async (req, res) => {
     if (req.user && req.user.uid !== uid && blocked(req, res, `POST /api/users uid=${uid}`)) return;
 
     const existing = await models.User.findOne({ uid }).setOptions({ withDeleted: true })
-      .select('balance isDeleted userType').lean();
+      .select('balance isDeleted userType name phone profileImage email isApproved isProfileComplete').lean();
     if (existing && existing.isDeleted) return res.status(403).json({ error: 'Account deleted', code: 'ACCOUNT_DELETED' });
 
     const isAdminCaller = !!(req.admin || req.adminCompat);
@@ -31,11 +31,35 @@ app.post('/api/users', requireUser, async (req, res) => {
       await auditClientBalanceWrite(models, { uid, actor: req.user && req.user.uid, oldBalance: existing.balance, newBalance: clean.balance, route: 'POST /api/users' });
     }
 
-    const userData = {
-      ...clean, _id: uid, uid,
-      userType: clean.userType || (existing && existing.userType) || 'rider',
-      updatedAt: new Date(),
-    };
+    // POST = create-or-sync. On an EXISTING account a non-admin may only fill blank identity fields
+    // (and the app's fcmToken); it can never blank/reset a profile. A failed lookup in the app used to
+    // re-POST onboarding defaults (name '', phone '', isProfileComplete false...) over real data.
+    const filled = (v) => (typeof v === 'string' ? v.trim() !== '' : v != null);
+    let userData;
+    if (existing && !isAdminCaller) {
+      // a completed/approved account never changes role through a sync call
+      const lockedRole = existing.isApproved === true || existing.isProfileComplete === true;
+      const roleChange = !!clean.userType && clean.userType !== existing.userType && !lockedRole;
+      userData = {
+        _id: uid, uid,
+        userType: roleChange ? clean.userType : (existing.userType || 'rider'),
+        updatedAt: new Date(),
+      };
+      for (const f of ['name', 'phone', 'profileImage', 'email']) {
+        if (filled(clean[f]) && !filled(existing[f])) userData[f] = clean[f];
+      }
+      if (typeof clean.fcmToken === 'string' && clean.fcmToken) userData.fcmToken = clean.fcmToken;
+      if (roleChange) { // fresh role switch: only the new role's onboarding defaults
+        for (const f of ['status', 'isEditing', 'isVehicleOwned']) if (clean[f] !== undefined) userData[f] = clean[f];
+      }
+      if (clean.userType && clean.userType !== userData.userType) logger.warn(`[USER-WRITE] role change ignored uid=${uid} ${existing.userType}->${clean.userType}`);
+    } else {
+      userData = {
+        ...clean, _id: uid, uid,
+        userType: clean.userType || (existing && existing.userType) || 'rider',
+        updatedAt: new Date(),
+      };
+    }
     const user = await models.User.findOneAndUpdate(
       { uid }, { $set: userData }, { upsert: true, new: true, runValidators: false }
     );

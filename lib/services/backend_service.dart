@@ -82,6 +82,40 @@ class BackendService {
     }
   }
 
+  /// Like [getUser] but tells a definitive 404 apart from a failure (network, 401, 5xx).
+  /// Callers must never treat [UserLookupStatus.unavailable] as "account does not exist":
+  /// re-creating the account over a failed lookup is what used to wipe real profiles.
+  /// It also never triggers the session-wipe of [_handleUnauthorized].
+  Future<UserLookup> lookupUser(String uid) async {
+    try {
+      return await _withSilentRenewal(() async {
+        final response = await http
+            .get(
+              Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
+              headers: await _authHeaders,
+            )
+            .timeout(const Duration(seconds: 10));
+        _guard(response);
+        if (response.statusCode == 404) {
+          return const UserLookup(UserLookupStatus.notFound);
+        }
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body)['user'];
+          if (data is Map) {
+            return UserLookup(
+              UserLookupStatus.found,
+              _process(Map<String, dynamic>.from(data)) as Map<String, dynamic>,
+            );
+          }
+        }
+        return const UserLookup(UserLookupStatus.unavailable);
+      });
+    } catch (e) {
+      logger.w('lookupUser failed: $e');
+      return const UserLookup(UserLookupStatus.unavailable);
+    }
+  }
+
   Future<Map<String, dynamic>?> getUser(String uid) async {
     return await _retry(() async {
       final response = await http.get(
@@ -473,6 +507,15 @@ class BackendService {
   }
 }
 
+
+enum UserLookupStatus { found, notFound, unavailable }
+
+class UserLookup {
+  final UserLookupStatus status;
+  final Map<String, dynamic>? data;
+
+  const UserLookup(this.status, [this.data]);
+}
 
 class _UnauthorizedException implements Exception {
   /// False when renewal failed for a transient reason: the account must stay signed in.

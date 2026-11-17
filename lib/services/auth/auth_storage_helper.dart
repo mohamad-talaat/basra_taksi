@@ -92,6 +92,13 @@ class AuthStorageHelper {
     if (value is String || value is num || value is bool) return value;
     if (value is DateTime) return value.toIso8601String();
 
+    // Containers first: probing them with dynamic `.toDate` / `.toIso8601String()` throws and
+    // floods the log with [storage.sanitize.*] swallowed for every nested map/list.
+    if (value is Map) {
+      return value.map((k, v) => MapEntry(k.toString(), sanitizeForStorage(v)));
+    }
+    if (value is List) return value.map(sanitizeForStorage).toList();
+
     try {
       final dynamic v = value;
       if (v.toDate != null) return (v.toDate() as DateTime).toIso8601String();
@@ -102,10 +109,6 @@ class AuthStorageHelper {
       return v.toIso8601String() as String;
     } catch (e) { logSwallowed('storage.sanitize.toIso', e); }
 
-    if (value is Map) {
-      return value.map((k, v) => MapEntry(k.toString(), sanitizeForStorage(v)));
-    }
-    if (value is List) return value.map(sanitizeForStorage).toList();
     return value.toString();
   }
 }

@@ -80,18 +80,23 @@ class _DriverProfileCompletionViewEnhancedState
       }
 
       final driver = await _userService.getDriver(userId);
+      if (!mounted) return;
 
+      final current = authController.currentUser.value!;
       if (driver != null) {
         _loadDriverDataToForm(driver);
+      } else if (current.userType == UserType.driver) {
+        // Lookup failed but the session already holds this driver: never re-create the account.
+        _loadDriverDataToForm(current);
       } else {
-        await _createNewDriver(userId, authController.currentUser.value!);
+        await _createNewDriver(userId, current);
       }
     } catch (e) {
       UnifiedToast.error('فشل في تحميل بيانات السائق: $e');
 
       logger.w('خطأ في تحميل بيانات السائق: $e');
     } finally {
-      setState(() => _isInitializing = false);
+      if (mounted) setState(() => _isInitializing = false);
     }
   }
 
@@ -105,7 +110,7 @@ class _DriverProfileCompletionViewEnhancedState
         maxHeight: 1024,
       );
 
-      if (image != null) {
+      if (image != null && mounted) {
         final File localFile = File(image.path);
 
         String? oldUrlToDelete;
@@ -182,15 +187,8 @@ class _DriverProfileCompletionViewEnhancedState
   }
 
   void _loadDriverDataToForm(UserModel driver) {
-    if (driver.isProfileComplete == false) {
-      _nameController.text = "";
-
-      _profileImage = null;
-    } else {
-      _nameController.text = driver.name;
-
-      _profileImage = driver.profileImage;
-    }
+    _nameController.text = driver.name;
+    _profileImage = driver.profileImage;
 
     _phoneController.text = driver.phone;
     _emailController.text = driver.email;
@@ -233,11 +231,12 @@ class _DriverProfileCompletionViewEnhancedState
     try {
       final driver = await _userService.createDriver(
         id: userId,
-        name: "",
+        name: user.name.trim(),
         phone: user.phone.trim(),
         email: user.email,
-        profileImage: null,
+        profileImage: user.profileImage,
       );
+      if (!mounted) return;
 
       if (driver != null) {
         _loadDriverDataToForm(driver);
@@ -298,6 +297,7 @@ class _DriverProfileCompletionViewEnhancedState
         retry++;
       }
       if (Get.isDialogOpen == true) Get.back();
+      if (!mounted) return;
 
       if (_activeUploads.containsValue(true)) {
         UnifiedToast.error(
@@ -366,7 +366,8 @@ class _DriverProfileCompletionViewEnhancedState
         data['submittedForApprovalAt'] = DateTime.now();
       }
 
-      final success = await _backend.updateUser(driver!.id, data);
+      final success = await _backend.updateUser(
+          driver?.id ?? Get.find<AuthController>().currentUser.value!.id, data);
 
       if (success) {
         UnifiedToast.success('تم حفظ بياناتك بنجاح');
@@ -375,7 +376,7 @@ class _DriverProfileCompletionViewEnhancedState
     } catch (e) {
       UnifiedToast.error('حدث خطأ غير متوقع: $e');
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

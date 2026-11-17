@@ -144,7 +144,13 @@ class AuthController extends GetxController {
   Future<void> _handleSuccessfulLogin(
       User firebaseUser, Map<String, dynamic> userInfo) async {
     try {
-      final userData = await _backend.getUser(firebaseUser.uid);
+      final lookup = await _backend.lookupUser(firebaseUser.uid);
+      if (lookup.status == UserLookupStatus.unavailable) {
+        // Server unreachable / rejected the call: NEVER fall through to _createNewUser, it would
+        // POST blank defaults over a real profile (name/phone/isProfileComplete wipe).
+        throw Exception('user lookup unavailable');
+      }
+      final userData = lookup.data; // null only on a definitive 404 (account really is new)
 
       if (userData != null) {
         currentUser.value = UserModel.fromMap(userData);
@@ -230,28 +236,24 @@ class AuthController extends GetxController {
       return;
     }
 
-    try {
-      final data = await _backend.getUser(uid);
-
-      if (data != null) {
-        currentUser.value = UserModel.fromMap(data);
-        currentBalance.value = currentUser.value?.balance ?? 0.0;
-        
-        _cacheUserData(data);
-      } else {
-        currentUser.value = null;
-        currentBalance.value = 0.0;
-      }
-    } catch (e) {
-      
-      final cached = _loadCachedUserData(uid);
-      if (cached != null) {
-        currentUser.value = UserModel.fromMap(cached);
-        currentBalance.value = currentUser.value?.balance ?? 0.0;
-      } else {
-        currentUser.value = null;
-        currentBalance.value = 0.0;
-      }
+    final lookup = await _backend.lookupUser(uid);
+    if (lookup.status == UserLookupStatus.found) {
+      final data = lookup.data!;
+      currentUser.value = UserModel.fromMap(data);
+      currentBalance.value = currentUser.value?.balance ?? 0.0;
+      _cacheUserData(data);
+      return;
+    }
+    if (lookup.status == UserLookupStatus.notFound) {
+      currentUser.value = null;
+      currentBalance.value = 0.0;
+      return;
+    }
+    // Transient failure: keep whatever profile we already have (memory, then cache).
+    final cached = _loadCachedUserData(uid);
+    if (cached != null) {
+      currentUser.value = UserModel.fromMap(cached);
+      currentBalance.value = currentUser.value?.balance ?? 0.0;
     }
   }
 
