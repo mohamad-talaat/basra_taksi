@@ -46,12 +46,12 @@ class ReportTripDialog {
                 children: [
                   // ── Header
                   Container(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 12, 18),
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 20, 18),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [Colors.red.shade700, Colors.red.shade400],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
+                        begin: AlignmentDirectional.topStart,
+                        end: AlignmentDirectional.bottomEnd,
                       ),
                     ),
                     child: Row(

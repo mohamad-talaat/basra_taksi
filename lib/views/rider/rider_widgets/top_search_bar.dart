@@ -71,10 +71,10 @@ class _ExpandableSearchBarState extends State<ExpandableSearchBar>
   Widget build(BuildContext context) {
     return Obx(() {
       final isExpanded = mapController.isSearchOpen.value;
-      return Positioned(
+      return PositionedDirectional(
         top: MediaQuery.of(context).padding.top + 16,
-        left: 16,
-        right: 16,
+        start: 16,
+        end: 16,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeInOut,
@@ -93,7 +93,7 @@ class _ExpandableSearchBarState extends State<ExpandableSearchBar>
           child: Row(
             children: [
               Container(
-                margin: const EdgeInsets.only(left: 6),
+                margin: const EdgeInsetsDirectional.only(end: 6),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
@@ -121,7 +121,7 @@ class _ExpandableSearchBarState extends State<ExpandableSearchBar>
                 ),
               ),
               Container(
-                margin: const EdgeInsets.only(right: 4),
+                margin: const EdgeInsetsDirectional.only(start: 4),
                 decoration: BoxDecoration(
                   color:
                       isExpanded ? Colors.red.shade400 : Colors.orange.shade400,
@@ -312,10 +312,10 @@ class SearchResultsOverlay extends StatelessWidget {
         return const SizedBox.shrink();
       }
 
-      return Positioned(
+      return PositionedDirectional(
         top: MediaQuery.of(context).padding.top + 75,
-        left: 16,
-        right: 16,
+        start: 16,
+        end: 16,
         child: Container(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.4,

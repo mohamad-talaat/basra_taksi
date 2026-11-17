@@ -83,8 +83,8 @@ class BackgroundLocationDisclosureScreen {
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [_accent, _accent2],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: AlignmentDirectional.topEnd,
+          end: AlignmentDirectional.bottomStart,
         ),
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),

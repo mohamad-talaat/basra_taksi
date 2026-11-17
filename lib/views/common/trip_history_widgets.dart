@@ -89,8 +89,8 @@ class _TripHistoryListState extends State<TripHistoryList> {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
             colors: [_g1, _g2],
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft),
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd),
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
@@ -276,7 +276,7 @@ class TripHistoryCard extends StatelessWidget {
             // footer
             Container(
               margin: const EdgeInsets.only(top: 12),
-              padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 16, 6),
               decoration: BoxDecoration(
                 color: Colors.grey.shade50,
                 border: Border(top: BorderSide(color: Colors.grey.shade200)),
