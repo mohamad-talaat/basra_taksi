@@ -538,7 +538,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                         : { title: '❌ تم الرفض', body: 'السائق رفض التعديلات. تم الرجوع للوجهة الأصلية' };
                     notificationService.sendFCM(rider.fcmToken, message,
                         { type: isApproved ? 'trip_changes_approved' : 'trip_changes_rejected', tripId }
-                    ).catch(() => {});
+                    ).catch((e) => logger.warn('[NOTIFY] rider FCM (trip changes result) failed:', e && e.message));
                 }
             }
 
@@ -626,7 +626,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                     notificationService.sendFCM(driver.fcmToken,
                         { title: '🔄 تعديل على الرحلة', body: 'الراكب قام بتعديل الوجهة. يرجى المراجعة والموافقة' },
                         { type: 'trip_destination_changed', tripId, action: 'show_approval_dialog', newFare: String(finalFare) }
-                    ).catch(() => {});
+                    ).catch((e) => logger.warn('[NOTIFY] driver FCM (destination changed) failed:', e && e.message));
                 }
             }
             res.json({ success: true, message: 'Trip updated, waiting for driver approval', newFare: finalFare });
@@ -657,7 +657,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                     await redisManager.client.del(`trip:${trip._id}`);
                     if (trip.riderId)  await redisManager.client.del(`active_trip:${trip.riderId}`);
                     if (trip.driverId) await redisManager.client.del(`active_trip:${trip.driverId}`);
-                } catch (e) {}
+                } catch (e) { logger.debug('[CACHE] redis invalidate after status update:', e && e.message); }
             }
             if (global.io) {
                 global.io.to(trip._id.toString()).emit('trip_status_changed', { tripId: trip._id.toString(), status, trip: fullTrip });
@@ -672,7 +672,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             }
             if (trip.riderId && ['driver_arrived', 'in_progress', 'completed'].includes(status)) {
                 const driverName = trip.driverName || fullTrip.driver?.name || 'السائق';
-                notificationService.notifyTripStatusUpdate(trip._id.toString(), status, trip.riderId, driverName).catch(() => {});
+                notificationService.notifyTripStatusUpdate(trip._id.toString(), status, trip.riderId, driverName).catch((e) => logger.warn('[NOTIFY] rider status notification failed:', e && e.message));
             }
             res.json({ success: true, trip: fullTrip });
         } catch (error) {
@@ -694,14 +694,14 @@ module.exports = (models, io, redisManager, notificationService) => {
                     await redisManager.client.del(`trip:${trip._id}`);
                     if (trip.riderId)  await redisManager.client.del(`active_trip:${trip.riderId}`);
                     if (trip.driverId) await redisManager.client.del(`active_trip:${trip.driverId}`);
-                } catch (e) {}
+                } catch (e) { logger.debug('[CACHE] redis invalidate after trip patch:', e && e.message); }
             }
             if (req.body.status) {
                 const fullTrip = await enrichTripData(trip);
                 if (req.body.status === 'cancelled') {
                     const targetId = req.body.cancelledBy === trip.driverId ? trip.riderId : trip.driverId;
                     if (targetId) {
-                        notificationService.sendToUser(targetId, { title: 'إلغاء الرحلة', body: 'تم إلغاء الرحلة' }, { type: 'trip_cancelled', tripId: trip._id.toString() }).catch(() => {});
+                        notificationService.sendToUser(targetId, { title: 'إلغاء الرحلة', body: 'تم إلغاء الرحلة' }, { type: 'trip_cancelled', tripId: trip._id.toString() }).catch((e) => logger.warn('[NOTIFY] cancel notification failed:', e && e.message));
                     }
                     if (global.io) global.io.to(trip._id.toString()).emit('trip_cancelled', { tripId: trip._id.toString() });
                     if (trip.discountCode && trip.paymentStatus !== 'paid') {
@@ -714,7 +714,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                     }
                 } else if (trip.riderId && ['driver_arrived', 'in_progress', 'completed'].includes(req.body.status)) {
                     const driverName = trip.driverName || fullTrip.driver?.name || 'السائق';
-                    notificationService.notifyTripStatusUpdate(trip._id.toString(), req.body.status, trip.riderId, driverName).catch(() => {});
+                    notificationService.notifyTripStatusUpdate(trip._id.toString(), req.body.status, trip.riderId, driverName).catch((e) => logger.warn('[NOTIFY] rider status notification failed:', e && e.message));
                 }
             }
             const fullTrip = await enrichTripData(trip);
@@ -911,7 +911,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                     destinationLng:      trip.destinationLocation?.lng,
                     additionalStops:  trip.additionalStops || [],
                     notes:            trip.notes || ''
-                }).catch(() => {});
+                }).catch((e) => logger.warn('[NOTIFY] nearby drivers new-trip failed:', e && e.message));
             }
             res.status(201).json({ success: true, trip });
         } catch (error) {

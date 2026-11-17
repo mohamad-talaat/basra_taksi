@@ -1,5 +1,6 @@
 // routes/user_routes.js — منقول حرفياً من server.js (الأسطر 512-625) بلا تغيير في المنطق
 const { anonymizeAccount } = require('../lib/account_anonymizer');
+const logger = require('../lib/logger');
 
 module.exports = function register(ctx) {
   const { redisManager, app, requireUser, str, isSafeId, blocked,
@@ -8,7 +9,7 @@ module.exports = function register(ctx) {
 
 // ═══ مسارات المستخدمين المحمية (تُسجّل أولاً فتُحجب النسخ القديمة أدناه، وهي الآن غير منفّذة) ═══
 const dropUserCache = async (uid) => {
-  try { if (redisManager?.isConnected) await redisManager.client.del(`user:${uid}`); } catch (_) {}
+  try { if (redisManager?.isConnected) await redisManager.client.del(`user:${uid}`); } catch (e) { logger.debug('[CACHE] user cache invalidate:', e && e.message); }
 };
 
 // إنشاء/مزامنة حساب — حقول الصلاحيات (isApproved/ban/...) تُحذف من طلب العميل
@@ -25,7 +26,7 @@ app.post('/api/users', requireUser, async (req, res) => {
 
     const isAdminCaller = !!(req.admin || req.adminCompat);
     const { clean, stripped } = sanitizeUserWrite(body, { isAdmin: isAdminCaller, isCreate: !existing, existingBalance: existing && existing.balance });
-    if (stripped.length) console.warn(`[USER-WRITE] stripped [${stripped}] uid=${uid} ip=${req.ip}`);
+    if (stripped.length) logger.warn(`[USER-WRITE] stripped [${stripped}] uid=${uid} ip=${req.ip}`);
     if (existing && clean.balance !== undefined && Number(clean.balance) !== Number(existing.balance)) {
       await auditClientBalanceWrite(models, { uid, actor: req.user && req.user.uid, oldBalance: existing.balance, newBalance: clean.balance, route: 'POST /api/users' });
     }
@@ -42,10 +43,10 @@ app.post('/api/users', requireUser, async (req, res) => {
       if (redisManager?.isConnected && redisManager?.client?.setex) {
         await redisManager.client.setex(`user:${uid}`, 300, JSON.stringify(user));
       }
-    } catch (e) { }
+    } catch (e) { logger.debug('[CACHE] user cache set after create:', e && e.message); }
     res.status(201).json({ success: true, user });
   } catch (error) {
-    console.error('❌ Sync Error:', error.message);
+    logger.error('❌ Sync Error:', error.message);
     if (!res.headersSent) res.status(500).json({ error: 'Sync failed' });
   }
 });
@@ -56,13 +57,13 @@ app.get('/api/users/:uid', requireUser, async (req, res) => {
     if (!isSafeId(uid)) return res.status(400).json({ error: 'invalid uid' });
     let user = null;
     if (redisManager?.isConnected && redisManager?.client?.get) {
-      try { const c = await redisManager.client.get(`user:${uid}`); if (c) user = JSON.parse(c); } catch (e) { }
+      try { const c = await redisManager.client.get(`user:${uid}`); if (c) user = JSON.parse(c); } catch (e) { logger.debug('[CACHE] user cache read:', e && e.message); }
     }
     if (!user) {
       user = await models.User.findOne({ uid }).lean();
       if (!user) return res.status(404).json({ error: 'User not found' });
       if (redisManager?.isConnected && redisManager?.client?.setex) {
-        try { await redisManager.client.setex(`user:${uid}`, 300, JSON.stringify(user)); } catch (e) { }
+        try { await redisManager.client.setex(`user:${uid}`, 300, JSON.stringify(user)); } catch (e) { logger.debug('[CACHE] user cache write:', e && e.message); }
       }
     }
     // مستخدم مصادَق يطلب حساب شخص آخر → بيانات عامة فقط (بدون رصيد/وثائق/توكن إشعارات)
@@ -81,7 +82,7 @@ app.patch('/api/users/:uid', requireSelfOrAdmin('uid'), async (req, res) => {
     if (!existing) return res.json({ success: true, user: null });
 
     const { clean, stripped } = sanitizeUserWrite(req.body || {}, { isAdmin: !!(req.admin || req.adminCompat), existingBalance: existing && existing.balance });
-    if (stripped.length) console.warn(`[USER-PATCH] stripped [${stripped}] uid=${uid} ip=${req.ip}`);
+    if (stripped.length) logger.warn(`[USER-PATCH] stripped [${stripped}] uid=${uid} ip=${req.ip}`);
     if (clean.balance !== undefined && Number(clean.balance) !== Number(existing.balance)) {
       await auditClientBalanceWrite(models, { uid, actor: req.user && req.user.uid, oldBalance: existing.balance, newBalance: clean.balance, route: 'PATCH /api/users' });
     }
@@ -114,11 +115,11 @@ app.delete('/api/users/:uid', limiters.destructive, requireStrongSelfOrAdmin('ui
       // RedisManager لا يملك الخاصية .client (الاتصال الفعلي this.redis) — كاش المستخدم خامل أصلاً؛ نتجنّب أي TypeError
       const rc = redisManager && redisManager.isConnected && redisManager.client;
       if (rc && typeof rc.del === 'function') await Promise.allSettled([rc.del(`user:${uid}`), rc.del(`active_trip:${uid}`)]);
-    } catch (e) { console.warn('[user-delete] redis cleanup skipped:', e.message); }
-    console.log(`🗑️ [SOFT-DELETE] user ${uid} by ${by} ip=${req.ip} matched=${r.matchedCount}`);
+    } catch (e) { logger.warn('[user-delete] redis cleanup skipped:', e.message); }
+    logger.info(`🗑️ [SOFT-DELETE] user ${uid} by ${by} ip=${req.ip} matched=${r.matchedCount}`);
     res.json({ success: true, deleted: r.matchedCount > 0 || anonymized.found, soft: true, anonymized: anonymized.found });
   } catch (error) {
-    console.error('❌ Delete user error:', error.message);
+    logger.error('❌ Delete user error:', error.message);
     res.status(500).json({ error: 'Operation failed' });
   }
 });

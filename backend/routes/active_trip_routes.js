@@ -1,4 +1,5 @@
 // routes/active_trip_routes.js — منقول حرفياً من server.js (الأسطر 348-348) بلا تغيير في المنطق
+const logger = require('../lib/logger');
 module.exports = function register(ctx) {
   const { app, requireSelfOrAdmin, redisManager, models } = ctx;
 
@@ -13,9 +14,7 @@ app.get('/api/trips/active/:riderId', requireSelfOrAdmin('riderId'), async (req,
         if (cached) {
           return res.json({ trip: JSON.parse(cached) });
         }
-      } catch (e) {
-        
-      }
+      } catch (e) { logger.debug('[CACHE] active-trip cache read:', e && e.message); }
     }
 
     
@@ -26,7 +25,7 @@ app.get('/api/trips/active/:riderId', requireSelfOrAdmin('riderId'), async (req,
       }).sort({ createdAt: -1 }).lean(),
       new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), 5000))
     ]).catch(err => {
-      console.error('DB query error:', err.message);
+      logger.error('DB query error:', err.message);
       return null;
     });
 
@@ -34,14 +33,12 @@ app.get('/api/trips/active/:riderId', requireSelfOrAdmin('riderId'), async (req,
     if (trip && redisManager?.isConnected) {
       try {
         await redisManager.client.setex(`active_trip:${riderId}`, 30, JSON.stringify(trip));
-      } catch (e) {
-        
-      }
+      } catch (e) { logger.debug('[CACHE] active-trip cache write:', e && e.message); }
     }
 
     res.json({ trip: trip || null });
   } catch (error) {
-    console.error('❌ Active trip fetch error:', error);
+    logger.error('❌ Active trip fetch error:', error);
     
     res.json({ trip: null });
   }

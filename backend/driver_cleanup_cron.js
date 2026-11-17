@@ -175,7 +175,7 @@ function initCron() {
       const rideCutoff  = new Date(Date.now() - rideChatMs);
       totalDeleted += await bulkDelete(TripMessage, { createdAt: { $lt: rideCutoff } }, 'RideChatMessages (30d)');
       totalDeleted += await bulkDelete(RideChat,    { updatedAt: { $lt: rideCutoff } }, 'RideChats (30d)');
-    } catch (e) {  }
+    } catch (e) { logger.warn('[CLEANUP] ride chat retention step failed:', e && e.message); }
 
     
     // التقييمات: قاعدة العميل (ليست سجلات مالية). RATINGS_RETENTION_DAYS=0 يعطّل المسح تماماً.
@@ -186,7 +186,7 @@ function initCron() {
         const ratingsCutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
         totalDeleted += await bulkDelete(Rating, { createdAt: { $lt: ratingsCutoff } }, `Ratings (${retentionDays}d)`);
       }
-    } catch (e) {  }
+    } catch (e) { logger.warn('[CLEANUP] ratings retention step failed:', e && e.message); }
 
     logger.info(`[DynamicCleanup] ✅ Done — total deleted: ${totalDeleted}`);
   });
