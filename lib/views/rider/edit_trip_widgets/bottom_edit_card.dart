@@ -67,7 +67,7 @@ class BottomEditCard extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.15),
+                color: Colors.black.withValues(alpha: 0.15),
                 blurRadius: 20,
                 offset: const Offset(0, -5),
               ),
@@ -210,7 +210,7 @@ class BottomEditCard extends StatelessWidget {
               ),
               if (isMapMoving.value && !isFetchingAddress.value)
                 const Padding(
-                  padding: EdgeInsets.only(left: 8.0),
+                  padding: EdgeInsetsDirectional.only(end: 8.0),
                   child: SizedBox(
                     width: 16,
                     height: 16,

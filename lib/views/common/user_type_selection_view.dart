@@ -163,21 +163,21 @@ class UserTypeSelectionView extends StatelessWidget {
             },
           ),
         ),
-        Positioned(
+        PositionedDirectional(
           top: 1,
-          left: 10,
+          end: 10,
           child: Row(
             children: [
               Icon(
                 Icons.lock_outline,
                 size: 14,
-                color: Colors.white.withOpacity(0.75),
+                color: Colors.white.withValues(alpha: 0.75),
               ),
               const SizedBox(width: 4),
               Text(
                 'قريبًا',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.9),
+                  color: Colors.white.withValues(alpha: 0.9),
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -241,8 +241,8 @@ class UserTypeSelectionView extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: AlignmentDirectional.topEnd,
+              end: AlignmentDirectional.bottomStart,
               colors: [Colors.grey.shade300, Colors.grey.shade200],
             ),
           ),
@@ -348,7 +348,7 @@ class UserTypeSelectionView extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: background.withOpacity(0.5),
+                color: background.withValues(alpha: 0.5),
                 blurRadius: 10,
                 offset: const Offset(0, 6),
               ),
@@ -358,7 +358,7 @@ class UserTypeSelectionView extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 26,
-                backgroundColor: Colors.white.withOpacity(0.15),
+                backgroundColor: Colors.white.withValues(alpha: 0.15),
                 child: Icon(icon, size: 28, color: Colors.white),
               ),
               const SizedBox(width: 16),

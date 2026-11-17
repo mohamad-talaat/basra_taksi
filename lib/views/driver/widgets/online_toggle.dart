@@ -33,14 +33,14 @@ class OnlineToggle extends StatelessWidget {
                   colors: isOnline
                       ? [Colors.green.shade400, Colors.green.shade700]
                       : [Colors.grey.shade600, Colors.grey.shade800],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  begin: AlignmentDirectional.topEnd,
+                  end: AlignmentDirectional.bottomStart,
                 ),
                 borderRadius: BorderRadius.circular(25),
                 boxShadow: [
                   BoxShadow(
                     color: (isOnline ? Colors.green : Colors.grey)
-                        .withOpacity(0.4),
+                        .withValues(alpha: 0.4),
                     blurRadius: 12,
                     spreadRadius: 2,
                     offset: const Offset(0, 4),

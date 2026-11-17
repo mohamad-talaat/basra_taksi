@@ -16,9 +16,9 @@ class DriverDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        topRight: Radius.circular(20),
-        bottomRight: Radius.circular(20),
+      borderRadius: const BorderRadiusDirectional.only(
+        topStart: Radius.circular(20),
+        bottomStart: Radius.circular(20),
       ),
       child: Drawer(
         elevation: 6,
@@ -169,24 +169,24 @@ class DriverDrawer extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [Colors.orange.shade600, Colors.deepOrange.shade700],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: AlignmentDirectional.topEnd,
+          end: AlignmentDirectional.bottomStart,
         ),
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 10,
             spreadRadius: 1,
           ),
         ],
       ),
       child: Padding(
-        padding: EdgeInsets.only(
+        padding: EdgeInsetsDirectional.only(
           top: MediaQuery.of(context).padding.top + 5,
           bottom: 16,
-          left: 16,
-          right: 16,
+          start: 16,
+          end: 16,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -218,7 +218,7 @@ class DriverDrawer extends StatelessWidget {
                   Obx(() => Text(
                         authController.currentUser.value?.email ?? '',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.9),
+                          color: Colors.white.withValues(alpha: 0.9),
                           fontSize: 14,
                         ),
                         maxLines: 1,
