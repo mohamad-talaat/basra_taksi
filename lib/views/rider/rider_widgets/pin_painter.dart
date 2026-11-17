@@ -33,7 +33,7 @@ class EnhancedPinWidget extends StatelessWidget {
               width: 3,
               height: stemHeight,
               decoration: BoxDecoration(
-                color: color.withOpacity(0.9),
+                color: color.withValues(alpha: 0.9),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -48,7 +48,7 @@ class EnhancedPinWidget extends StatelessWidget {
                 color: color,
                 boxShadow: [
                   BoxShadow(
-                    color: color.withOpacity(0.4),
+                    color: color.withValues(alpha: 0.4),
                     blurRadius: 6,
                     offset: const Offset(0, 3),
                   ),
@@ -77,7 +77,7 @@ class EnhancedPinWidget extends StatelessWidget {
                   border: Border.all(color: Colors.white, width: 1),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.25),
+                      color: Colors.black.withValues(alpha: 0.25),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),

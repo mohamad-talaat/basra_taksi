@@ -19,16 +19,16 @@ class SelectionCancelButton extends StatelessWidget {
       if (step != 'additional_stop') {
         return const SizedBox.shrink();
       }
-      return Positioned(
+      return PositionedDirectional(
         top: 115,
-        left: 20,
+        end: 20,
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
+                color: Colors.black.withValues(alpha: 0.1),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),

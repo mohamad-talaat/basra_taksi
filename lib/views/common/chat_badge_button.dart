@@ -45,7 +45,7 @@ class ChatBadgeButton extends StatelessWidget {
                 color: color,
                 iconSize: 20,
                 style: IconButton.styleFrom(
-                  backgroundColor: color.withOpacity(0.2),
+                  backgroundColor: color.withValues(alpha: 0.2),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(15),
                   ),
@@ -53,8 +53,8 @@ class ChatBadgeButton extends StatelessWidget {
                 ),
               ),
               if (unreadCount > 0)
-                Positioned(
-                  right: 0,
+                PositionedDirectional(
+                  start: 0,
                   top: 0,
                   child: Container(
                     padding: const EdgeInsets.all(4),

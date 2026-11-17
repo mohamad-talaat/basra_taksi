@@ -12,9 +12,9 @@ class GoToMyLocationButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final mapController = Get.find<MyMapController>();
 
-    return Positioned(
+    return PositionedDirectional(
       bottom: MediaQuery.sizeOf(context).height / 3 + 100,
-      left: 10,
+      end: 10,
       child: Obx(() {
         final liveLoc = Get.isRegistered<UnifiedLocationTracker>()
             ? UnifiedLocationTracker.to.currentLocation.value
