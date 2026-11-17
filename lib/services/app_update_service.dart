@@ -125,7 +125,7 @@ class AppUpdateService {
     showDialog(
       context: context,
       barrierDismissible: !isMandatory,
-      barrierColor: Colors.black.withOpacity(0.7),
+      barrierColor: Colors.black.withValues(alpha: 0.7),
       builder: (_) => PopScope(
         canPop: !isMandatory,
         child: Dialog(
@@ -145,8 +145,8 @@ class AppUpdateService {
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       colors: [primaryColor, secondaryColor],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                      begin: AlignmentDirectional.topEnd,
+                      end: AlignmentDirectional.bottomStart,
                     ),
                     borderRadius:
                         BorderRadius.vertical(top: Radius.circular(28)),
@@ -157,7 +157,7 @@ class AppUpdateService {
                         width: 70,
                         height: 70,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(Icons.rocket_launch_rounded,

@@ -52,8 +52,8 @@ class ImageErrorHandler {
           shape: BoxShape.circle,
           gradient: LinearGradient(
             colors: [Colors.white, Colors.grey.shade50],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: AlignmentDirectional.topEnd,
+            end: AlignmentDirectional.bottomStart,
           ),
           border: Border.all(
             color: Colors.grey.shade300,
@@ -61,13 +61,13 @@ class ImageErrorHandler {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.15),
+              color: Colors.black.withValues(alpha: 0.15),
               blurRadius: 12,
               offset: const Offset(0, 4),
               spreadRadius: 1,
             ),
             BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
+              color: Colors.grey.withValues(alpha: 0.1),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -111,7 +111,7 @@ class ImageErrorHandler {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

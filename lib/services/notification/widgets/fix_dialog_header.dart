@@ -12,8 +12,8 @@ class FixDialogHeader extends StatelessWidget {
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [FixColors.accent, FixColors.accentDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: AlignmentDirectional.topEnd,
+          end: AlignmentDirectional.bottomStart,
         ),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
