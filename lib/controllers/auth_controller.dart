@@ -9,6 +9,7 @@ import 'package:basra_taksi/services/auth/deletion_messages.dart';
 import 'package:basra_taksi/services/auth/secure_session_service.dart';
 import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:basra_taksi/services/socket_location_service.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -359,8 +360,8 @@ Future<void> _initializeController() async {
         await prefs.setBool('app_installed', true);
         final box = GetStorage();
         await box.erase();
-        try { await _auth.signOut(); } catch (_) {}
-        try { await SecureSessionService.clearAll(); } catch (_) {}
+        try { await _auth.signOut(); } catch (e) { logSwallowed('auth.logout.signOut', e); }
+        try { await SecureSessionService.clearAll(); } catch (e) { logSwallowed('auth.logout.clearSession', e); }
       }
       // ────────────────────────────────────────────────────────────────────
 
@@ -432,7 +433,7 @@ Future<void> _initializeController() async {
           _authStreamReady = true;
           ever(_firebaseUser, _handleAuthStateChange);
         });
-      } catch (_) {}  
+      } catch (e) { logSwallowed('auth.init.authStream', e); }  
       _isInitialized = true;
       if (!_initCompleter.isCompleted) _initCompleter.complete();
     }
@@ -885,9 +886,7 @@ Future<void> _initializeController() async {
         'balance': newBalance,
         'updatedAt': DateTime.now().toIso8601String(),
       });
-    } catch (e) {
-      
-    }
+    } catch (e) { logSwallowed('auth.balanceUpdate', e); }
   }
 
   Future<void> _removeFCMTokenFromFirestore() async {
@@ -906,9 +905,7 @@ Future<void> _initializeController() async {
       await _backend.updateUser(userId, updates);
       await FirebaseMessaging.instance.deleteToken();
       
-    } catch (e) {
-      
-    }
+    } catch (e) { logSwallowed('auth.clearFcmToken', e); }
   }
 
   Future<void> signOut() async {
@@ -951,9 +948,7 @@ Future<void> _initializeController() async {
         currentUser.value = null;
         isLoggedIn.value = false;
         currentBalance.value = 0.0;
-      } catch (clearError) {
-        
-      }
+      } catch (clearError) { logSwallowed('auth.forceClearAfterFailure', clearError); }
 
       Get.snackbar(
         'خطأ',
@@ -1168,13 +1163,13 @@ Future<void> _initializeController() async {
     _balanceSubscription = null;
     try {
       SocketLocationService.to.disconnect();
-    } catch (_) {}
+    } catch (e) { logSwallowed('auth.cleanup.socket', e); }
     try {
       await _auth.signOut();
-    } catch (_) {}
+    } catch (e) { logSwallowed('auth.cleanup.firebaseSignOut', e); }
     try {
       await _googleSignIn.signOut();
-    } catch (_) {}
+    } catch (e) { logSwallowed('auth.cleanup.googleSignOut', e); }
 
     currentUser.value = null;
     isLoggedIn.value = false;
@@ -1284,9 +1279,7 @@ Future<void> _initializeController() async {
       selectedUserType.value = null;
 
       
-    } catch (e) {
-      
-    }
+    } catch (e) { logSwallowed('auth.resetFormState', e); }
 
     super.onClose();
   }

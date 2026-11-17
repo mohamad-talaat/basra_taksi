@@ -14,6 +14,7 @@ import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/services/location_service.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/services/notification/notification_service.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class AppController extends GetxController {
   static AppController get to => Get.find();
@@ -210,7 +211,7 @@ class AppController extends GetxController {
       }
 
       _applyTheme();
-    } catch (e) {}
+    } catch (e) { logSwallowed('app.loadSettings', e); }
   }
 
   Future<void> _checkAppStatus() async {
@@ -218,7 +219,7 @@ class AppController extends GetxController {
       if (isUnderMaintenance.value) {
         _showMaintenanceDialog();
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('app.maintenanceCheck', e); }
   }
 
   void showLoading([String? message]) {
@@ -245,7 +246,7 @@ class AppController extends GetxController {
         snackPosition: SnackPosition.BOTTOM,
         duration: const Duration(seconds: 2),
       );
-    } catch (e) {}
+    } catch (e) { logSwallowed('app.toggleA', e); }
   }
 
   void _applyTheme() {
@@ -283,7 +284,7 @@ class AppController extends GetxController {
         snackPosition: SnackPosition.BOTTOM,
         duration: const Duration(seconds: 2),
       );
-    } catch (e) {}
+    } catch (e) { logSwallowed('app.toggleB', e); }
   }
 
   Future<void> updateSoundSettings({
@@ -310,7 +311,7 @@ class AppController extends GetxController {
 
         await NotificationService.to.updateSettings();
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('app.notificationSettings', e); }
   }
 
   Future<void> vibrate({int duration = 100}) async {
@@ -390,7 +391,7 @@ class AppController extends GetxController {
           await LocationService.to.getCurrentLocation();
         }
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('app.locationRefresh', e); }
   }
 
   void _showMaintenanceDialog() {

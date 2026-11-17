@@ -15,6 +15,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:http/http.dart' as http;
 import '../../controllers/auth_controller.dart';
 
@@ -93,13 +94,13 @@ class NotificationService extends GetxService {
   Future<void> clearAllNotifications() async {
     try {
       await _local.cancelAll();
-    } catch (e) {}
+    } catch (e) { logSwallowed('notif.clearAll', e); }
   }
 
   Future<void> clearNotification(int id) async {
     try {
       await _local.cancel(id);
-    } catch (e) {}
+    } catch (e) { logSwallowed('notif.clearOne', e); }
   }
 
   void showInAppNotification({
@@ -449,7 +450,7 @@ class NotificationService extends GetxService {
         ),
         payload: data != null ? jsonEncode(data) : null,
       );
-    } catch (e) {}
+    } catch (e) { logSwallowed('notif.showLocal', e); }
   }
 
   Future<void> _requestPerms() async {
@@ -551,7 +552,7 @@ class NotificationService extends GetxService {
           try {
             final data = jsonDecode(res.payload!) as Map<String, dynamic>;
             handleNotificationTap(RemoteMessage(data: data));
-          } catch (e) {}
+          } catch (e) { logSwallowed('notif.tapPayload', e); }
         }
       },
     );
@@ -641,7 +642,7 @@ class NotificationService extends GetxService {
     try {
       await _audio.stop();
       await _audio.play(AssetSource('sounds/$name.mp3'), volume: 1.0);
-    } catch (e) {}
+    } catch (e) { logSwallowed('notif.playSound', e); }
   }
 
   Future<void> _checkAndRefreshToken() async {
@@ -668,7 +669,7 @@ class NotificationService extends GetxService {
           _syncTokenToVPS(userId, localToken);
         }
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('notif.syncToken', e); }
   }
 
   Future<void> _saveTokenWithRetry(String token) async {
@@ -831,8 +832,8 @@ class NotificationService extends GetxService {
                     color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         );
-      } else {}
-    } catch (e) {}
+      }
+    } catch (e) { logSwallowed('notif.showCustom', e); }
   }
 
   Future<void> _loadSettings() async {

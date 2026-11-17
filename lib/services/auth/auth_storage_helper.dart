@@ -1,5 +1,6 @@
 import 'package:basra_taksi/models/user_model.dart';
 import 'package:basra_taksi/services/auth/secure_session_service.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,7 +27,7 @@ class AuthStorageHelper {
   static void cacheUserData(Map<String, dynamic> data) {
     try {
       GetStorage().write(_cachedUserKey, sanitizeForStorage(data));
-    } catch (_) {}
+    } catch (e) { logSwallowed('storage.cacheUserData', e); }
   }
 
   static Map<String, dynamic>? loadCachedUserData(String uid) {
@@ -56,7 +57,7 @@ class AuthStorageHelper {
       box.write('user_phone', user.phone);
       if (user.email.isNotEmpty) box.write('user_email', user.email);
       if (user.profileImage != null) box.write('user_profile_image', user.profileImage!);
-    } catch (_) {}
+    } catch (e) { logSwallowed('storage.saveUserBasics', e); }
   }
 
   static Future<void> clearLoginState() async {
@@ -65,24 +66,24 @@ class AuthStorageHelper {
       for (final key in _sessionKeys) {
         await box.remove(key);
       }
-    } catch (_) {}
+    } catch (e) { logSwallowed('storage.clearSession', e); }
   }
 
   /// Account deletion / hard reset: nothing about the user may survive on the device.
   static Future<void> wipeAllLocalData() async {
     try {
       await GetStorage().erase();
-    } catch (_) {}
+    } catch (e) { logSwallowed('storage.wipe.getStorage', e); }
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
       // Without this flag the next launch would treat the device as a fresh install and
       // sign out whoever logs in next.
       await prefs.setBool(_installedFlagKey, true);
-    } catch (_) {}
+    } catch (e) { logSwallowed('storage.wipe.prefs', e); }
     try {
       await SecureSessionService.clearAll();
-    } catch (_) {}
+    } catch (e) { logSwallowed('storage.wipe.secure', e); }
   }
 
   /// Converts Firestore/backend values (Timestamps, DateTimes, ...) into JSON-safe data.
@@ -94,12 +95,12 @@ class AuthStorageHelper {
     try {
       final dynamic v = value;
       if (v.toDate != null) return (v.toDate() as DateTime).toIso8601String();
-    } catch (_) {}
+    } catch (e) { logSwallowed('storage.sanitize.toDate', e); }
 
     try {
       final dynamic v = value;
       return v.toIso8601String() as String;
-    } catch (_) {}
+    } catch (e) { logSwallowed('storage.sanitize.toIso', e); }
 
     if (value is Map) {
       return value.map((k, v) => MapEntry(k.toString(), sanitizeForStorage(v)));
