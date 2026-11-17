@@ -169,25 +169,6 @@ class AppController extends GetxController {
     }
   }
 
-  void _handleIncomingNotification(RemoteMessage message) {
-    // ⛔ REMOVED (legacy/dead code): this used to branch into
-    // _showTripNotification()/_showChatNotification(), which independently
-    // played message.mp3 and showed a green '🚗 طلب رحلة جديد!' snackbar —
-    // duplicating what fcm_setup.dart's handleForegroundMessage +
-    // DriverController + SoundService already do (looping new_trip.mp3 +
-    // the request card). Nothing calls this method anymore (see
-    // _setupFCMListeners above), kept only so latestNotification/
-    // latestNotificationType observers elsewhere don't break; it no longer
-    // shows any UI or plays any sound.
-    final data = message.data;
-    final type = data['type'] ?? 'unknown';
-
-    latestNotification.value = message;
-    latestNotificationType.value = type == 'trip'
-        ? NotificationType.tripRequested
-        : NotificationType.chatMessage;
-  }
-
   void handleNotificationTap(RemoteMessage message) {
     NotificationService.to.handleNotificationTap(message);
   }
@@ -378,20 +359,6 @@ class AppController extends GetxController {
 
   void _onAppDetached() {
     _backgroundTimer?.cancel();
-  }
-
-  Future<void> _refreshAppData() async {
-    try {
-      if (Get.isRegistered<AuthController>()) {
-        final authController = Get.find<AuthController>();
-        if (authController.isLoggedIn.value) {
-          await authController
-              .loadUserData(authController.currentUser.value!.id);
-
-          await LocationService.to.getCurrentLocation();
-        }
-      }
-    } catch (e) { logSwallowed('app.locationRefresh', e); }
   }
 
   void _showMaintenanceDialog() {

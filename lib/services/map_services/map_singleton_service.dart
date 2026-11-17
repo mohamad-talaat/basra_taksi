@@ -167,7 +167,6 @@ class MapService extends GetxService {
   late final FMTCStore _cacheStore;
   bool _isInitialized = false;
 
-  StreamSubscription? _configSubscription;
 
   static const LatLng _basraCenter = LatLng(30.5085, 47.7835);
   static const double _basraRadius = 50.0;

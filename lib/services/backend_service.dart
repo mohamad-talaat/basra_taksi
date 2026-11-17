@@ -55,27 +55,6 @@ class BackendService {
 
   Future<Map<String, String>> get _authHeaders => SessionAuth.headers();
 
-  Future<Map<String, dynamic>?> firebaseHandshake({
-    required String idToken,
-    String? fcmToken,
-  }) async {
-    return await _retry(() async {
-      final response = await http
-          .post(
-            Uri.parse('${BackendConfig.backendUrl}/api/auth/firebase-login'),
-            headers: _headers,
-            body: jsonEncode({'idToken': idToken, 'fcmToken': fcmToken}),
-          )
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) return jsonDecode(response.body);
-      if (response.statusCode == 403) {
-        final body = jsonDecode(response.body);
-        throw Exception('BANNED:${body['code'] ?? 'BANNED'}');
-      }
-      return null;
-    });
-  }
-
   Future<bool> updateFcmToken(String fcmToken) async {
     return await _retry(() async {
       final headers = await _authHeaders;

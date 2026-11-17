@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
-import 'package:basra_taksi/controllers/trip_controller.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/models/user_model.dart';
 import 'package:basra_taksi/services/auth/session_auth.dart';
@@ -196,197 +195,6 @@ class NotificationService extends GetxService {
         });
       }
     });
-  }
-
-  Future<void> _approveDestinationChange(String tripId, bool approved) async {
-    if (tripId.isEmpty) return;
-
-    try {
-      final url =
-          '${BackendConfig.backendUrl}/api/trips/driver-approve-changes';
-
-      logger.d('📡 Sending approval request...');
-      logger.d('TripID: $tripId, Approved: $approved');
-
-      final response = await http.post(
-        Uri.parse(url),
-        headers: await SessionAuth.headers(),
-        body: jsonEncode({
-          'tripId': tripId,
-          'approved': approved,
-        }),
-      );
-
-      logger.d('📡 Response status: ${response.statusCode}');
-      logger.d('📡 Response body: ${response.body}');
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true) {
-          if (Get.isRegistered<DriverController>()) {
-            Get.find<DriverController>();
-            final TripController tripController = Get.find();
-
-            await tripController.refreshActiveTrip();
-          }
-
-          Get.snackbar(
-            approved ? '✅ تمت الموافقة' : '❌ تم الرفض',
-            approved
-                ? 'تم تطبيق التعديلات على الرحلة'
-                : 'تم الرجوع للوجهة الأصلية',
-            backgroundColor: approved ? Colors.green : Colors.orange,
-            colorText: Colors.white,
-            snackPosition: SnackPosition.TOP,
-            duration: const Duration(seconds: 3),
-          );
-        } else {
-          throw Exception(data['error'] ?? 'فشل في المعالجة');
-        }
-      } else {
-        throw Exception('Server returned ${response.statusCode}');
-      }
-    } catch (e) {
-      logger.e('❌ خطأ في موافقة التعديل: $e');
-      Get.snackbar(
-        'خطأ',
-        'فشل في معالجة الطلب: ${e.toString()}',
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-        snackPosition: SnackPosition.TOP,
-      );
-    }
-  }
-
-  Future<void> _handleForegroundNotification(RemoteMessage msg) async {
-    final data = msg.data;
-    final type = data['type'];
-    final action = data['action'];
-    final tripId = data['tripId'] ?? '';
-    final body = msg.notification?.body ?? '';
-
-    if (soundEnabled.value) {
-      final soundName = (type == 'new_trip' || action == 'new_trip_request')
-          ? 'notification'
-          : 'message';
-      _playSound(soundName);
-    }
-
-    if (action == 'new_trip_request') {
-      showInAppNotification(
-        title: '🚖 رحلة جديدة!',
-        body: body.isNotEmpty ? body : 'عميل يطلب رحلتك الآن',
-        backgroundColor: Colors.green.shade700,
-        icon: Icons.local_taxi,
-        duration: const Duration(seconds: 6),
-        onTap: () {
-          if (Get.currentRoute != AppRoutes.DRIVER_HOME) {
-            Get.offAllNamed(AppRoutes.DRIVER_HOME);
-          }
-        },
-      );
-
-      if (Get.currentRoute != AppRoutes.DRIVER_HOME) {
-        Get.offAllNamed(AppRoutes.DRIVER_HOME);
-      }
-      return;
-    }
-
-    if (action == 'rush_mode_activated' || type == 'trip_rush_update') {
-      if (Get.isRegistered<DriverController>()) {
-        final driverCtrl = Get.find<DriverController>();
-        if (tripId.isNotEmpty) {
-          final trip =
-              driverCtrl.tripRequests.firstWhereOrNull((t) => t.id == tripId);
-          if (trip != null) {
-            final newFare =
-                double.tryParse(data['newFare'].toString()) ?? trip.fare * 2;
-            final updatedTrip = trip.copyWith(isRush: true, fare: newFare);
-            final index =
-                driverCtrl.tripRequests.indexWhere((t) => t.id == tripId);
-            if (index != -1) {
-              driverCtrl.tripRequests[index] = updatedTrip;
-              driverCtrl.tripRequests.refresh();
-            }
-          }
-        }
-      }
-      return;
-    }
-
-    if (action == 'show_approval_dialog' &&
-        type == 'trip_destination_changed') {
-      Future.delayed(const Duration(milliseconds: 300), () {});
-      return;
-    }
-
-    if (action == 'open_tracking' || type == 'trip_update') {
-      final status = data['status'] ?? '';
-
-      if (status == 'accepted') {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (Get.currentRoute == AppRoutes.RIDER_SEARCHING) {
-            Get.offNamed(AppRoutes.RIDER_TRIP_TRACKING);
-          }
-        });
-      }
-
-      String notifTitle;
-      Color bgColor;
-      IconData notifIcon;
-
-      switch (status) {
-        case 'accepted':
-          notifTitle = '✅ تم قبول الرحلة';
-          bgColor = Colors.green.shade700;
-          notifIcon = Icons.check_circle;
-          break;
-        case 'driver_arrived':
-          notifTitle = '📍 السائق وصل';
-          bgColor = Colors.orange.shade700;
-          notifIcon = Icons.location_on;
-          break;
-        case 'in_progress':
-          notifTitle = '🚀 بدأت الرحلة';
-          bgColor = Colors.teal.shade700;
-          notifIcon = Icons.navigation;
-          break;
-        case 'completed':
-          notifTitle = '🎉 وصلت وجهتك';
-          bgColor = Colors.purple.shade700;
-          notifIcon = Icons.celebration;
-          break;
-        case 'cancelled':
-          notifTitle = '🚫 تم إلغاء الرحلة';
-          bgColor = Colors.red.shade700;
-          notifIcon = Icons.cancel;
-          break;
-        default:
-          return;
-      }
-
-      showInAppNotification(
-        title: notifTitle,
-        body: body,
-        backgroundColor: bgColor,
-        icon: notifIcon,
-        duration: const Duration(seconds: 4),
-      );
-      return;
-    }
-  }
-
-  Icon _getIconForType(String? type) {
-    if (type == 'chat') {
-      return const Icon(Icons.chat_bubble, color: Colors.blueAccent);
-    }
-    if (type == 'trip_update') {
-      return const Icon(Icons.navigation, color: Colors.orangeAccent);
-    }
-    if (type == 'account_status') {
-      return const Icon(Icons.info, color: Colors.tealAccent);
-    }
-    return const Icon(Icons.notifications, color: Colors.white);
   }
 
   void handleNewChatMessage({required String tripId}) {
@@ -606,35 +414,6 @@ class NotificationService extends GetxService {
   }
 
  
-  Future<void> _show(RemoteMessage msg) async {
-    final notif = msg.notification;
-    if (notif == null) return;
-
-    final type = msg.data['type'] ?? 'general';
-    final isCrit = type == 'new_trip' || type == 'driver_arrived';
-
-    final android = AndroidNotificationDetails(
-      isCrit ? 'critical_v2' : 'chat',
-      isCrit ? 'حرجة' : 'رسائل',
-      importance: isCrit ? Importance.max : Importance.high,
-      priority: isCrit ? Priority.max : Priority.high,
-      playSound: soundEnabled.value,
-      enableVibration: vibEnabled.value,
-      sound: isCrit
-          ? const RawResourceAndroidNotificationSound('notification')
-          : const RawResourceAndroidNotificationSound('message'),
-    );
-
-    await _local.show(
-      msg.hashCode,
-      notif.title,
-      notif.body,
-      NotificationDetails(
-          android: android, iOS: const DarwinNotificationDetails()),
-      payload: jsonEncode(msg.data),
-    );
-  }
-
   void playSound(String name) => _playSound(name);
 
   Future<void> _playSound(String name) async {
@@ -643,33 +422,6 @@ class NotificationService extends GetxService {
       await _audio.stop();
       await _audio.play(AssetSource('sounds/$name.mp3'), volume: 1.0);
     } catch (e) { logSwallowed('notif.playSound', e); }
-  }
-
-  Future<void> _checkAndRefreshToken() async {
-    try {
-      final box = GetStorage();
-      final lastUpdate = box.read('token_last_update');
-      final tokenConfirmed = box.read('token_confirmed') ?? false;
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final shouldRefresh = !tokenConfirmed ||
-          lastUpdate == null ||
-          (now - lastUpdate) > 604800000;
-      if (shouldRefresh) {
-        await _fcm.deleteToken();
-        await Future.delayed(const Duration(seconds: 2));
-        final newToken = await _fcm.getToken(vapidKey: null);
-        if (newToken != null) {
-          await _saveTokenWithRetry(newToken);
-          box.write('token_last_update', now);
-        }
-      } else {
-        final userId = AuthController.to.currentUser.value?.id;
-        final localToken = box.read('fcm_token');
-        if (userId != null && localToken != null) {
-          _syncTokenToVPS(userId, localToken);
-        }
-      }
-    } catch (e) { logSwallowed('notif.syncToken', e); }
   }
 
   Future<void> _saveTokenWithRetry(String token) async {
@@ -765,12 +517,6 @@ class NotificationService extends GetxService {
   int _userNotificationCount = 0;
   int _allNotificationCount = 0;
   int _targetNotificationCount = 0;
-
-  void _updateTotalNotificationCount() {
-    unreadNotificationCount.value = _userNotificationCount +
-        _allNotificationCount +
-        _targetNotificationCount;
-  }
 
   void listenToUnreadChatMessages(String userId) {}
 
