@@ -1,4 +1,6 @@
 // lib/db_connect.js — منقول حرفياً من server.js (الأسطر 315-315) بلا تغيير في المنطق
+const logger = require('./logger');
+
 module.exports = function register(ctx) {
   const { mongoose, models, redisManager, notificationService } = ctx;
 
@@ -12,9 +14,8 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/taxibasra
   retryWrites: true,
   w: 'majority'
 }).then(async () => {
-  console.log('✅ MongoDB connected (Pool: 100)');
-  console.log('🔑 API Key Loaded. Length:', process.env.API_SECRET ? process.env.API_SECRET.length : 0);
-    console.log('✅ MongoDB Connected');
+  logger.info('✅ MongoDB connected (Pool: 100)');
+    logger.info('✅ MongoDB Connected');
   
   
   require('../driver_cleanup_cron');
@@ -30,7 +31,7 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/taxibasra
   
   console.log('🚀 System Ready for Production');
 }).catch(e => {
-  console.error('❌ MongoDB error:', e);
+  logger.error('❌ MongoDB error:', e);
   process.exit(1);
 });
 };

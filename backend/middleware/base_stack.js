@@ -1,16 +1,23 @@
 // middleware/base_stack.js — منقول حرفياً من server.js (الأسطر 96-141) بلا تغيير في المنطق
+const logger = require('../lib/logger');
+
 module.exports = function register(ctx) {
   const { app, corsMiddleware, helmet, compression, express, attachIdentity,
     mongoSanitize, limiters, path, rootDir } = ctx;
 
-// DEBUG: transparent request log (set LOG_REQUESTS=0 to silence). If a request shows here -> it reached Node; if not -> Nginx/Proxy dropped it.
-app.use((req, res, next) => {
-  if (process.env.LOG_REQUESTS === '0') return next();
-  const t0 = Date.now();
-  console.log(`[REQ ->] ${new Date().toISOString()} ${req.method} ${req.originalUrl} ip=${req.headers['x-forwarded-for'] || req.ip} origin=${req.headers.origin || '-'}`);
-  res.on('finish', () => console.log(`[REQ <-] ${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - t0}ms`));
-  next();
-});
+// Request log (Audit 2.1): off by default in production (LOG_REQUESTS=1 enables it); on outside production (LOG_REQUESTS=0 silences it).
+// Path only, never the query string (may carry phones/tokens).
+const logRequests = process.env.LOG_REQUESTS === '1' ||
+  (process.env.NODE_ENV !== 'production' && process.env.LOG_REQUESTS !== '0');
+if (logRequests) {
+  app.use((req, res, next) => {
+    const t0 = Date.now();
+    const reqPath = String(req.originalUrl || req.url || '').split('?')[0];
+    logger.info(`[REQ ->] ${req.method} ${reqPath} ip=${req.headers['x-forwarded-for'] || req.ip} origin=${req.headers.origin || '-'}`);
+    res.on('finish', () => logger.info(`[REQ <-] ${req.method} ${reqPath} ${res.statusCode} ${Date.now() - t0}ms`));
+    next();
+  });
+}
 
 app.use(corsMiddleware());   // بديل الـ CORS اليدوي (نفس السلوك افتراضياً؛ CORS_STRICT=true للتقييد بـ ALLOWED_ORIGINS)
 
