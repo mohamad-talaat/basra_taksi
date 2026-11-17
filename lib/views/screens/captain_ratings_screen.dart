@@ -137,11 +137,11 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [Colors.blue.shade700, Colors.blue.shade500],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: AlignmentDirectional.topEnd,
+          end: AlignmentDirectional.bottomStart,
         ),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: Colors.blue.withOpacity(0.25), blurRadius: 16, offset: const Offset(0, 6))],
+        boxShadow: [BoxShadow(color: Colors.blue.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6))],
       ),
       child: Column(
         children: [
@@ -174,7 +174,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 3))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3))],
       ),
       child: Column(
         children: _breakdown.map((row) {
@@ -199,7 +199,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
-            color: selected ? _colorForStar(star).withOpacity(0.10) : Colors.transparent,
+            color: selected ? _colorForStar(star).withValues(alpha: 0.10) : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: selected ? _colorForStar(star) : Colors.transparent, width: 1.2),
           ),
@@ -217,7 +217,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
           SizedBox(width: 78, child: Row(children: [Text('$star', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)), const SizedBox(width: 2), const Icon(Icons.star_rounded, size: 14, color: Colors.amber)])),
           Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: ratio, minHeight: 10, backgroundColor: Colors.grey.shade200, valueColor: AlwaysStoppedAnimation<Color>(_colorForStar(star))))),
           const SizedBox(width: 10),
-          SizedBox(width: 78, child: Text('$label ($count)', textAlign: TextAlign.left, style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          SizedBox(width: 78, child: Text('$label ($count)', textAlign: TextAlign.end, style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700), maxLines: 1, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );

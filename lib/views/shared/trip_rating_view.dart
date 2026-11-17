@@ -116,8 +116,8 @@ class _TripRatingViewState extends State<TripRatingView> {
                 Color.fromARGB(255, 247, 186, 56),
                 Color.fromARGB(255, 235, 147, 15)
               ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: AlignmentDirectional.topEnd,
+              end: AlignmentDirectional.bottomStart,
             ),
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
           ),
@@ -141,9 +141,9 @@ class _TripRatingViewState extends State<TripRatingView> {
             ],
           ),
         ),
-        Positioned(
+        PositionedDirectional(
           top: 8,
-          right: 8,
+          start: 8,
           child: IconButton(
             icon: const Icon(Icons.close, color: Colors.white, size: 30),
             onPressed: _skipRating,

@@ -207,8 +207,8 @@ class BaseWalletHelper {
                 Colors.blue.shade800,
                 Colors.indigo.shade900
               ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: AlignmentDirectional.topEnd,
+              end: AlignmentDirectional.bottomStart,
             ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
@@ -370,8 +370,8 @@ class BaseWalletHelper {
       decoration: BoxDecoration(
         gradient: LinearGradient(
             colors: [Colors.orange.shade50, Colors.orange.shade100],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight),
+            begin: AlignmentDirectional.topEnd,
+            end: AlignmentDirectional.bottomStart),
         borderRadius: AppSpacing.borderLg,
         border: Border.all(color: Colors.orange.shade200, width: 1),
         boxShadow: [
