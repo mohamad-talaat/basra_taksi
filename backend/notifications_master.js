@@ -4,6 +4,7 @@
  */
 
 const admin = require('firebase-admin');
+const logger = require('./lib/logger');
 const serviceAccount = require('./firebase-service-account.json'); 
 const models = require('./models');
 const { buildNewTripNotification } = require('./lib/trip_notification_text');
@@ -14,16 +15,16 @@ if (!admin.apps.length) {
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount)
     });
-    console.log('🔥 Firebase Admin Initialized');
+    logger.debug('🔥 Firebase Admin Initialized');
   } catch (e) {
-    console.error('❌ Firebase Init Error:', e.message);
+    logger.error('❌ Firebase Init Error:', e.message);
   }
 }
 
 class MasterNotificationService {
   
   constructor() {
-    console.log('🔔 Notification Service Ready');
+    logger.debug('🔔 Notification Service Ready');
   }
 
   async initialize() {
@@ -96,7 +97,7 @@ class MasterNotificationService {
       return { success: true };
 
     } catch (error) {
-      console.error(`❌ FCM Error for token ending in ...${token.slice(-5)}:`, error.code);
+      logger.error(`❌ FCM Error for token ending in ...${token.slice(-5)}:`, error.code);
       if (error.code === 'messaging/registration-token-not-registered' ||
           error.code === 'messaging/invalid-argument') {
         await models.User.updateOne({ fcmToken: token }, { $unset: { fcmToken: 1 } });
@@ -121,7 +122,7 @@ class MasterNotificationService {
       }
       return { success: false, reason: 'NO_TOKEN_DB' };
     } catch (error) {
-      console.error('❌ sendToUser Error:', error.message);
+      logger.error('❌ sendToUser Error:', error.message);
       return { success: false, error: error.message };
     }
   }
@@ -129,7 +130,7 @@ class MasterNotificationService {
   async notifyNearbyDrivers(driverIds, tripData) {
     if (!driverIds || driverIds.length === 0) return;
 
-    console.log(`🚗 [NOTIFY] driverIds received: ${JSON.stringify(driverIds)}`);
+    logger.debug(`🚗 [NOTIFY] driverIds received: ${JSON.stringify(driverIds)}`);
 
     
     let debtLimit = -20000;
@@ -157,15 +158,15 @@ class MasterNotificationService {
     }).select('uid fcmToken name').lean();
 
     const blockedCount = driverIds.length - drivers.length;
-    console.log(`🚗 [NOTIFY] ${driverIds.length} candidates → ${drivers.length} eligible (${blockedCount} blocked/no-token)`);
+    logger.debug(`🚗 [NOTIFY] ${driverIds.length} candidates → ${drivers.length} eligible (${blockedCount} blocked/no-token)`);
 
     if (drivers.length === 0) {
         
-        console.warn(`⚠️ [NOTIFY] No drivers with fcmToken+approved found. Trying socket-only...`);
+        logger.warn(`⚠️ [NOTIFY] No drivers with fcmToken+approved found. Trying socket-only...`);
         if (global.io) {
             driverIds.forEach(uid => {
                 global.io.to(`driver:${uid}`).emit('new_trip_request', tripData);
-                console.log(`📡 [SOCKET-ONLY] → driver:${uid}`);
+                logger.info(`📡 [SOCKET-ONLY] → driver:${uid}`);
             });
         }
         return { success: false, reason: 'NO_ELIGIBLE_DRIVERS_WITH_TOKEN' };
@@ -205,12 +206,12 @@ class MasterNotificationService {
             driver.fcmToken,
             buildNewTripNotification(tripData),
             fcmPayload
-        ).then(r => console.log(`📲 [FCM] → ${driver.name} (${driver.uid}): ${r.success ? '✅' : '❌ ' + r.error}`));
+        ).then(r => logger.debug(`📲 [FCM] → ${driver.name} (${driver.uid}): ${r.success ? '✅' : '❌ ' + r.error}`));
 
         
         if (global.io) {
             global.io.to(`driver:${driver.uid}`).emit('new_trip_request', tripData);
-            console.log(`📡 [SOCKET] new_trip_request → driver:${driver.uid}`);
+            logger.debug(`📡 [SOCKET] new_trip_request → driver:${driver.uid}`);
         }
     });
 

@@ -40,9 +40,14 @@ const FORBIDDEN = [
   [/default_secret_change_me/, 'سر افتراضي'],
   [/BasraTaxiJWT2025_ChangeInProd/, 'JWT secret افتراضي'],
   [/\$2y\$10\$hBbAZo2G/, 'ZainCash secret داخل الكود'],
-  [/BasraTaxi2025SecureKey32Chars/, 'API key داخل الكود'],
 ];
+// Live secrets come from env only (never hardcoded here): flag any file that embeds the current/previous API secret.
+for (const name of ['API_SECRET', 'API_SECRET_PREVIOUS']) {
+  const v = process.env[name];
+  if (v && v.length >= 16) FORBIDDEN.push([new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), name + ' value embedded in code']);
+}
 for (const f of files) {
+  if (path.resolve(f) === __filename) continue; // this scanner lists the patterns itself
   const s = fs.readFileSync(f, 'utf8');
   for (const [re, why] of FORBIDDEN) if (re.test(s)) { failed++; console.log(`SECRET ${path.relative(ROOT, f)} → ${why}`); }
 }

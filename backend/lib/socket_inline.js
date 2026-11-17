@@ -1,4 +1,6 @@
 // lib/socket_inline.js — منقول حرفياً من server.js (الأسطر 1825-1946) بلا تغيير في المنطق
+const logger = require('./logger');
+
 module.exports = function register(ctx) {
   const { io, guardedJoinTrip, canJoinRoom } = ctx;
 
@@ -39,7 +41,7 @@ const checkRateLimit = (socketId) => {
 };
 
 io.on('connection', (socket) => {
-  console.log(`✅ ${socket.id} connected`);
+  logger.debug(`✅ ${socket.id} connected`);
   
   socket.on('join_trip', (data) => {
     const { tripId, userId, userType } = data;
@@ -59,14 +61,14 @@ io.on('connection', (socket) => {
       });
     }
     
-    console.log(`📍 ${userId} (${userType}) joined trip ${tripId}`);
+    logger.debug(`📍 ${userId} (${userType}) joined trip ${tripId}`);
   });
   
   
   socket.on('join', (room) => {
     if (room && typeof room === 'string' && canJoinRoom(socket, room)) {
       socket.join(room);
-      console.log(`✅ Socket ${socket.id.substring(0, 8)} joined room: ${room}`);
+      logger.debug(`✅ Socket ${socket.id.substring(0, 8)} joined room: ${room}`);
     }
   });
   
@@ -102,14 +104,14 @@ io.on('connection', (socket) => {
     if (activeTrips.has(tripId)) {
       activeTrips.delete(tripId);
       io.to(tripId).emit('trip_ended', { tripId });
-      console.log(`🏁 Trip ${tripId} ended`);
+      logger.debug(`🏁 Trip ${tripId} ended`);
     }
   });
   
   socket.on('disconnect', () => {
     connectedClients.delete(socket.id);
     updateRateLimit.delete(socket.id);
-    console.log(`❌ ${socket.id} disconnected`);
+    logger.debug(`❌ ${socket.id} disconnected`);
   });
 });
 

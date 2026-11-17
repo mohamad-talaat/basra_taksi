@@ -5,6 +5,7 @@
  */
 
 const models = require('./models');
+const logger = require('./lib/logger');
 const { findOtherActiveTrip, keepClaimOrRelease, BUSY_STATUSES } = require('./lib/trip_accept');
 
 /**
@@ -31,7 +32,7 @@ async function attemptAcceptTrip({
     }).lean();
     
     if (!existingTrip) {
-      console.log(`❌ Trip ${tripId} not found in database`);
+      logger.debug(`❌ Trip ${tripId} not found in database`);
       return {
         accepted: false,
         reason: 'TRIP_NOT_FOUND',
@@ -39,10 +40,10 @@ async function attemptAcceptTrip({
       };
     }
     
-    console.log(`🔍 Trip ${tripId} current status: ${existingTrip.status}, lockToken: ${existingTrip.lockToken}`);
+    logger.debug(`🔍 Trip ${tripId} current status: ${existingTrip.status}, lockToken: ${existingTrip.lockToken}`);
     
     if (existingTrip.status !== 'pending') {
-      console.log(`⚠️ Trip ${tripId} already ${existingTrip.status} by ${existingTrip.driverId}`);
+      logger.debug(`⚠️ Trip ${tripId} already ${existingTrip.status} by ${existingTrip.driverId}`);
       return {
         accepted: false,
         reason: 'TRIP_NOT_PENDING',
@@ -51,7 +52,7 @@ async function attemptAcceptTrip({
     }
     
     if (existingTrip.lockToken && existingTrip.lockToken !== null) {
-      console.log(`🔒 Trip ${tripId} is locked with token: ${existingTrip.lockToken}`);
+      logger.debug(`🔒 Trip ${tripId} is locked with token: ${existingTrip.lockToken}`);
       return {
         accepted: false,
         reason: 'TRIP_LOCKED',
@@ -62,7 +63,7 @@ async function attemptAcceptTrip({
     // One active trip per driver (same guard as REST /accept): pre-check, claim, post-claim re-check.
     const busy = await findOtherActiveTrip(models.Trip, driverId, existingTrip._id);
     if (busy) {
-      console.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} other=${busy._id}`);
+      logger.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} other=${busy._id}`);
       return { accepted: false, reason: 'DRIVER_BUSY', message: 'لديك رحلة نشطة بالفعل' };
     }
 
@@ -102,7 +103,7 @@ async function attemptAcceptTrip({
 
     if (!trip) {
       
-      console.log(`❌ Driver ${driverId} failed to accept trip ${tripId} - race condition`);
+      logger.debug(`❌ Driver ${driverId} failed to accept trip ${tripId} - race condition`);
       return {
         accepted: false,
         reason: 'TRIP_ALREADY_ACCEPTED',
@@ -111,11 +112,11 @@ async function attemptAcceptTrip({
     }
 
     if (!(await keepClaimOrRelease(models.Trip, trip))) {
-      console.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} concurrent accept released`);
+      logger.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} concurrent accept released`);
       return { accepted: false, reason: 'DRIVER_BUSY', message: 'لديك رحلة نشطة بالفعل' };
     }
 
-    console.log(`✅ Driver ${driverId} accepted trip ${tripId} with lock ${lockToken}`);
+    logger.debug(`✅ Driver ${driverId} accepted trip ${tripId} with lock ${lockToken}`);
 
     return {
       accepted: true,
@@ -124,7 +125,7 @@ async function attemptAcceptTrip({
     };
 
   } catch (error) {
-    console.error('❌ attemptAcceptTrip error:', error);
+    logger.error('❌ attemptAcceptTrip error:', error);
     return {
       accepted: false,
       reason: 'ERROR',
@@ -156,13 +157,13 @@ async function releaseTrip(tripId, driverId) {
     );
 
     if (trip) {
-      console.log(`🔓 Released trip ${tripId} from driver ${driverId}`);
+      logger.debug(`🔓 Released trip ${tripId} from driver ${driverId}`);
     }
 
     return !!trip;
 
   } catch (error) {
-    console.error('❌ releaseTrip error:', error);
+    logger.error('❌ releaseTrip error:', error);
     return false;
   }
 }
@@ -184,7 +185,7 @@ async function cancelExpiredTrips() {
     
     if (expiredTrips.length === 0) return 0;
     
-    console.log(`⏰ Found ${expiredTrips.length} expired trips (>60s)`);
+    logger.debug(`⏰ Found ${expiredTrips.length} expired trips (>60s)`);
     
     
     const result = await models.Trip.updateMany(
@@ -202,7 +203,7 @@ async function cancelExpiredTrips() {
       }
     );
 
-    console.log(`⏰ Auto-cancelled ${result.modifiedCount} expired trips`);
+    logger.debug(`⏰ Auto-cancelled ${result.modifiedCount} expired trips`);
     
     
     if (expiredTrips.length > 0) {
@@ -220,10 +221,10 @@ async function cancelExpiredTrips() {
           }, {});
           await Promise.all(Object.entries(codeCounts).map(([code, count]) =>
             DiscountCode.updateOne({ code }, { $inc: { currentUses: -count } })
-              .catch(e => console.warn(`[ROLLBACK] ${code}:`, e.message))
+              .catch(e => logger.warn(`[ROLLBACK] ${code}:`, e.message))
           ));
-          console.log(`↩️ [DISCOUNT ROLLBACK/expired] rolled back ${codesForRollback.length} coupons`);
-        } catch (e) { console.warn('[DISCOUNT ROLLBACK/expired] non-critical:', e.message); }
+          logger.info(`↩️ [DISCOUNT ROLLBACK/expired] rolled back ${codesForRollback.length} coupons`);
+        } catch (e) { logger.warn('[DISCOUNT ROLLBACK/expired] non-critical:', e.message); }
       }
 
       for (const trip of expiredTrips) {
@@ -236,14 +237,14 @@ async function cancelExpiredTrips() {
               tripId,
               reason: 'expired' 
             });
-            console.log(`📤 Notified driver ${driverId} about expired trip ${tripId}`);
+            logger.debug(`📤 Notified driver ${driverId} about expired trip ${tripId}`);
           });
         }
         
         
         if (trip.riderId) {
           global.io.to(trip.riderId).emit('trip_expired', { tripId });
-          console.log(`📤 Notified rider ${trip.riderId} about expired trip ${tripId}`);
+          logger.debug(`📤 Notified rider ${trip.riderId} about expired trip ${tripId}`);
         }
       }
     }
@@ -251,7 +252,7 @@ async function cancelExpiredTrips() {
     return result.modifiedCount;
 
   } catch (error) {
-    console.error('❌ cancelExpiredTrips error:', error);
+    logger.error('❌ cancelExpiredTrips error:', error);
     return 0;
   }
 }
@@ -270,7 +271,7 @@ async function verifyTripOwnership(tripId, driverId) {
     return !!trip;
 
   } catch (error) {
-    console.error('❌ verifyTripOwnership error:', error);
+    logger.error('❌ verifyTripOwnership error:', error);
     return false;
   }
 }

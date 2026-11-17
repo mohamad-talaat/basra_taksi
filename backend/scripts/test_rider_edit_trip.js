@@ -7,8 +7,9 @@
 
 const axios = require('axios');
 
-const BASE_URL = 'http://5.9.160.113:3000';
-const API_KEY  = 'BasraTaxi2025SecureKey32Chars';
+const BASE_URL = process.env.BASE_URL || 'http://5.9.160.113:3000';
+const API_KEY  = process.env.API_SECRET || ''; // never hardcode: export API_SECRET=... before running
+if (!API_KEY) { console.error('API_SECRET env var is required (this script hits a live server).'); process.exit(1); }
 const headers  = { 'Content-Type': 'application/json', 'x-api-key': API_KEY };
 
 

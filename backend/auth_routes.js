@@ -7,7 +7,7 @@ const models = require('./models');
 const redisManager = require('./redis_manager');
 const { signUserToken, USER_JWT_SECRET: JWT_SECRET } = require('./middleware/auth_middleware');
 
-// السر الافتراضي 'BasraTaxiJWT2025_ChangeInProd' حُذف: السر يأتي من .env فقط (ويفشل التشغيل في production إن لم يكن موجوداً)
+// السر الافتراضي حُذف: السر يأتي من .env فقط (ويفشل التشغيل في production إن لم يكن موجوداً)
 const JWT_EXPIRES = process.env.JWT_EXPIRES || '30d';
 
 const loginLimiter = rateLimit({
