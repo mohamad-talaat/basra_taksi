@@ -74,6 +74,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
         ),
         child: SafeArea(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,12 +100,13 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
 
   Widget _buildBackButton() {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => Get.back(),
       child: Container(
-        width: 44,
-        height: 44,
+        width: 48,
+        height: 48,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.1),
+          color: Colors.white.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: const Icon(
@@ -140,7 +142,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
         Obx(() => Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: _getUserTypeColor().withOpacity(0.2),
+                color: _getUserTypeColor().withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: _getUserTypeColor(),
@@ -170,7 +172,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -190,7 +192,18 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
           const SizedBox(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: List.generate(6, (index) => _buildOtpField(index)),
+            children: List.generate(
+              6,
+              (index) => Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 48),
+                    child: _buildOtpField(index),
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 20),
           Container(
@@ -230,8 +243,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
 
   Widget _buildOtpField(int index) {
     return Container(
-      width: 45,
-      height: 55,
+      height: 56,
       decoration: BoxDecoration(
         color: Colors.grey.shade100,
         borderRadius: BorderRadius.circular(12),
@@ -301,7 +313,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
                 borderRadius: BorderRadius.circular(16),
               ),
               elevation: 8,
-              shadowColor: _getUserTypeColor().withOpacity(0.4),
+              shadowColor: _getUserTypeColor().withValues(alpha: 0.4),
             ),
             child: authController.isLoading.value
                 ? const SizedBox(
@@ -336,15 +348,16 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
         const SizedBox(height: 12),
         _canResend
             ? GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: _resendOtp,
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
+                    color: Colors.white.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(25),
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.3),
+                      color: Colors.white.withValues(alpha: 0.3),
                       width: 1,
                     ),
                   ),
@@ -362,7 +375,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.3),
+                  color: Colors.grey.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(25),
                 ),
                 child: Text(
@@ -381,7 +394,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.1),
+        color: Colors.white.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: const Row(

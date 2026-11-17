@@ -51,6 +51,7 @@ class SmartBalanceWidget extends StatelessWidget {
       final amountText = '${debt.toInt()} د.ع';
 
       return GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
           width: 168,
@@ -88,12 +89,16 @@ class SmartBalanceWidget extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Text(
-                    amountText,
-                    style: TextStyle(
-                      color: mainColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
+                  Flexible(
+                    child: Text(
+                      amountText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: mainColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -131,6 +136,8 @@ class SmartBalanceWidget extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 'الحد الأقصى: ${debtLimit.toInt()} د.ع',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: Colors.grey.shade500,
                   fontSize: 9,
@@ -150,9 +157,8 @@ class SmartBalanceWidget extends StatelessWidget {
     final label = isZero ? 'رصيدك' : 'رصيدك الحالي';
     final amountText = isZero ? '0 د.ع' : '+${roundedBalance.toInt()} د.ع';
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
+    return _minTapTarget(
+      Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -184,6 +190,7 @@ class SmartBalanceWidget extends StatelessWidget {
               children: [
                 Text(
                   label,
+                  maxLines: 1,
                   style: TextStyle(
                     color: Colors.grey.shade500,
                     fontSize: 9,
@@ -192,6 +199,7 @@ class SmartBalanceWidget extends StatelessWidget {
                 ),
                 Text(
                   amountText,
+                  maxLines: 1,
                   style: TextStyle(
                     color: color,
                     fontSize: 13,
@@ -206,12 +214,21 @@ class SmartBalanceWidget extends StatelessWidget {
     );
   }
 
+  /// Keeps the visual size but guarantees a >= 48dp tap area.
+  Widget _minTapTarget(Widget child) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Align(widthFactor: 1, heightFactor: 1, child: child),
+        ),
+      );
+
   Widget _buildSimpleBadge(double roundedBalance) {
     final isNegative = roundedBalance < 0;
     final color = isNegative ? Colors.orange.shade600 : Colors.green.shade600;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
+    return _minTapTarget(
+      Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -239,6 +256,7 @@ class SmartBalanceWidget extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               '${roundedBalance.abs().toInt()} د.ع',
+              maxLines: 1,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,

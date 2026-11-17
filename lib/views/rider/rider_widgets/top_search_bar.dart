@@ -84,7 +84,7 @@ class _ExpandableSearchBarState extends State<ExpandableSearchBar>
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.06),
+                color: Colors.black.withValues(alpha: 0.06),
                 blurRadius: 16,
                 offset: const Offset(0, 3),
               ),
@@ -99,7 +99,7 @@ class _ExpandableSearchBarState extends State<ExpandableSearchBar>
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.08),
+                      color: Colors.black.withValues(alpha: 0.08),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -146,6 +146,7 @@ class _ExpandableSearchBarState extends State<ExpandableSearchBar>
   Widget _buildCollapsedSearch() {
     return GestureDetector(
       key: const Key('collapsed'),
+      behavior: HitTestBehavior.opaque,
       onTap: _toggleSearch,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -229,6 +230,7 @@ class _ExpandableSearchBarState extends State<ExpandableSearchBar>
           child: TextField(
             controller: mapController.searchController,
             focusNode: _focusNode,
+            textInputAction: TextInputAction.search,
             textDirection: TextDirection.rtl,
             textAlignVertical: TextAlignVertical.center,
             style: const TextStyle(
@@ -305,6 +307,8 @@ class SearchResultsOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mapController = Get.find<MyMapController>();
+    final media = MediaQuery.of(context);
+    final maxListHeight = (media.size.height - media.viewInsets.bottom) * 0.4;
 
     return Obx(() {
       if (mapController.searchResults.isEmpty &&
@@ -318,14 +322,14 @@ class SearchResultsOverlay extends StatelessWidget {
         end: 16,
         child: Container(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.4,
+            maxHeight: maxListHeight,
           ),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
+                color: Colors.black.withValues(alpha: 0.1),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
@@ -425,6 +429,8 @@ class SearchResultsOverlay extends StatelessWidget {
                 Flexible(
                   child: ListView.separated(
                     shrinkWrap: true,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.all(8),
                     itemCount: mapController.searchResults.length,
                     separatorBuilder: (context, index) => Divider(

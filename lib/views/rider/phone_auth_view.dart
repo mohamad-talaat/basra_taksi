@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/models/user_model.dart';
 
 class PhoneAuthView extends StatelessWidget {
@@ -12,39 +13,50 @@ class PhoneAuthView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.palette.surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Get.back(),
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios,
-            color: Colors.black87,
+            color: context.palette.textPrimary,
           ),
         ),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
-              _buildHeader(),
-              const SizedBox(height: 40),
-              _buildPhoneForm(),
-              const Spacer(),
-              _buildContinueButton(),
-              const SizedBox(height: 20),
-            ],
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.all(24.0),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight:
+                    constraints.maxHeight > 48 ? constraints.maxHeight - 48 : 0.0,
+              ),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 20),
+                    _buildHeader(context),
+                    const SizedBox(height: 40),
+                    _buildPhoneForm(context),
+                    const Spacer(),
+                    _buildContinueButton(context),
+                    const SizedBox(height: 20),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -52,7 +64,7 @@ class PhoneAuthView extends StatelessWidget {
           width: 60,
           height: 60,
           decoration: BoxDecoration(
-            color: _getUserTypeColor().withOpacity(0.1),
+            color: _getUserTypeColor().withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(15),
           ),
           child: Icon(
@@ -64,12 +76,12 @@ class PhoneAuthView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'ادخل رقم الهاتف',
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Colors.black87,
+            color: context.palette.textPrimary,
           ),
         ),
         const SizedBox(height: 8),
@@ -77,29 +89,29 @@ class PhoneAuthView extends StatelessWidget {
           'سنرسل لك رمز التحقق عبر الرسائل القصيرة',
           style: TextStyle(
             fontSize: 16,
-            color: Colors.grey.shade600,
+            color: context.palette.textSecondary,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildPhoneForm() {
+  Widget _buildPhoneForm(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'رقم الهاتف',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: context.palette.textPrimary,
           ),
         ),
         const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey.shade300, width: 1.5),
+            border: Border.all(color: context.palette.border, width: 1.5),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -108,26 +120,26 @@ class PhoneAuthView extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: const BorderRadius.only(
-                    topRight: Radius.circular(12),
-                    bottomRight: Radius.circular(12),
+                  color: context.palette.surfaceVariant,
+                  borderRadius: const BorderRadiusDirectional.only(
+                    topStart: Radius.circular(12),
+                    bottomStart: Radius.circular(12),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    const Text(
                       '🇮🇶',
                       style: TextStyle(fontSize: 20),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Text(
                       '+964',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Colors.black87,
+                        color: context.palette.textPrimary,
                       ),
                     ),
                   ],
@@ -136,7 +148,7 @@ class PhoneAuthView extends StatelessWidget {
               Container(
                 width: 1,
                 height: 50,
-                color: Colors.grey.shade300,
+                color: context.palette.border,
               ),
               Expanded(
                 child: TextField(
@@ -202,7 +214,7 @@ class PhoneAuthView extends StatelessWidget {
     );
   }
 
-  Widget _buildContinueButton() {
+  Widget _buildContinueButton(BuildContext context) {
     return Obx(() => Column(
           children: [
             SizedBox(
@@ -244,7 +256,7 @@ class PhoneAuthView extends StatelessWidget {
                 text: 'بالمتابعة، أنت توافق على ',
                 style: TextStyle(
                   fontSize: 13,
-                  color: Colors.grey.shade600,
+                  color: context.palette.textSecondary,
                 ),
                 children: [
                   TextSpan(
