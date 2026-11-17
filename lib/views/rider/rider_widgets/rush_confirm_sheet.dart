@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 /// Yellow-accented confirmation shown before Rush Mode raises the fare.
 /// Resolves to `true` only when the rider taps "موافق"; closing the sheet any other way is a cancel.
@@ -11,6 +13,11 @@ Future<bool> showRushConfirmSheet({
   final confirmed = await showModalBottomSheet<bool>(
     context: context,
     backgroundColor: Colors.transparent,
+    sheetAnimationStyle: const AnimationStyle(
+      duration: Duration(milliseconds: 300),
+      reverseDuration: Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+    ),
     builder: (_) => _RushConfirmSheet(currentFare: currentFare, newFare: newFare),
   );
   return confirmed ?? false;
@@ -29,21 +36,22 @@ class _RushConfirmSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: context.palette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 24, 16),
-          child: Column(
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: context.palette.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -62,13 +70,18 @@ class _RushConfirmSheet extends StatelessWidget {
               Text(
                 'سيتم رفع الأجرة وإبلاغ السائقين القريبين ليقبلوا طلبك بشكل أسرع'.tr,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade700, height: 1.4),
+                style: TextStyle(
+                    color: context.palette.textSecondary, height: 1.4),
               ),
               const SizedBox(height: 16),
               _FareComparison(currentFare: currentFare, newFare: newFare),
               const SizedBox(height: 20),
-              _Actions(onConfirm: () => Navigator.pop(context, true)),
+              _Actions(onConfirm: () {
+                HapticFeedback.mediumImpact();
+                Navigator.pop(context, true);
+              }),
             ],
+          ),
           ),
         ),
       ),
@@ -99,19 +112,26 @@ class _FareComparison extends StatelessWidget {
             style: const TextStyle(color: _kRushYellowDark, fontSize: 14),
           ),
           const SizedBox(height: 4),
-          Text(
-            '${newFare.toInt()} ${'د.ع'.tr}',
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-              color: _kRushYellowDark,
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: currentFare, end: newFare),
+            duration: MediaQuery.of(context).disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 450),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, _) => Text(
+              '${value.toInt()} ${'د.ع'.tr}',
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+                color: _kRushYellowDark,
+              ),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             '${currentFare.toInt()} ${'د.ع'.tr}',
             style: TextStyle(
-              color: Colors.grey.shade600,
+              color: context.palette.textSecondary,
               decoration: TextDecoration.lineThrough,
             ),
           ),
@@ -133,10 +153,13 @@ class _Actions extends StatelessWidget {
         Expanded(
           child: TextButton(
             style: TextButton.styleFrom(
-              foregroundColor: Colors.grey.shade700,
+              foregroundColor: context.palette.textSecondary,
               minimumSize: const Size.fromHeight(48),
             ),
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(context, false);
+            },
             child: Text('إلغاء'.tr),
           ),
         ),

@@ -54,34 +54,51 @@ class FareDisplaySection extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('التكلفة الإجمالية',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600)),
-                AnimatedBuilder(
-                  animation: priceAnimation,
-                  builder: (context, child) {
-                    return Transform.scale(
-                      scale: priceAnimation.value,
-                      child: Text(
-                        '${finalDisplayFare.toStringAsFixed(0)} د.ع',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    );
-                  },
+                const Flexible(
+                  child: Text('التكلفة الإجمالية',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600)),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: AnimatedBuilder(
+                    animation: priceAnimation,
+                    builder: (context, child) {
+                      return Transform.scale(
+                        scale: priceAnimation.value,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(
+                            '${finalDisplayFare.toStringAsFixed(0)} د.ع',
+                            maxLines: 1,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
-            _buildFareBreakdown(
-              baseFare: baseFare.value,
-              plusTripFee: plusTripFee,
-              additionalStopFee: additionalStopFee,
-              waitingMinuteFee: waitingMinuteFee,
-              roundTripMult: roundTripMult.toDouble(),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: _buildFareBreakdown(
+                baseFare: baseFare.value,
+                plusTripFee: plusTripFee,
+                additionalStopFee: additionalStopFee,
+                waitingMinuteFee: waitingMinuteFee,
+                roundTripMult: roundTripMult.toDouble(),
+              ),
             ),
           ],
         ),
@@ -144,8 +161,13 @@ class FareDisplaySection extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          Expanded(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          ),
+          const SizedBox(width: 8),
           Text(value,
               style: const TextStyle(
                   color: Colors.white,
