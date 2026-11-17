@@ -152,7 +152,7 @@ class _DriverStickerViewState extends State<DriverStickerView> {
               const SizedBox(height: 4),
               Obx(() => LinearProgressIndicator(
                     value: _uploader.progress.value,
-                    backgroundColor: Colors.white.withOpacity(0.3),
+                    backgroundColor: Colors.white.withValues(alpha: 0.3),
                     valueColor:
                         const AlwaysStoppedAnimation<Color>(Colors.white),
                   )),
@@ -205,7 +205,7 @@ class _DriverStickerViewState extends State<DriverStickerView> {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(children: [
                   Stack(
-                    alignment: Alignment.bottomRight,
+                    alignment: AlignmentDirectional.bottomStart,
                     children: [
                       Icon(Icons.check_circle,
                           size: 40, color: Colors.green.shade700),

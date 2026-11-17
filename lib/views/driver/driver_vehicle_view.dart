@@ -139,7 +139,7 @@ class DriverVehicleView extends StatelessWidget {
   Widget _buildVehicleImage() {
     return Container(
       width: 160,
-      margin: const EdgeInsets.only(left: 12),
+      margin: const EdgeInsetsDirectional.only(end: 12),
       decoration: BoxDecoration(
         color: Colors.grey[200],
         borderRadius: BorderRadius.circular(12),
@@ -151,9 +151,9 @@ class DriverVehicleView extends StatelessWidget {
   Widget _buildAddImageButton() {
     return Container(
       width: 160,
-      margin: const EdgeInsets.only(left: 12),
+      margin: const EdgeInsetsDirectional.only(end: 12),
       decoration: BoxDecoration(
-        color: Colors.orange.withOpacity(0.1),
+        color: Colors.orange.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
             color: Colors.orange, width: 2, style: BorderStyle.solid),

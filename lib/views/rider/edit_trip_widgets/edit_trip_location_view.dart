@@ -535,7 +535,7 @@ class _EditTripLocationViewState extends State<EditTripLocationView> {
         ),
         actions: [
           Container(
-            margin: const EdgeInsets.only(right: 10, top: 10, bottom: 10),
+            margin: const EdgeInsetsDirectional.only(start: 10, top: 10, bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
               color: Colors.white24,
@@ -579,9 +579,9 @@ class _EditTripLocationViewState extends State<EditTripLocationView> {
             }),
             MapCenterPin(
                 currentStep: currentStep, additionalStops: _additionalStops),
-            Positioned(
+            PositionedDirectional(
               top: 16,
-              right: 16,
+              start: 16,
               child: Obx(() {
                 if (currentStep.value == 'none') return const SizedBox.shrink();
                 return FloatingActionButton(

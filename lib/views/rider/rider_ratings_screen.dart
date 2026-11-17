@@ -160,13 +160,13 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFF00695C), Color(0xFF26A69A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: AlignmentDirectional.topEnd,
+          end: AlignmentDirectional.bottomStart,
         ),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-              color: _accent.withOpacity(0.25),
+              color: _accent.withValues(alpha: 0.25),
               blurRadius: 16,
               offset: const Offset(0, 6)),
         ],
@@ -217,7 +217,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3)),
         ],
@@ -247,7 +247,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             color: selected
-                ? _colorForStar(star).withOpacity(0.10)
+                ? _colorForStar(star).withValues(alpha: 0.10)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
@@ -290,7 +290,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
           SizedBox(
             width: 78,
             child: Text('$label ($count)',
-                textAlign: TextAlign.left,
+                textAlign: TextAlign.end,
                 style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),
