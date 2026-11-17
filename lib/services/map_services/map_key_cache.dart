@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class MapKeyCache {
   static const String _lastWorkingKeyIndexKey = 'last_working_map_key_index';
@@ -11,7 +12,7 @@ class MapKeyCache {
       await prefs.setInt(_lastWorkingKeyIndexKey, keyIndex);
       await prefs.setInt(
           _lastValidationTimeKey, DateTime.now().millisecondsSinceEpoch);
-    } catch (e) {}
+    } catch (e) { logSwallowed('map_key_cache:14', e); }
   }
 
   static Future<int?> getLastWorkingKey() async {
@@ -36,6 +37,6 @@ class MapKeyCache {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_lastWorkingKeyIndexKey);
       await prefs.remove(_lastValidationTimeKey);
-    } catch (e) {}
+    } catch (e) { logSwallowed('map_key_cache:39', e); }
   }
 }

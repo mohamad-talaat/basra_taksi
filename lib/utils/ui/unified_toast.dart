@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:get/get.dart';
 
 class UnifiedToast {
@@ -59,7 +60,7 @@ class UnifiedToast {
     Future.delayed(duration + const Duration(milliseconds: 500), () {
       try {
         overlayEntry.remove();
-      } catch (e) {}
+      } catch (e) { logSwallowed('unified_toast:62', e); }
     });
   }
 

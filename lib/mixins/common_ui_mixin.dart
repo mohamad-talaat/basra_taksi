@@ -1,3 +1,4 @@
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:basra_taksi/utils/ui/app_loading.dart';
@@ -110,7 +111,7 @@ mixin CleanupMixin {
     for (var callback in _cleanupCallbacks) {
       try {
         callback();
-      } catch (e) {}
+      } catch (e) { logSwallowed('common_ui_mixin:113', e); }
     }
     _cleanupCallbacks.clear();
   }

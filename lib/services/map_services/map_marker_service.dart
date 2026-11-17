@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/pin_color.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/pin_painter.dart';
 
@@ -226,7 +227,7 @@ class MapMarkerService extends GetxService {
       markers.clear();
       markers.addAll(uniqueMarkers.values);
       markers.refresh();
-    } catch (e) {}
+    } catch (e) { logSwallowed('map_marker_service:229', e); }
   }
 
   static void removeMarkerFromList(
@@ -252,14 +253,14 @@ class MapMarkerService extends GetxService {
           '✅ removeMarkerFromList - ID: $markerId | قبل: $beforeCount | بعد: $afterCount | تم حذف: $removed');
 
       markers.refresh();
-    } catch (e) {}
+    } catch (e) { logSwallowed('map_marker_service:255', e); }
   }
 
   static void clearAllMarkers(RxList<Marker> markers) {
     try {
       markers.clear();
       markers.refresh();
-    } catch (e) {}
+    } catch (e) { logSwallowed('map_marker_service:262', e); }
   }
 }
 

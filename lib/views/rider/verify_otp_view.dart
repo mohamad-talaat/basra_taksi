@@ -10,7 +10,7 @@ class VerifyOtpView extends StatefulWidget {
   const VerifyOtpView({super.key});
 
   @override
-  _VerifyOtpViewState createState() => _VerifyOtpViewState();
+  State<VerifyOtpView> createState() => _VerifyOtpViewState();
 }
 
 class _VerifyOtpViewState extends State<VerifyOtpView> {

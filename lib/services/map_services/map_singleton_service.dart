@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/services/map_services/map_config_sync.dart';
 import 'package:basra_taksi/services/map_services/map_key_cache.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -123,7 +124,7 @@ class MapTilerKeyManager {
 
   static void _reportToFirebase(int keyIndex, bool success, String? error) {
     Future.microtask(() async {
-      try {} catch (e) {}
+      try {} catch (e) { logSwallowed('map_singleton_service:126', e); }
     });
   }
 
@@ -409,7 +410,7 @@ class MapService extends GetxService {
         await _cacheStore.manage.reset();
         await prefs.setInt('last_cache_cleanup', now);
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('map_singleton_service:412', e); }
   }
 
   Future<void> clearCache() async {

@@ -5,7 +5,6 @@ import 'package:basra_taksi/services/notification/fix/fix_storage.dart';
 import 'package:basra_taksi/services/notification/fix/fix_texts.dart';
 import 'package:basra_taksi/services/notification/fix/notification_fix_controller.dart';
 import 'package:basra_taksi/services/notification/fix/permission_gateway.dart';
-import 'package:basra_taksi/services/notification/widgets/autostart_tile.dart';
 import 'package:basra_taksi/services/notification/widgets/battery_optimization_tile.dart';
 import 'package:basra_taksi/services/notification/widgets/fix_colors.dart';
 import 'package:basra_taksi/services/notification/widgets/fix_dialog_footer.dart';

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import '../map_singleton_service.dart';
@@ -47,7 +48,7 @@ class SmartAddressService {
           return data['features'][0];
         }
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('smart_address_service:50', e); }
     return null;
   }
 
@@ -71,7 +72,7 @@ class SmartAddressService {
           return data['features'][0];
         }
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('smart_address_service:74', e); }
     return null;
   }
 
@@ -299,7 +300,7 @@ class SmartAddressService {
           }
         }
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('smart_address_service:302', e); }
 
     // دمج: النتائج المحلية أولاً (معروفة مسبقًا ودقيقة)، ثم نتائج الAPI بدون تكرار
     final merged = <SmartSearchResult>[...localResults];

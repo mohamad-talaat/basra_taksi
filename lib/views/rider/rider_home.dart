@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/mixins/account_status_mixin.dart';
 import 'package:basra_taksi/services/unified_location_tracker.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:basra_taksi/views/common/admin_notification_badge_widget.dart';
 import 'package:basra_taksi/widgets/smart_balance_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -367,7 +368,7 @@ class _RiderHomeViewState extends State<RiderHomeView>
         mapController.startLocationSelection('pickup');
         _hideBottomSheetForSelection();
       }
-    } catch (e) {}
+    } catch (e) { logSwallowed('rider_home:370', e); }
   }
 
   @override
@@ -412,7 +413,7 @@ class _RiderHomeViewState extends State<RiderHomeView>
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
           );
-        } catch (e) {}
+        } catch (e) { logSwallowed('rider_home:415', e); }
       }
     });
   }
@@ -496,7 +497,7 @@ class _RiderHomeViewState extends State<RiderHomeView>
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
           );
-        } catch (e) {}
+        } catch (e) { logSwallowed('rider_home:499', e); }
       });
     }
   }
@@ -519,7 +520,7 @@ class _RiderHomeViewState extends State<RiderHomeView>
     try {
       _priceAnimationController.reset();
       _priceAnimationController.forward();
-    } catch (e) {}
+    } catch (e) { logSwallowed('rider_home:522', e); }
   }
 
   Widget _buildDebugTripButton() {
