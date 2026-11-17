@@ -224,7 +224,7 @@ router.post('/webhook', async (req, res) => {
     
     const { token } = req.body;
     
-    if (!token) {
+    if (!token || typeof token !== 'string' || token.length > 8192) {
       return res.status(400).json({ error: 'Token required' });
     }
     

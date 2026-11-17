@@ -22,7 +22,7 @@ const loginLimiter = rateLimit({
 router.post('/firebase-login', loginLimiter, async (req, res) => {
   try {
     const { idToken, fcmToken } = req.body;
-    if (!idToken) return res.status(400).json({ error: 'idToken required' });
+    if (!idToken || typeof idToken !== 'string' || idToken.length > 8192) return res.status(400).json({ error: 'idToken required' });
 
     let decoded;
     try {
@@ -56,7 +56,7 @@ router.post('/firebase-login', loginLimiter, async (req, res) => {
         },
         $set: {
           updatedAt: new Date(),
-          ...(fcmToken ? { fcmToken, fcmUpdatedAt: new Date() } : {}),
+          ...(typeof fcmToken === 'string' && fcmToken && fcmToken.length <= 4096 ? { fcmToken, fcmUpdatedAt: new Date() } : {}),
         },
       },
       { upsert: true, new: true, lean: true, runValidators: false }
