@@ -195,7 +195,14 @@
   - LEFT ON PURPOSE: communication_service._showChatLocalNotif (call is deliberately commented out to stop duplicate notifications), notification_service._openChatId and rider_home._slideAnimation (assigned in live code paths); the other ~50 unused_field/unused_element live in untouched files and stay under the analyzer ignore (no unsolicited refactor). PHASE 2 COMPLETE.
 
 ## Phase 3 — UI/UX Craft (بدون كسر flows)
-- [ ] **3.1 Tokens (additive، صفر تغيير بصري)** — جديد `lib/core/theme/app_colors.dart`, `app_spacing.dart` (شبكة 4/8), `app_text.dart` + ربط `lib/app.dart` (فيه dark refs). القيم = الأكثر استخداماً حالياً.
+- [x] **3.1 ✅ 2026-11-17 Tokens (additive، صفر تغيير بصري)** — جديد `lib/core/theme/app_colors.dart`, `app_spacing.dart` (شبكة 4/8), `app_text.dart` + ربط `lib/app.dart` (فيه dark refs). القيم = الأكثر استخداماً حالياً.
+  - **المنجز (موبايل فقط؛ بلا تغيير في أي Route/Argument/Controller/API/Socket ولا أي شاشة):**
+    - `lib/core/theme/app_colors.dart`: `AppColors` (ثوابت = نفس ARGB لألوان Material المستخدمة فعلاً: `brand`=orange هوية السبلاش، `primary`=blue بذرة الثيم، `success/danger/warning/info` + `Dark`/`Soft`، سلم `neutral50…900`، `canvasLight=0xFFF7F8FA`) + `AppPalette` (ThemeExtension بأدوار تتبع الثيم: `background/surface/surfaceVariant/border/textPrimary/textSecondary/textDisabled/shadow/skeletonBase/skeletonHighlight` بنسختي Light وDark) + `context.palette`.
+    - `app_spacing.dart`: شبكة 4/8 (`xs4 sm8 md12 lg16 xl20 xxl24 xxxl32 huge48` + `hairline2`)، أنصاف الأقطار (8/12/16/20/24 + `BorderRadius` جاهزة)، `minTouchTarget=48`، paddings متماثلة (آمنة لـ RTL)، و`vXs…vXxl`/`hXs…hLg` كـ `const SizedBox`.
+    - `app_text.dart`: أحجام الخط الأكثر استعمالاً (11/12/13/14/16/18/20/24) كـ `TextStyle` بلا لون ولا عائلة خط (ترث Cairo من الثيم مثل `TextStyle(fontSize:…)` الحالي) + `.primary(context)`/`.secondary(context)`.
+    - `lib/app.dart`: `extensions: [AppPalette.light|dark]` على الثيمين، و`seedColor: AppColors.primary` (نفس قيمة `Colors.blue` ⇒ `ColorScheme.fromSeed` ناتجه متطابق). لم يُغيَّر `primarySwatch/primaryColor/fontFamily`.
+    - أُحصيت قيم الاستخدام الحالي بـ grep لاختيار القيم (مثلاً fontSize 16×105 / 12×91 / 14×81، SizedBox 16×97 / 8×76 / 12×67، radius 12×85 / 8×67 / 20×42، `Colors.white`×528).
+  - **الاختبار:** `flutter analyze lib/app.dart lib/core/theme` = No issues found. لا شاشة تستخدم الـ tokens بعد (تبدأ من 3.2) ⇒ التغيير البصري = صفر.
 - [ ] **3.2 محفظة/دفع** — `views/driver/driver_wallet_view.dart` (30 fontSize/38 SizedBox/23 analyzer)، `utils/wallet/base_wallet_helper.dart`، `views/driver/driver_payment_confirmation_view.dart` (12 اتجاه فيزيائي): tokens + RTL + deprecated + الـ4 حالات.
 - [ ] **3.3 شاشات التتبع** — `views/shared/trip_tracking_shared_widgets.dart` (1624 سطر)، `driver_trip_tracking_view.dart`, `rider_trip_tracking_view.dart`.
 - [ ] **3.4 الرئيسية** — `views/driver/driver_home_view.dart` (2589 سطر؛ استخراج widgets فرعية داخل الأجزاء الملموسة فقط)، `driver_card_request_widgets.dart`, `views/rider/rider_home.dart`.

@@ -1,4 +1,5 @@
 import 'package:basra_taksi/controllers/app_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/routes/app_pages.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/services/binding/app_binding.dart';
@@ -55,9 +56,10 @@ class MyApp extends StatelessWidget {
         primaryColor: Colors.blue,
         fontFamily: 'Cairo',
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
+          seedColor: AppColors.primary,
           brightness: Brightness.light,
         ),
+        extensions: const <ThemeExtension<dynamic>>[AppPalette.light],
       );
 
   ThemeData _darkTheme() => ThemeData(
@@ -67,9 +69,10 @@ class MyApp extends StatelessWidget {
         primaryColor: Colors.blue,
         fontFamily: 'Cairo',
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.blue,
+          seedColor: AppColors.primary,
           brightness: Brightness.dark,
         ),
+        extensions: const <ThemeExtension<dynamic>>[AppPalette.dark],
       );
 }
 
