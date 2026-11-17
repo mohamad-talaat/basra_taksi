@@ -737,8 +737,8 @@ class TripTrackingSharedWidgets {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [Colors.green.shade50, Colors.blue.shade50],
-                    begin: Alignment.centerRight,
-                    end: Alignment.centerLeft,
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
                   ),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: Colors.green.shade300, width: 1.2),
@@ -1001,8 +1001,8 @@ class TripTrackingSharedWidgets {
               ),
             ),
             if (showBadge && badgeCount > 0)
-              Positioned(
-                right: 0,
+              PositionedDirectional(
+                start: 0,
                 top: 0,
                 child: Container(
                   padding: const EdgeInsets.all(4),
@@ -1094,7 +1094,7 @@ class TripTrackingSharedWidgets {
           const SizedBox(height: 4),
           if (trip.additionalStops.isNotEmpty)
             ...trip.additionalStops.map((stop) => Padding(
-                  padding: const EdgeInsets.only(top: 4, left: 26),
+                  padding: const EdgeInsetsDirectional.only(top: 4, end: 26),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

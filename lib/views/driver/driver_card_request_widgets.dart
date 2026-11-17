@@ -779,10 +779,10 @@ class _HoldToAcceptButtonState extends State<HoldToAcceptButton>
           ),
         ),
         if (_showHint)
-          Positioned(
+          PositionedDirectional(
             top: -36,
-            left: 0,
-            right: 0,
+            start: 0,
+            end: 0,
             child: Center(
               child: Container(
                 padding:

@@ -671,9 +671,9 @@ static const _fitThresholdMeters = 50.0;
                   
                   
                   
-                  Positioned(
+                  PositionedDirectional(
                     bottom: MediaQuery.of(context).size.height / 3 + 25,
-                    right: 10,
+                    start: 10,
                     child: Column(
                       children: [
                         if (trip.status == TripStatus.accepted ||
@@ -728,10 +728,10 @@ static const _fitThresholdMeters = 50.0;
   }
 
   Widget _buildBottomActionPanel(TripModel trip) {
-    return Positioned(
+    return PositionedDirectional(
       bottom: 16,
-      left: 16,
-      right: 16,
+      start: 16,
+      end: 16,
       child: _buildDriverInfoBottomSheet(trip),
     );
   }

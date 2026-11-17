@@ -125,8 +125,8 @@ class _DriverTripTrackingViewState extends State<DriverTripTrackingView>
             borderRadius: BorderRadius.all(Radius.circular(12)),
             gradient: LinearGradient(
               colors: [Colors.orange, Colors.redAccent],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
+              begin: AlignmentDirectional.centerEnd,
+              end: AlignmentDirectional.centerStart,
             ),
           ),
           child: Container(
@@ -162,9 +162,9 @@ class _DriverTripTrackingViewState extends State<DriverTripTrackingView>
   }
 
   Widget _buildDebugTripButton() {
-    return Positioned(
+    return PositionedDirectional(
       top: MediaQuery.of(context).padding.top + 130,
-      left: 10,
+      end: 10,
       child: Column(
         children: [
           const SizedBox(height: 8),
@@ -527,8 +527,8 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [Colors.orange.shade600, Colors.deepOrange.shade500],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                    begin: AlignmentDirectional.topEnd,
+                    end: AlignmentDirectional.bottomStart,
                   ),
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(24),
@@ -914,10 +914,10 @@ Widget _buildInfoChip({
                   '✅ [Tracking UI] Trip loaded: ${trip.id}, Status: ${trip.status.name}');
               return Stack(
                 children: [
-                  Positioned(
+                  PositionedDirectional(
                       bottom: 70 + MediaQuery.of(context).size.height / 3,
-                      left: 0,
-                      right: 13,
+                      end: 0,
+                      start: 13,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -934,20 +934,20 @@ Widget _buildInfoChip({
                       )),
                   if (trip.status == TripStatus.accepted ||
                       trip.status == TripStatus.driverArrived)
-                    Positioned(
+                    PositionedDirectional(
                       bottom: MediaQuery.of(context).size.height / 3,
-                      left: 0,
-                      right: 15,
+                      end: 0,
+                      start: 15,
                       child:
                           TripTrackingSharedWidgets().buildCancellationButton(
                         trip,
                         isDriver: true,
                       ),
                     ),
-                  Positioned(
+                  PositionedDirectional(
                     bottom: 16,
-                    left: 16,
-                    right: 16,
+                    start: 16,
+                    end: 16,
                     child: _buildBottomActionPanel(trip),
                   ),
                 ],
