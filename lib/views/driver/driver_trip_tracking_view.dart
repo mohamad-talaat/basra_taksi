@@ -1,4 +1,5 @@
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/services/backend_service.dart';
 import 'package:basra_taksi/services/socket_location_service.dart';
 import 'package:basra_taksi/services/unified_api_service.dart';
@@ -511,7 +512,7 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.18),
+                color: Colors.black.withValues(alpha: 0.18),
                 blurRadius: 30,
                 offset: const Offset(0, 10),
               ),
@@ -539,7 +540,7 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.25),
+                        color: Colors.white.withValues(alpha: 0.25),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(Icons.edit_location_alt, color: Colors.white, size: 22),
@@ -754,9 +755,9 @@ Widget _buildInfoChip({
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
     decoration: BoxDecoration(
-      color: color.withOpacity(0.08),
+      color: color.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: color.withOpacity(0.3)),
+      border: Border.all(color: color.withValues(alpha: 0.3)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -962,11 +963,11 @@ Widget _buildInfoChip({
   Widget _buildBottomActionPanel(TripModel trip) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withValues(alpha: 0.15),
             blurRadius: 20,
             offset: const Offset(0, 5),
           ),
@@ -980,7 +981,7 @@ Widget _buildInfoChip({
             height: 5,
             margin: const EdgeInsets.only(bottom: 3, top: 6),
             decoration: BoxDecoration(
-              color: Colors.grey.shade300,
+              color: context.palette.border,
               borderRadius: BorderRadius.circular(10),
             ),
           ),
@@ -1044,7 +1045,7 @@ Widget _buildInfoChip({
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Material(
-              color: Colors.white,
+              color: context.palette.surface,
               borderRadius: BorderRadius.circular(20),
               elevation: 10,
               child: Padding(
@@ -1055,7 +1056,7 @@ Widget _buildInfoChip({
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(0.1),
+                        color: Colors.red.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
                       padding: const EdgeInsets.all(12),
@@ -1071,7 +1072,6 @@ Widget _buildInfoChip({
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: Colors.black87,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -1079,7 +1079,7 @@ Widget _buildInfoChip({
                       'هل أنت متأكد أنك تريد إنهاء الرحلة؟',
                       style: TextStyle(
                         fontSize: 15,
-                        color: Colors.black54,
+                        color: Colors.grey,
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -1100,7 +1100,6 @@ Widget _buildInfoChip({
                               'إلغاء',
                               style: TextStyle(
                                 fontSize: 16,
-                                color: Colors.black87,
                               ),
                             ),
                           ),

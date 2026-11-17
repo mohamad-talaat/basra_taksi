@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/services/unified_location_tracker.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/services/socket_location_service.dart';
@@ -740,7 +741,7 @@ static const _fitThresholdMeters = 50.0;
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.palette.surface,
           borderRadius: BorderRadius.circular(25),
         ),
         child: const Column(
@@ -756,11 +757,11 @@ static const _fitThresholdMeters = 50.0;
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withValues(alpha: 0.15),
             blurRadius: 20,
             offset: const Offset(0, -5),
           ),
@@ -775,7 +776,7 @@ static const _fitThresholdMeters = 50.0;
               height: 5,
               margin: const EdgeInsets.only(bottom: 6),
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: context.palette.border,
                 borderRadius: BorderRadius.circular(10),
               ),
             ),

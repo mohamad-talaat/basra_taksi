@@ -7,6 +7,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/widgets/app_card.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
 import 'package:basra_taksi/controllers/trip_controller.dart';
@@ -26,6 +28,44 @@ import 'package:basra_taksi/views/shared/widgets/trip_detail_row.dart';
 import '../../utils/ui/iraqi_currency_helper.dart';
 
 enum NavigationApp { googleMaps, waze }
+
+class _SheetShell extends StatelessWidget {
+  const _SheetShell({required this.child, this.padding, this.maxHeight});
+
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final double? maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      constraints:
+          maxHeight == null ? null : BoxConstraints(maxHeight: maxHeight!),
+      decoration: BoxDecoration(
+        color: context.palette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 4,
+      decoration: BoxDecoration(
+        color: context.palette.border,
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
+  }
+}
 
 class TripTrackingSharedWidgets {
   static Widget buildUserInfoSectionExpanded({
@@ -93,23 +133,12 @@ class TripTrackingSharedWidgets {
   static void showNavigationOptions(TripModel trip) {
     Get.bottomSheet(
       SafeArea(
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-          ),
+        child: _SheetShell(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 8),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              const _SheetHandle(),
               const SizedBox(height: 12),
               const Text(
                 'اختر تطبيق الملاحة',
@@ -146,23 +175,12 @@ class TripTrackingSharedWidgets {
   static void _showDestinationOptions(TripModel trip, NavigationApp app) {
     Get.bottomSheet(
       SafeArea(
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-          ),
+        child: _SheetShell(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 8),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              const _SheetHandle(),
               const SizedBox(height: 12),
               const Text(
                 'تحديد المسار إلى...',
@@ -264,14 +282,13 @@ class TripTrackingSharedWidgets {
   }
 
   static Widget buildVehicleInfo(UserModel? driver) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Theme(
-        data: ThemeData().copyWith(dividerColor: Colors.transparent),
+    return AppCard(
+      padding: EdgeInsets.zero,
+      radius: 12,
+      elevated: false,
+      child: Builder(
+        builder: (context) => Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 4.0),
           leading:
@@ -323,6 +340,7 @@ class TripTrackingSharedWidgets {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -335,13 +353,10 @@ class TripTrackingSharedWidgets {
 
     final plateChar = driver.plateLetter ?? "";
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
+      radius: 10,
+      elevated: false,
       child: Row(
         children: [
           Icon(Icons.directions_car, size: 20, color: Colors.blue.shade700),
@@ -380,7 +395,9 @@ class TripTrackingSharedWidgets {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Colors.black, width: 2),
       ),
-      child: Row(
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.black),
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         textDirection: TextDirection.rtl,
         children: [
@@ -436,6 +453,7 @@ class TripTrackingSharedWidgets {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -492,27 +510,14 @@ class TripTrackingSharedWidgets {
     ];
 
     Get.bottomSheet(
-      Container(
-        constraints: BoxConstraints(
-          maxHeight: Get.height * 0.6,
-        ),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
+      _SheetShell(
+        maxHeight: Get.height * 0.6,
         child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 8),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              const _SheetHandle(),
               const SizedBox(height: 12),
               const Text('سبب الإلغاء',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -609,27 +614,14 @@ class TripTrackingSharedWidgets {
     ];
 
     Get.bottomSheet(
-      Container(
-        constraints: BoxConstraints(
-          maxHeight: Get.height * 0.6,
-        ),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
+      _SheetShell(
+        maxHeight: Get.height * 0.6,
         child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 8),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              const _SheetHandle(),
               const SizedBox(height: 12),
               const Text('سبب الإلغاء',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -836,9 +828,9 @@ class TripTrackingSharedWidgets {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.05),
+                color: Colors.green.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.green.withOpacity(0.2)),
+                border: Border.all(color: Colors.green.withValues(alpha: 0.2)),
               ),
               child: Row(
                 children: [
@@ -973,7 +965,7 @@ class TripTrackingSharedWidgets {
             style: TextStyle(
               fontWeight: isHighlighted ? FontWeight.bold : FontWeight.normal,
               fontSize: isHighlighted ? 15 : 14,
-              color: isHighlighted ? Colors.blue.shade800 : Colors.black87,
+              color: isHighlighted ? Colors.blue.shade800 : null,
             ),
           ),
         ),
@@ -1001,7 +993,7 @@ class TripTrackingSharedWidgets {
               color: color,
               iconSize: 20,
               style: IconButton.styleFrom(
-                backgroundColor: color.withOpacity(0.2),
+                backgroundColor: color.withValues(alpha: 0.2),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                 ),
@@ -1058,7 +1050,7 @@ class TripTrackingSharedWidgets {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.15),
+            color: Colors.grey.withValues(alpha: 0.15),
             blurRadius: 6,
             offset: const Offset(0, 3),
           ),
@@ -1156,12 +1148,8 @@ class TripTrackingSharedWidgets {
     }
 
     Get.bottomSheet(
-      Container(
+      _SheetShell(
         padding: const EdgeInsets.all(16),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
         child: Wrap(
           children: [
             ListTile(
