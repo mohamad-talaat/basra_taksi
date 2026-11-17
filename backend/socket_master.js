@@ -5,6 +5,7 @@
  */
 
 const PureWebSocketNotificationService = require('./websocket_notification_pure');
+const logger = require('./lib/logger');
 const { guardedJoin, guardedJoinTrip } = require('./middleware/socket_guard');
 
 module.exports = function setupMasterSocket(io) {
@@ -15,7 +16,7 @@ module.exports = function setupMasterSocket(io) {
   const notificationService = new PureWebSocketNotificationService(io);
   
   io.on('connection', (socket) => {
-    console.log(`🔌 Socket connected: ${socket.id}`);
+    logger.debug(`🔌 Socket connected: ${socket.id}`);
     
     
     notificationService.setupSocketHandlers(socket);
@@ -40,7 +41,7 @@ module.exports = function setupMasterSocket(io) {
         connectedAt: Date.now()
       });
       
-      console.log(`✅ Rider ${riderId} online (Total: ${onlineRiders.size})`);
+      logger.debug(`✅ Rider ${riderId} online (Total: ${onlineRiders.size})`);
       socket.emit('rider_registration_confirmed', { riderId, room: riderRoom, timestamp: Date.now() });
     });
     
@@ -49,7 +50,7 @@ socket.on('join_chat', (data) => {
   const chatId = typeof data === 'string' ? data : data?.chatId;
   if (chatId) {
     guardedJoin(socket, `chat:${chatId}`);
-    console.log(`📡 User joined chat room: chat:${chatId}`);
+    logger.debug(`📡 User joined chat room: chat:${chatId}`);
   }
 });
     
@@ -71,8 +72,8 @@ socket.on('join_chat', (data) => {
         const { User } = require('./models');
       
         await User.updateOne({ uid: driverId }, { $set: { 'additionalData.isOnline': true, lastSeen: new Date() } });
-      } catch (e) { console.error('❌ isOnline update error:', e.message); }
-      console.log(`✅ Driver ${driverId} online (Total: ${onlineDrivers.size})`);
+      } catch (e) { logger.error('❌ isOnline update error:', e.message); }
+      logger.debug(`✅ Driver ${driverId} online (Total: ${onlineDrivers.size})`);
       socket.emit('driver_registration_confirmed', { driverId, room: driverRoom, timestamp: Date.now() });
     });
 
@@ -80,7 +81,7 @@ socket.on('join_chat', (data) => {
     socket.on('join_user_room', (userId) => {
       if (userId && typeof userId === 'string') {
         guardedJoin(socket, `user:${userId}`);
-        console.log(`👥 Socket ${socket.id} joined user:${userId}`);
+        logger.debug(`👥 Socket ${socket.id} joined user:${userId}`);
       }
     });
 
@@ -88,7 +89,7 @@ socket.on('join_chat', (data) => {
     socket.on('join', (roomName) => {
       if (roomName && typeof roomName === 'string') {
         guardedJoin(socket, roomName);
-        console.log(`👥 Socket ${socket.id} joined room: ${roomName}`);
+        logger.debug(`👥 Socket ${socket.id} joined room: ${roomName}`);
       }
     });
     
@@ -108,9 +109,9 @@ socket.on('join_chat', (data) => {
     try {
       const { User } = require('./models');
       await User.updateOne({ uid: driverId }, { $set: { 'additionalData.isOnline': false } });
-    } catch (e) { console.error(e); }
+    } catch (e) { logger.error(e); }
     
-    console.log(`⚪ Driver ${driverId} offline manually`);
+    logger.debug(`⚪ Driver ${driverId} offline manually`);
   }
 });
 
@@ -137,7 +138,7 @@ socket.on('join_chat', (data) => {
           return room && room.size > 0;
         });
         const eligibleIds = onlineInSocket.length > 0 ? onlineInSocket : nearbyDriverIds;
-        console.log(`[trip_created] socket-only emit → ${eligibleIds.length} drivers (no FCM)`);
+        logger.debug(`[trip_created] socket-only emit → ${eligibleIds.length} drivers (no FCM)`);
 
         // Socket-only: no FCM here
         eligibleIds.forEach(uid => {
@@ -152,7 +153,7 @@ socket.on('join_chat', (data) => {
             pickupLng: trip.pickupLocation?.lng,
           });
         });
-      } catch (e) { console.error('❌ trip_created socket error:', e.message); }
+      } catch (e) { logger.error('❌ trip_created socket error:', e.message); }
     });
 
     socket.on('trip_accepted', async (data) => {
@@ -167,11 +168,11 @@ socket.on('join_chat', (data) => {
           status: { $in: ['accepted', 'driver_arrived', 'in_progress'] },
         }).select('_id').lean();
         if (!accepted) {
-          console.warn(`[SOCKET-ACCEPT-REJECTED] trip=${tripId} driver=${driverId} socket=${socket.id}`);
+          logger.warn(`[SOCKET-ACCEPT-REJECTED] trip=${tripId} driver=${driverId} socket=${socket.id}`);
           return;
         }
       } catch (e) {
-        console.error('trip_accepted verify error:', e.message);
+        logger.error('trip_accepted verify error:', e.message);
         return;
       }
       
@@ -185,9 +186,9 @@ socket.on('join_chat', (data) => {
       const notifMaster = require('./notifications_master');
       await notifMaster.notifyTripStatusUpdate(
         tripId, 'accepted', riderId, driverName
-      ).catch(e => console.error('notifyTripAccepted error:', e.message));
+      ).catch(e => logger.error('notifyTripAccepted error:', e.message));
       
-      console.log(`✅ Trip ${tripId} accepted by driver ${driverId}`);
+      logger.info(`✅ Trip ${tripId} accepted by driver ${driverId}`);
     });
     
     socket.on('trip_status_update', async (data) => {
@@ -201,9 +202,9 @@ socket.on('join_chat', (data) => {
       const notifMaster = require('./notifications_master');
       await notifMaster.notifyTripStatusUpdate(
         tripId, status, riderId, driverName
-      ).catch(e => console.error('notifyTripStatus error:', e.message));
+      ).catch(e => logger.error('notifyTripStatus error:', e.message));
       
-      console.log(`📍 Trip ${tripId} status: ${status}`);
+      logger.info(`📍 Trip ${tripId} status: ${status}`);
     });
     
     socket.on('trip_cancelled', async (data) => {
@@ -222,10 +223,10 @@ socket.on('join_chat', (data) => {
           targetUserId,
           { title: ' الرحلة', body: 'تم إلغاء الرحلة' },
           { type: 'trip_cancelled', tripId }
-        ).catch(err => console.error('Notification error:', err));
+        ).catch(err => logger.error('Notification error:', err));
       }
       
-      console.log(`❌ Trip ${tripId} cancelled by ${cancelledBy}`);
+      logger.info(`❌ Trip ${tripId} cancelled by ${cancelledBy}`);
     });
     
     
@@ -266,7 +267,7 @@ io.to('admins').emit('refresh_chat_list', { chatId, tripId });
         );
       }
       
-      console.log(`💬 Message ${senderId} → ${receiverId} in chat ${chatId}`);
+      logger.debug(`💬 Message ${senderId} → ${receiverId} in chat ${chatId}`);
     });
     
     
@@ -290,7 +291,7 @@ io.to('admins').emit('refresh_chat_list', { chatId, tripId });
       const { tripId } = data;
       if (tripId) {
         guardedJoinTrip(socket, tripId, `trip:${tripId}`);
-        console.log(`📍 Socket ${socket.id} joined trip ${tripId}`);
+        logger.debug(`📍 Socket ${socket.id} joined trip ${tripId}`);
       }
     });
     
@@ -298,7 +299,7 @@ io.to('admins').emit('refresh_chat_list', { chatId, tripId });
       const { tripId } = data;
       if (tripId) {
         socket.leave(`trip:${tripId}`);
-        console.log(`🚪 Socket ${socket.id} left trip ${tripId}`);
+        logger.debug(`🚪 Socket ${socket.id} left trip ${tripId}`);
       }
     });
     
@@ -313,13 +314,13 @@ socket.on('disconnect', async () => {
   for (const [driverId, info] of onlineDrivers.entries()) {
     if (info.socketId === socket.id) {
       onlineDrivers.delete(driverId);
-      console.log(`🚪 Driver ${driverId} disconnected (Socket)`);
+      logger.debug(`🚪 Driver ${driverId} disconnected (Socket)`);
       
       
       try {
         await User.updateOne({ uid: driverId }, { $set: { 'additionalData.isOnline': false } });
-        console.log(`📡 DB: Driver ${driverId} set to Offline`);
-      } catch (e) { console.error('Error updating status on disconnect:', e); }
+        logger.debug(`📡 DB: Driver ${driverId} set to Offline`);
+      } catch (e) { logger.error('Error updating status on disconnect:', e); }
       break;
     }
   }
@@ -328,7 +329,7 @@ socket.on('disconnect', async () => {
   for (const [riderId, info] of onlineRiders.entries()) {
     if (info.socketId === socket.id) {
       onlineRiders.delete(riderId);
-      console.log(`🚪 Rider ${riderId} disconnected`);
+      logger.debug(`🚪 Rider ${riderId} disconnected`);
       break;
     }
   }
@@ -359,7 +360,7 @@ socket.on('disconnect', async () => {
       const room = `driver:${id}`;
       io.to(room).emit(event, data);
     });
-    console.log(`📤 Broadcasted ${event} to ${driverIds.length} drivers`);
+    logger.debug(`📤 Broadcasted ${event} to ${driverIds.length} drivers`);
   };
   
   global.broadcastToRiders = (riderIds, event, data) => {
@@ -367,7 +368,7 @@ socket.on('disconnect', async () => {
       const room = `user:${id}`;
       io.to(room).emit(event, data);
     });
-    console.log(`📤 Broadcasted ${event} to ${riderIds.length} riders`);
+    logger.debug(`📤 Broadcasted ${event} to ${riderIds.length} riders`);
   };
   
   global.notificationService = notificationService;

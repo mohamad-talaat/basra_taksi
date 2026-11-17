@@ -1,5 +1,6 @@
 
 const cron = require('node-cron');
+const logger = require('./lib/logger');
 const mongoose = require('mongoose');
 
 
@@ -23,11 +24,11 @@ async function bulkDelete(Model, filter, label) {
     if (!filter || Object.keys(filter).length === 0) throw new Error('empty filter refused');
     const result = await Model.deleteMany(filter);
     if (result.deletedCount > 0) {
-      console.log(`[DynamicCleanup] 🗑️  ${label}: deleted ${result.deletedCount}`);
+      logger.debug(`[DynamicCleanup] 🗑️  ${label}: deleted ${result.deletedCount}`);
     }
     return result.deletedCount;
   } catch (err) {
-    console.error(`[DynamicCleanup] ❌ ${label} failed:`, err.message);
+    logger.error(`[DynamicCleanup] ❌ ${label} failed:`, err.message);
     return 0;
   }
 }
@@ -40,7 +41,7 @@ function initCron() {
   
   
   if (mongoose.connection.readyState !== 1) {
-    console.log('⏳ Waiting for MongoDB connection before starting cron...');
+    logger.debug('⏳ Waiting for MongoDB connection before starting cron...');
     setTimeout(initCron, 2000);
     return;
   }
@@ -61,7 +62,7 @@ function initCron() {
       });
 
       if (inactiveDrivers.length > 0) {
-        console.log(`🧹 Found ${inactiveDrivers.length} inactive drivers`);
+        logger.debug(`🧹 Found ${inactiveDrivers.length} inactive drivers`);
 
         for (const driver of inactiveDrivers) {
           await User.findByIdAndUpdate(driver._id, {
@@ -69,11 +70,11 @@ function initCron() {
             isAvailable: false,
           });
 
-          console.log(`✅ Driver ${driver._id} marked offline (inactive for 10+ min)`);
+          logger.debug(`✅ Driver ${driver._id} marked offline (inactive for 10+ min)`);
         }
       }
     } catch (error) {
-      console.error('❌ Error in driver cleanup cron:', error.message);
+      logger.error('❌ Error in driver cleanup cron:', error.message);
     }
   });
 
@@ -84,16 +85,16 @@ function initCron() {
       const now = new Date();
       const result = await AdminNotification.deleteMany({ expiresAt: { $lt: now } });
       if (result.deletedCount > 0) {
-        console.log(`🔔 Auto-deleted ${result.deletedCount} expired admin notifications`);
+        logger.info(`🔔 Auto-deleted ${result.deletedCount} expired admin notifications`);
       }
     } catch (error) {
-      console.error('❌ Error cleaning expired admin notifications:', error.message);
+      logger.error('❌ Error cleaning expired admin notifications:', error.message);
     }
   });
 
   
   cron.schedule('0 3 * * *', async () => {
-    console.log('[DynamicCleanup] Starting dynamic cleanup...');
+    logger.debug('[DynamicCleanup] Starting dynamic cleanup...');
 
     
     let cfg = {};
@@ -109,7 +110,7 @@ function initCron() {
         inactiveRoomsCleanupDuration: doc?.inactiveRoomsCleanupDuration ?? '90_days',
       };
     } catch (err) {
-      console.error('[DynamicCleanup] Failed to read settings — using defaults:', err.message);
+      logger.error('[DynamicCleanup] Failed to read settings — using defaults:', err.message);
       cfg = {
         chatCleanupDuration:          '1_day',
         specialChatCleanupDuration:   '7_days',
@@ -134,34 +135,34 @@ function initCron() {
     const chatMs = parseDurationMs(cfg.chatCleanupDuration);
     if (chatMs) {
       const cutoff = new Date(Date.now() - chatMs);
-      console.log(`[DynamicCleanup] Chat cutoff: ${cutoff.toISOString()} (${cfg.chatCleanupDuration})`);
+      logger.debug(`[DynamicCleanup] Chat cutoff: ${cutoff.toISOString()} (${cfg.chatCleanupDuration})`);
       totalDeleted += await bulkDelete(Message,         { createdAt:  { $lt: cutoff } }, 'Messages');
       totalDeleted += await bulkDelete(Chat,            { createdAt:  { $lt: cutoff } }, 'Chats');
       totalDeleted += await bulkDelete(TripChatMessage, { timestamp:  { $lt: cutoff } }, 'TripChatMessages');
       totalDeleted += await bulkDelete(TripChat,        { lastActivity: { $lt: cutoff } }, 'TripChats');
     } else {
-      console.log(`[DynamicCleanup] ⏭️  Chat cleanup disabled (chatCleanupDuration=0)`);
+      logger.debug(`[DynamicCleanup] ⏭️  Chat cleanup disabled (chatCleanupDuration=0)`);
     }
 
     
     const specialMs = parseDurationMs(cfg.specialChatCleanupDuration);
     if (specialMs) {
       const cutoff = new Date(Date.now() - specialMs);
-      console.log(`[DynamicCleanup] Support chat cutoff: ${cutoff.toISOString()} (${cfg.specialChatCleanupDuration})`);
+      logger.debug(`[DynamicCleanup] Support chat cutoff: ${cutoff.toISOString()} (${cfg.specialChatCleanupDuration})`);
       totalDeleted += await bulkDelete(SupportChatMessage, { timestamp:    { $lt: cutoff } }, 'SupportChatMessages');
       totalDeleted += await bulkDelete(SupportChat,        { lastActivity:  { $lt: cutoff } }, 'SupportChats');
     } else {
-      console.log(`[DynamicCleanup] ⏭️  Support chat cleanup disabled`);
+      logger.debug(`[DynamicCleanup] ⏭️  Support chat cleanup disabled`);
     }
 
     
     const notifMs = parseDurationMs(cfg.notificationsCleanupDuration);
     if (notifMs) {
       const cutoff = new Date(Date.now() - notifMs);
-      console.log(`[DynamicCleanup] Notifications cutoff: ${cutoff.toISOString()} (${cfg.notificationsCleanupDuration})`);
+      logger.debug(`[DynamicCleanup] Notifications cutoff: ${cutoff.toISOString()} (${cfg.notificationsCleanupDuration})`);
       totalDeleted += await bulkDelete(Notification, { createdAt: { $lt: cutoff } }, 'Notifications');
     } else {
-      console.log(`[DynamicCleanup] ⏭️  Notifications cleanup disabled`);
+      logger.debug(`[DynamicCleanup] ⏭️  Notifications cleanup disabled`);
     }
 
     
@@ -187,10 +188,10 @@ function initCron() {
       }
     } catch (e) {  }
 
-    console.log(`[DynamicCleanup] ✅ Done — total deleted: ${totalDeleted}`);
+    logger.info(`[DynamicCleanup] ✅ Done — total deleted: ${totalDeleted}`);
   });
 
-  console.log('✅ Dynamic cleanup cron started (daily at 3:00 AM)');
+  logger.info('✅ Dynamic cleanup cron started (daily at 3:00 AM)');
 
   isInitialized = true;
 
@@ -218,11 +219,11 @@ function initCron() {
               const filePath = path.join(__dirname, 'uploads', 'sticker_videos', fileName);
               if (fs.existsSync(filePath)) {
                 fs.unlinkSync(filePath);
-                console.log(`🗑️ Deleted sticker video for driver ${driver.uid}: ${fileName}`);
+                logger.debug(`🗑️ Deleted sticker video for driver ${driver.uid}: ${fileName}`);
               }
             }
           } catch (fileErr) {
-            console.warn(`⚠️ Could not delete video for ${driver.uid}:`, fileErr.message);
+            logger.warn(`⚠️ Could not delete video for ${driver.uid}:`, fileErr.message);
           }
         }
 
@@ -246,17 +247,17 @@ function initCron() {
         }
       }
 
-      console.log(`✅ Sticker expiry cron: reset ${expiredDrivers.length} expired driver(s)`);
+      logger.info(`✅ Sticker expiry cron: reset ${expiredDrivers.length} expired driver(s)`);
     } catch (err) {
-      console.error('❌ Sticker expiry cron error:', err.message);
+      logger.error('❌ Sticker expiry cron error:', err.message);
     }
   });
 
-  console.log('✅ Sticker expiry cron started (daily at 4:00 AM)');
+  logger.info('✅ Sticker expiry cron started (daily at 4:00 AM)');
 
   
   cron.schedule('0 2 * * *', async () => {
-    console.log('[InactiveDriverCleanup] Starting...');
+    logger.debug('[InactiveDriverCleanup] Starting...');
 
     
     let cleanupDays = 0;
@@ -266,22 +267,22 @@ function initCron() {
       
       const settingsDoc = await AppSettings.findById('app_pricing').lean();
       if (!settingsDoc) {
-        console.log('[InactiveDriverCleanup] No settings document found — aborting.');
+        logger.debug('[InactiveDriverCleanup] No settings document found — aborting.');
         return;
       }
       
       cleanupDays = parseInt(settingsDoc.inactiveCleanupDays ?? 0, 10);
     } catch (err) {
-      console.error('[InactiveDriverCleanup] Failed to read settings:', err.message);
+      logger.error('[InactiveDriverCleanup] Failed to read settings:', err.message);
       return;
     }
 
     if (!cleanupDays || cleanupDays <= 0) {
-      console.log('[InactiveDriverCleanup] Disabled (inactiveCleanupDays=0) — skipping.');
+      logger.debug('[InactiveDriverCleanup] Disabled (inactiveCleanupDays=0) — skipping.');
       return;
     }
 
-    console.log(`[InactiveDriverCleanup] Threshold: ${cleanupDays} days.`);
+    logger.debug(`[InactiveDriverCleanup] Threshold: ${cleanupDays} days.`);
 
     
     
@@ -292,16 +293,16 @@ function initCron() {
         .select('_id uid lastSeen createdAt')
         .lean();
     } catch (err) {
-      console.error('[InactiveDriverCleanup] Failed to fetch drivers:', err.message);
+      logger.error('[InactiveDriverCleanup] Failed to fetch drivers:', err.message);
       return;
     }
 
     if (!allDrivers.length) {
-      console.log('[InactiveDriverCleanup] No drivers in DB.');
+      logger.debug('[InactiveDriverCleanup] No drivers in DB.');
       return;
     }
 
-    console.log(`[InactiveDriverCleanup] Total drivers analyzed: ${allDrivers.length}`);
+    logger.debug(`[InactiveDriverCleanup] Total drivers analyzed: ${allDrivers.length}`);
 
     
     const now = Date.now();
@@ -311,29 +312,29 @@ function initCron() {
       
       const rawDate = driver.lastSeen ?? driver.createdAt;
       if (!rawDate) {
-        console.warn(`[InactiveDriverCleanup] Driver ${driver._id} has no date — skipping.`);
+        logger.warn(`[InactiveDriverCleanup] Driver ${driver._id} has no date — skipping.`);
         return false;
       }
       
       const dateMs = rawDate instanceof Date ? rawDate.getTime() : new Date(rawDate).getTime();
       if (isNaN(dateMs)) {
-        console.warn(`[InactiveDriverCleanup] Driver ${driver._id} has invalid date — skipping.`);
+        logger.warn(`[InactiveDriverCleanup] Driver ${driver._id} has invalid date — skipping.`);
         return false;
       }
       const inactiveDays = Math.floor((now - dateMs) / (24 * 60 * 60 * 1000));
       if (inactiveDays >= cleanupDays) {
-        console.log(`[InactiveDriverCleanup] Driver ${driver.uid ?? driver._id} inactive ${inactiveDays} days — flagged.`);
+        logger.debug(`[InactiveDriverCleanup] Driver ${driver.uid ?? driver._id} inactive ${inactiveDays} days — flagged.`);
         return true;
       }
       return false;
     });
 
     if (!toDelete.length) {
-      console.log('[InactiveDriverCleanup] No drivers exceed the inactivity threshold.');
+      logger.debug('[InactiveDriverCleanup] No drivers exceed the inactivity threshold.');
       return;
     }
 
-    console.log(`[InactiveDriverCleanup] Flagged for deactivation: ${toDelete.length}/${allDrivers.length}`);
+    logger.info(`[InactiveDriverCleanup] Flagged for deactivation: ${toDelete.length}/${allDrivers.length}`);
 
     
     const Trip        = mongoose.model('Trip');
@@ -355,16 +356,16 @@ function initCron() {
               'additionalData.isOnline': false,
           } }
         );
-        if (r.modifiedCount) { deactivated++; console.log(`[InactiveDriverCleanup] ⏸️ Deactivated driver ${uid ?? id} (no deletion)`); }
+        if (r.modifiedCount) { deactivated++; logger.info(`[InactiveDriverCleanup] ⏸️ Deactivated driver ${uid ?? id} (no deletion)`); }
       } catch (dErr) {
-        console.error(`[InactiveDriverCleanup] ❌ Failed to deactivate driver ${id}:`, dErr.message);
+        logger.error(`[InactiveDriverCleanup] ❌ Failed to deactivate driver ${id}:`, dErr.message);
       }
     }
 
-    console.log(`[InactiveDriverCleanup] Done: ${deactivated}/${toDelete.length} deactivated (soft, reversible).`);
+    logger.info(`[InactiveDriverCleanup] Done: ${deactivated}/${toDelete.length} deactivated (soft, reversible).`);
   });
 
-  console.log('✅ Inactive driver auto-DEACTIVATE cron started (daily at 2:00 AM)');
+  logger.info('✅ Inactive driver auto-DEACTIVATE cron started (daily at 2:00 AM)');
 }
 
 

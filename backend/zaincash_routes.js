@@ -1,4 +1,5 @@
 const express = require('express');
+const logger = require('./lib/logger');
 const router = express.Router();
 const crypto = require('crypto');
 const axios = require('axios');
@@ -17,9 +18,9 @@ const loadConfig = async () => {
     
     if (settings) {
       config = settings.data || settings;
-      console.log('✅ ZainCash config from MongoDB');
+      logger.debug('✅ ZainCash config from MongoDB');
     } else {
-      console.warn('⚠️ Using ENV fallback');
+      logger.warn('⚠️ Using ENV fallback');
       config = {
         baseUrl: process.env.ZAINCASH_BASE_URL || 'https://test.zaincash.iq',
         merchantId: process.env.ZAINCASH_MERCHANT_ID,
@@ -29,12 +30,12 @@ const loadConfig = async () => {
     }
     
     if (!config.merchantId || !config.secretKey) {
-      console.error('❌ ZainCash config incomplete!');
+      logger.error('❌ ZainCash config incomplete!');
     }
     
     return config;
   } catch (error) {
-    console.error('❌ Config load error:', error.message);
+    logger.error('❌ Config load error:', error.message);
     return {
         baseUrl: process.env.ZAINCASH_BASE_URL || 'https://test.zaincash.iq',
         merchantId: process.env.ZAINCASH_MERCHANT_ID,
@@ -58,19 +59,19 @@ const createJWT = (config, amount, orderId, serviceType, redirectUrl) => {
     
     return jwt.sign(payload, config.secretKey);
   } catch (error) {
-    console.error('❌ JWT error:', error);
+    logger.error('❌ JWT error:', error);
     throw error;
   }
 };
 
 router.post('/create', limiters.financial, requireUser, async (req, res) => {
-  console.log('🔥 ZainCash /create', { amount: req.body && req.body.amount, orderId: req.body && req.body.orderId });
+  logger.debug('🔥 ZainCash /create', { amount: req.body && req.body.amount, orderId: req.body && req.body.orderId });
 
   try {
     const config = await loadConfig();
     
     if (!config) {
-      console.error('❌ Config is null');
+      logger.error('❌ Config is null');
       return res.status(500).json({ 
         success: false, 
         message: 'فشل تحميل الإعدادات',
@@ -80,7 +81,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
     
     const { amount, orderId, serviceType, redirectUrl, userId } = req.body;
     
-    console.log('📦 Parsed data:', { amount, orderId, serviceType, redirectUrl, userId });
+    logger.debug('📦 Parsed data:', { amount, orderId, serviceType, redirectUrl, userId });
     
     const amt = Number(amount);
     const amtIqd = toIqd(amount); // integer IQD only (ZainCash JWT + expected-amount record)
@@ -90,7 +91,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
     }
     if (req.user && userId && String(userId) !== req.user.uid && blocked(req, res, `zaincash create for foreign userId=${userId}`)) return;
     if (!amount || !orderId || !serviceType || !redirectUrl) {
-      console.error('❌ Missing fields:', { amount, orderId, serviceType, redirectUrl });
+      logger.error('❌ Missing fields:', { amount, orderId, serviceType, redirectUrl });
       return res.status(400).json({ 
         success: false, 
         message: 'بيانات ناقصة',
@@ -99,7 +100,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
     }
     
     if (!config.merchantId || !config.secretKey) {
-      console.error('❌ Config incomplete:', {
+      logger.error('❌ Config incomplete:', {
         hasMerchantId: !!config.merchantId,
         hasSecretKey: !!config.secretKey,
         hasBaseUrl: !!config.baseUrl,
@@ -112,7 +113,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
       });
     }
     
-    console.log('🔐 Creating JWT with:', {
+    logger.debug('🔐 Creating JWT with:', {
       amount,
       orderId,
       serviceType,
@@ -120,9 +121,9 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
     });
     
     const token = createJWT(config, amtIqd, orderId, serviceType, redirectUrl);
-    console.log(`✅ JWT created for: ${orderId}`);
+    logger.debug(`✅ JWT created for: ${orderId}`);
     
-    console.log('🌐 Calling ZainCash API:', `${config.baseUrl}/transaction/init`);
+    logger.debug('🌐 Calling ZainCash API:', `${config.baseUrl}/transaction/init`);
     
     const zaincashResponse = await axios.post(
       `${config.baseUrl}/transaction/init`,
@@ -137,7 +138,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
       }
     );
     
-    console.log('📥 ZainCash Response:', zaincashResponse.data);
+    logger.debug('📥 ZainCash Response:', zaincashResponse.data);
     
     if (zaincashResponse.data && zaincashResponse.data.id) {
       const transactionId = zaincashResponse.data.id;
@@ -150,9 +151,9 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
           { $setOnInsert: { adminId: 'zaincash-create', type: 'zaincash_expected', Id: String(orderId), newState: { amount: amtIqd, orderId, uid: req.user ? req.user.uid : null }, timestamp: new Date() } },
           { upsert: true }
         );
-      } catch (expErr) { console.warn('[zaincash expected-amount]', expErr.message); }
+      } catch (expErr) { logger.warn('[zaincash expected-amount]', expErr.message); }
       
-      console.log('✅ Success:', { transactionId, paymentUrl });
+      logger.debug('✅ Success:', { transactionId, paymentUrl });
       
       return res.json({
         success: true,
@@ -161,7 +162,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
         message: 'تم إنشاء المعاملة'
       });
     } else {
-      console.error('❌ Invalid ZainCash response:', zaincashResponse.data);
+      logger.error('❌ Invalid ZainCash response:', zaincashResponse.data);
       return res.status(500).json({ 
         success: false, 
         message: 'فشل إنشاء المعاملة',
@@ -170,7 +171,7 @@ router.post('/create', limiters.financial, requireUser, async (req, res) => {
     }
     
   } catch (error) {
-    console.error('❌ ZainCash Error:', { message: error.message, response: error.response?.data });
+    logger.error('❌ ZainCash Error:', { message: error.message, response: error.response?.data });
     
     return res.status(500).json({ 
       success: false, 
@@ -209,7 +210,7 @@ router.post('/verify-and-credit', limiters.financial, requireUser, async (req, r
     if (out.status === 403 && blocked(req, res, `zaincash verify for foreign tx=${txId}`)) return;
     return res.status(out.status).json(out.body);
   } catch (error) {
-    console.error('❌ ZainCash verify error:', error.message);
+    logger.error('❌ ZainCash verify error:', error.message);
     return res.status(500).json({ success: false, message: 'حدث خطأ في الخادم' });
   }
 });
@@ -239,14 +240,14 @@ router.post('/webhook', async (req, res) => {
       const expected = await AdminAction.findById(`zcexp_${zcId}`).select('newState').lean();
       const expAmount = expected && expected.newState ? Number(expected.newState.amount) : null;
       if (expAmount === null) {
-        console.warn(`[ZAINCASH-NO-EXPECTED] id=${zcId} order=${zcOrderId} status=${zcStatus}`);
+        logger.warn(`[ZAINCASH-NO-EXPECTED] id=${zcId} order=${zcOrderId} status=${zcStatus}`);
       } else if (!Number.isFinite(zcAmount) || Math.round(zcAmount) !== expAmount) {
-        console.warn(`[ZAINCASH-AMOUNT-MISMATCH] id=${zcId} order=${zcOrderId} got=${zcAmount} expected=${expAmount}`);
+        logger.warn(`[ZAINCASH-AMOUNT-MISMATCH] id=${zcId} order=${zcOrderId} got=${zcAmount} expected=${expAmount}`);
         await AdminAction.create({
           _id: `zcwhbad_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, adminId: 'zaincash-webhook',
           type: 'zaincash_webhook_amount_mismatch', Id: zcOrderId,
           newState: { status: zcStatus, id: zcId, amount: zcAmount, expected: expAmount }, timestamp: new Date(),
-        }).catch((e) => console.warn('[zaincash webhook audit]', e.message));
+        }).catch((e) => logger.warn('[zaincash webhook audit]', e.message));
         return res.status(409).json({ error: 'Amount mismatch' });
       }
 
@@ -255,23 +256,23 @@ router.post('/webhook', async (req, res) => {
         await AdminAction.create({ _id: `zcwhseen_${zcId}_${zcStatus}`, adminId: 'zaincash-webhook', type: 'zaincash_webhook_seen', Id: zcOrderId, timestamp: new Date() });
       } catch (seenErr) {
         if (!isDupKey(seenErr)) throw seenErr;
-        console.warn(`[ZAINCASH-REPLAY] id=${zcId} status=${zcStatus}`);
+        logger.warn(`[ZAINCASH-REPLAY] id=${zcId} status=${zcStatus}`);
         return res.json({ success: true, data: decoded, replayed: true });
       }
     }
     
-    console.log('✅ Webhook verified:', { id: zcId, orderId: zcOrderId, status: zcStatus, amount: zcAmount });
+    logger.info('✅ Webhook verified:', { id: zcId, orderId: zcOrderId, status: zcStatus, amount: zcAmount });
     try {
       await require('./models').AdminAction.create({
         _id: `zcwh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, adminId: 'zaincash-webhook',
         type: 'zaincash_webhook_verified', Id: String(decoded.orderid || decoded.orderId || ''),
         newState: { status: decoded.status, id: decoded.id, amount: decoded.amount }, timestamp: new Date(),
       });
-    } catch (e) { console.warn('[zaincash webhook audit]', e.message); }
+    } catch (e) { logger.warn('[zaincash webhook audit]', e.message); }
     
     res.json({ success: true, data: decoded });
   } catch (error) {
-    console.error('❌ Webhook error:', error);
+    logger.error('❌ Webhook error:', error);
     res.status(400).json({ error: 'Invalid token' });
   }
 });

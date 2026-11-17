@@ -1,4 +1,5 @@
 const express = require('express');
+const logger = require('./lib/logger');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
@@ -66,12 +67,12 @@ module.exports = (models, io, redisManager, notificationService) => {
         let lockHeld = false;
         let trip = null;
 
-        console.log(`[PAYMENT] Starting process for Trip: ${tripId}, Received: ${received}`);
+        logger.debug(`[PAYMENT] Starting process for Trip: ${tripId}, Received: ${received}`);
 
         try {
             trip = await Trip.findOne({ _id: tripId });
             if (!trip) {
-                console.error(`[PAYMENT ERROR] Trip not found: ${tripId}`);
+                logger.error(`[PAYMENT ERROR] Trip not found: ${tripId}`);
                 return res.status(404).json({ success: false, error: 'الرحلة غير موجودة' });
             }
 
@@ -126,24 +127,24 @@ module.exports = (models, io, redisManager, notificationService) => {
 
             if (isExempt) {
                 commissionAmount = 0;
-                console.log(`🎯 [COMMISSION EXEMPT] Driver ${trip.driverId} | isCommissionExempt=${driver.isCommissionExempt} | stickerStatus=${driver.stickerStatus}`);
+                logger.debug(`🎯 [COMMISSION EXEMPT] Driver ${trip.driverId} | isCommissionExempt=${driver.isCommissionExempt} | stickerStatus=${driver.stickerStatus}`);
             } else {
                 commissionAmount = Math.round(commissionAmount / 250) * 250;
                 commissionAmount = Math.max(minComm, Math.min(maxComm, commissionAmount));
             }
             commissionAmount = toIqd(commissionAmount);
 
-            console.log(`[PAYMENT] origFare=${trueOriginalFare}, afterDiscount=${fareAfterDiscount}, discount=${discountAmount}, commission=${commissionAmount}`);
+            logger.debug(`[PAYMENT] origFare=${trueOriginalFare}, afterDiscount=${fareAfterDiscount}, discount=${discountAmount}, commission=${commissionAmount}`);
 
             const changeAmount = received > finalFare ? received - finalFare : 0;
             if (changeAmount > G.MAX_CHANGE_IQD()) {
-                console.warn(`🚨 [PAYMENT] suspicious change=${changeAmount} trip=${tripId} driver=${trip.driverId}`);
+                logger.warn(`🚨 [PAYMENT] suspicious change=${changeAmount} trip=${tripId} driver=${trip.driverId}`);
                 await Trip.updateOne({ _id: tripId }, { $set: { paymentLock: false } });
                 return res.status(400).json({ success: false, error: 'قيمة الفكة غير منطقية' });
             }
             // وضع monitor: نداء بلا JWT يحرّك فكة بين الأرصدة ⇒ يُسجَّل للمراقبة قبل تفعيل enforce
             if (!req.user && changeAmount > 0) {
-                console.warn(`[PAYMENT-ANON] change=${changeAmount} trip=${tripId} ip=${req.ip}`);
+                logger.warn(`[PAYMENT-ANON] change=${changeAmount} trip=${tripId} ip=${req.ip}`);
             }
 
             const transactions = [];
@@ -151,7 +152,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             let driverDelta = 0;
 
             if (normalizePaymentMethod(trip.paymentMethod) === null) {
-                console.warn(`[PAYMENT-METHOD] unknown value "${String(trip.paymentMethod).slice(0, 20)}" on trip=${tripId} treated as cash`);
+                logger.warn(`[PAYMENT-METHOD] unknown value "${String(trip.paymentMethod).slice(0, 20)}" on trip=${tripId} treated as cash`);
             }
             if (isElectronic(trip.paymentMethod)) {
                 const driverEarnings = trueOriginalFare - commissionAmount;
@@ -218,14 +219,14 @@ module.exports = (models, io, redisManager, notificationService) => {
                     if (stored?.paymentPlan) plan = stored.paymentPlan;
                 }
             } else {
-                console.warn(`[PAYMENT-RECOVERY] resuming stored plan | trip=${tripId}`);
+                logger.warn(`[PAYMENT-RECOVERY] resuming stored plan | trip=${tripId}`);
             }
 
             // شرط الرصيد عند خصم المحفظة: WALLET_ENFORCE_BALANCE=1 (الافتراضي monitor: يسمح ويسجّل بدل ما يكسر العملاء)
             const enforceFunds = process.env.WALLET_ENFORCE_BALANCE === '1';
             const riderBefore  = Number(rider.balance) || 0;
             if (!enforceFunds && plan.riderDelta < 0 && riderBefore + plan.riderDelta < 0) {
-                console.warn(`[PAYMENT-NEGATIVE] rider=${trip.riderId} balance=${riderBefore} debit=${-plan.riderDelta} trip=${tripId}`);
+                logger.warn(`[PAYMENT-NEGATIVE] rider=${trip.riderId} balance=${riderBefore} debit=${-plan.riderDelta} trip=${tripId}`);
             }
 
             const balances = await applyDeltasOnce(User, [
@@ -255,7 +256,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                     // _id حتمي ⇒ إعادة تنفيذ الدفع لا تستهلك الكوبون مرتين
                     // POST /discount-codes/apply يستهلك الكوبون عند التطبيق ⇒ لو سُجّل usage لهذه الرحلة لا نستهلكه ثانيةً (1.5)
                     let firstTime = !(await couponConsumedForTrip(DiscountCodeUsage, { tripId: trip._id, riderId: trip.riderId, codeId: trip.discountCodeId }));
-                    if (!firstTime) console.log(`[PAYMENT] Coupon already consumed for trip=${trip._id} — skipped`);
+                    if (!firstTime) logger.debug(`[PAYMENT] Coupon already consumed for trip=${trip._id} — skipped`);
                     try {
                         if (firstTime) await DiscountCodeUsage?.create({
                             _id: `dcu_pay_${trip._id.toString()}`,
@@ -274,10 +275,10 @@ module.exports = (models, io, redisManager, notificationService) => {
                             { _id: trip.discountCodeId, $expr: { $lt: ['$currentUses', '$maxUses'] } },
                             { $inc: { currentUses: 1 } }
                         );
-                        console.log(`✅ [PAYMENT] Coupon consumed | couponId=${trip.discountCodeId} | rider=${trip.riderId} | discount=${plan.paymentDetails.discountAmount}`);
+                        logger.info(`✅ [PAYMENT] Coupon consumed | couponId=${trip.discountCodeId} | rider=${trip.riderId} | discount=${plan.paymentDetails.discountAmount}`);
                     }
                 } catch (couponErr) {
-                    console.warn(`⚠️ [PAYMENT] Coupon consumption failed (non-fatal) | couponId=${trip.discountCodeId} | err=${couponErr.message}`);
+                    logger.warn(`⚠️ [PAYMENT] Coupon consumption failed (non-fatal) | couponId=${trip.discountCodeId} | err=${couponErr.message}`);
                 }
             }
 
@@ -297,7 +298,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                     redisManager.client.del(`active_trip:${trip.driverId}`),
                     redisManager.client.del(`active_trip:${trip.riderId}`),
                     redisManager.client.del(`trip:${tripId}`),
-                ]).catch(e => console.warn('[PAYMENT] Redis clear:', e.message));
+                ]).catch(e => logger.warn('[PAYMENT] Redis clear:', e.message));
             }
 
             const reportedDiscount = plan.paymentDetails.discountAmount;
@@ -316,7 +317,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                 }
             }
 
-            console.log(`✅ [PAYMENT] Done | Trip:${tripId} | driver.balance=${driverFreshBalance} | discount_reimbursement=${reportedDiscount}`);
+            logger.info(`✅ [PAYMENT] Done | Trip:${tripId} | driver.balance=${driverFreshBalance} | discount_reimbursement=${reportedDiscount}`);
             res.status(200).json({ success: true, message: 'تمت معالجة الدفع بنجاح' });
 
         } catch (error) {
@@ -325,19 +326,19 @@ module.exports = (models, io, redisManager, notificationService) => {
                 await Trip.updateOne(
                     { _id: tripId, paymentStatus: { $ne: 'paid' } },
                     { $set: { paymentLock: false }, $unset: { paymentPlan: 1, paymentState: 1 } }
-                ).catch(e => console.warn('[PAYMENT] unlock failed:', e.message));
-                console.warn(`[PAYMENT] insufficient rider balance | trip=${tripId} rider=${error.uid}`);
+                ).catch(e => logger.warn('[PAYMENT] unlock failed:', e.message));
+                logger.warn(`[PAYMENT] insufficient rider balance | trip=${tripId} rider=${error.uid}`);
                 return res.status(409).json({ success: false, code: 'INSUFFICIENT_BALANCE', error: 'رصيد محفظة الراكب غير كافٍ لإتمام الدفع' });
             }
-            console.error('\n❌❌ [PAYMENT CRITICAL] ─────────────────────────────────────');
-            console.error('CRITICAL PAYMENT ROUTE ERROR:', error.stack || error);
-            console.error('──────────────────────────────────────────────────\n');
+            logger.error('\n❌❌ [PAYMENT CRITICAL] ─────────────────────────────────────');
+            logger.error('CRITICAL PAYMENT ROUTE ERROR:', error.stack || error);
+            logger.error('──────────────────────────────────────────────────\n');
             // فك القفل دائماً: الخطة محفوظة وعلامات paidTrips تجعل إعادة المحاولة آمنة (تُكمل الطرف الناقص فقط)
             if (lockHeld) {
                 await Trip.updateOne(
                     { _id: tripId, paymentStatus: { $ne: 'paid' } },
                     { $set: { paymentLock: false } }
-                ).catch(e => console.warn('[PAYMENT] unlock failed:', e.message));
+                ).catch(e => logger.warn('[PAYMENT] unlock failed:', e.message));
             }
             res.status(500).json({
                 success: false,
@@ -359,7 +360,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             const fullTrip = await enrichTripData(trip);
             res.json({ trip: fullTrip });
         } catch (error) {
-            console.error('❌ Active trip error:', error);
+            logger.error('❌ Active trip error:', error);
             res.json({ trip: null });
         }
     });
@@ -382,7 +383,7 @@ module.exports = (models, io, redisManager, notificationService) => {
         const { driverId }   = req.body;
         let ownsLock = false; // only the request that took the in-memory lock may release it
         const busyReply = (otherId) => {
-            console.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} other=${otherId}`);
+            logger.warn(`[ACCEPT-BUSY] driver=${driverId} trip=${tripId} other=${otherId}`);
             return res.status(409).json({ error: 'Driver already has an active trip', code: 'DRIVER_BUSY' });
         };
         try {
@@ -406,7 +407,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                 await Promise.all([
                     redisManager.client.del(`active_trip:${driverId}`),
                     redisManager.client.del(`active_trip:${trip.riderId}`),
-                ]).catch(e => console.warn('[ACCEPT] Redis clear:', e.message));
+                ]).catch(e => logger.warn('[ACCEPT] Redis clear:', e.message));
             }
             const fullTrip = await enrichTripData(trip);
             if (global.io) {
@@ -419,10 +420,10 @@ module.exports = (models, io, redisManager, notificationService) => {
                         { type: 'trip_accepted', tripId: trip._id.toString() }
                     );
                 }
-            } catch (pushError) { console.error('❌ Push Notification Error:', pushError); }
+            } catch (pushError) { logger.error('❌ Push Notification Error:', pushError); }
             res.json({ success: true, trip: fullTrip });
         } catch (error) {
-            console.error('❌ Acceptance Error:', error);
+            logger.error('❌ Acceptance Error:', error);
             res.status(400).json({ error: error.expose ? error.message : 'Failed to accept trip' });
         } finally {
             if (ownsLock) TripLock.delete(tripId);
@@ -451,7 +452,7 @@ module.exports = (models, io, redisManager, notificationService) => {
         try {
             settings = await models.AppSettings.findById('app_pricing').lean();
         } catch (e) {
-            console.warn('[FARE] pricing settings unavailable:', e.message);
+            logger.warn('[FARE] pricing settings unavailable:', e.message);
             return null;
         }
         return fareCalc.quoteTripFare({
@@ -493,7 +494,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                 const storedFare = toIqd(pending.newFare);
                 let newFare = storedFare;
                 if (quote && fareCalc.serverAuthority() && !fareCalc.isWithinTolerance(storedFare, quote.fare)) {
-                    console.warn(`[FARE-CORRECTED] approve trip=${tripId} stored=${storedFare} server=${quote.fare}`);
+                    logger.warn(`[FARE-CORRECTED] approve trip=${tripId} stored=${storedFare} server=${quote.fare}`);
                     newFare = quote.fare;
                 }
                 newFare = Math.max(newFare, toIqd(trip.fare));
@@ -553,7 +554,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             }
             res.json({ success: true, approved: isApproved, trip: updated.toObject(), message: isApproved ? 'Changes applied' : 'Changes rejected' });
         } catch (error) {
-            console.error('[APPROVAL] Critical error:', error);
+            logger.error('[APPROVAL] Critical error:', error);
             res.status(500).json({ success: false, error: 'Failed to process approval' });
         }
     });
@@ -585,7 +586,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             else if (fareCalc.serverAuthority()) finalFare = quote.fare;
             else finalFare = Math.max(clientFare || quote.fare, currentFare);
             if (quote && clientFare > 0 && !fareCalc.isWithinTolerance(clientFare, finalFare)) {
-                console.warn(`[FARE-CORRECTED] trip=${tripId} client=${clientFare} server=${finalFare} km=${quote.distanceKm} straight=${quote.straightKm} notes=${quote.notes.join('|') || '-'} rider=${trip.riderId}`);
+                logger.warn(`[FARE-CORRECTED] trip=${tripId} client=${clientFare} server=${finalFare} km=${quote.distanceKm} straight=${quote.straightKm} notes=${quote.notes.join('|') || '-'} rider=${trip.riderId}`);
             }
 
             // A second request while one is still pending must not overwrite the ORIGINAL snapshot
@@ -630,7 +631,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             }
             res.json({ success: true, message: 'Trip updated, waiting for driver approval', newFare: finalFare });
         } catch (error) {
-            console.error('[UPDATE DEST] Critical error:', error);
+            logger.error('[UPDATE DEST] Critical error:', error);
             res.status(500).json({ success: false, error: 'Failed to update destination' });
         }
     });
@@ -665,9 +666,9 @@ module.exports = (models, io, redisManager, notificationService) => {
                 try {
                     if (models.DiscountCode) {
                         await models.DiscountCode.updateOne({ code: oldTrip.discountCode.toUpperCase() }, { $inc: { currentUses: -1 } });
-                        console.log(`↩️ [DISCOUNT ROLLBACK/status] code=${oldTrip.discountCode}`);
+                        logger.info(`↩️ [DISCOUNT ROLLBACK/status] code=${oldTrip.discountCode}`);
                     }
-                } catch (e) { console.warn('[DISCOUNT ROLLBACK/status]:', e.message); }
+                } catch (e) { logger.warn('[DISCOUNT ROLLBACK/status]:', e.message); }
             }
             if (trip.riderId && ['driver_arrived', 'in_progress', 'completed'].includes(status)) {
                 const driverName = trip.driverName || fullTrip.driver?.name || 'السائق';
@@ -707,9 +708,9 @@ module.exports = (models, io, redisManager, notificationService) => {
                         try {
                             if (models.DiscountCode) {
                                 await models.DiscountCode.updateOne({ code: trip.discountCode.toUpperCase() }, { $inc: { currentUses: -1 } });
-                                console.log(`↩️ [DISCOUNT ROLLBACK] code=${trip.discountCode}, trip=${trip._id}`);
+                                logger.info(`↩️ [DISCOUNT ROLLBACK] code=${trip.discountCode}, trip=${trip._id}`);
                             }
-                        } catch (e) { console.warn('[DISCOUNT ROLLBACK]:', e.message); }
+                        } catch (e) { logger.warn('[DISCOUNT ROLLBACK]:', e.message); }
                     }
                 } else if (trip.riderId && ['driver_arrived', 'in_progress', 'completed'].includes(req.body.status)) {
                     const driverName = trip.driverName || fullTrip.driver?.name || 'السائق';
@@ -734,14 +735,14 @@ module.exports = (models, io, redisManager, notificationService) => {
             }).sort({ createdAt: -1 }).limit(limit).lean();
             res.json({ success: true, trips });
         } catch (error) {
-            console.error('❌ Trip history error:', error);
+            logger.error('❌ Trip history error:', error);
             res.status(500).json({ success: false, error: error.message });
         }
     });
 
     
     router.post('/', tripCreationLimiter, requireUser, bindBodyIdentity('riderId'), requireActiveUser, G.createSanitizer, async (req, res) => {
-        console.log('🔍 [CREATE TRIP] Received riderId:', req.body.riderId);
+        logger.debug('🔍 [CREATE TRIP] Received riderId:', req.body.riderId);
         try {
             const tripId   = req.body._id || req.body.id || `trip_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
             const rawStops = req.body.additionalStops || [];
@@ -759,7 +760,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             // best-effort server-side recalculation attempt first.
             let incomingFare = Number(req.body.fare);
             if (!Number.isFinite(incomingFare) || incomingFare <= 0) {
-                console.warn(`⚠️ [CREATE TRIP] Zero/invalid fare received from rider=${req.body.riderId}: ${req.body.fare}`);
+                logger.warn(`⚠️ [CREATE TRIP] Zero/invalid fare received from rider=${req.body.riderId}: ${req.body.fare}`);
 
                 let recalculatedFare = null;
                 const distanceKm = Number(req.body.distance);
@@ -781,12 +782,12 @@ module.exports = (models, io, redisManager, notificationService) => {
                         const total = routeFare + plusFee + waitFee;
                         recalculatedFare = Math.max(minFare, Math.ceil(total / 250) * 250);
                     } catch (recalcErr) {
-                        console.error('❌ [CREATE TRIP] Server-side fare recalculation failed:', recalcErr.message);
+                        logger.error('❌ [CREATE TRIP] Server-side fare recalculation failed:', recalcErr.message);
                     }
                 }
 
                 if (recalculatedFare && recalculatedFare > 0) {
-                    console.log(`♻️ [CREATE TRIP] Recalculated fare server-side: ${recalculatedFare} (was ${req.body.fare})`);
+                    logger.debug(`♻️ [CREATE TRIP] Recalculated fare server-side: ${recalculatedFare} (was ${req.body.fare})`);
                     incomingFare = recalculatedFare;
                     req.body.fare = recalculatedFare;
                 } else {
@@ -835,7 +836,7 @@ module.exports = (models, io, redisManager, notificationService) => {
 
                 resolvedCouponId = coupon._id.toString();
                 couponForCap = coupon;
-                console.log(`🔒 [CREATE TRIP] Coupon validated (not yet consumed): code=${cleanCode}, couponId=${resolvedCouponId}, userId=${userId}`);
+                logger.debug(`🔒 [CREATE TRIP] Coupon validated (not yet consumed): code=${cleanCode}, couponId=${resolvedCouponId}, userId=${userId}`);
             }
 
             // 🛡️ منع التلاعب بالخصم/السعر الأصلي: بدون كوبون صالح لا يوجد خصم، ومع كوبون لا يتجاوز قيمته
@@ -870,7 +871,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             // paymentMethod: 'cash' | 'app' ('wallet' is a legacy alias of 'app'); unknown values fall back to cash (logged), never rejected.
             const normalizedMethod = normalizePaymentMethod(tripBody.paymentMethod);
             if (normalizedMethod === null) {
-                console.warn(`[PAYMENT-METHOD] unknown value "${String(tripBody.paymentMethod).slice(0, 20)}" coerced to cash rider=${tripBody.riderId}`);
+                logger.warn(`[PAYMENT-METHOD] unknown value "${String(tripBody.paymentMethod).slice(0, 20)}" coerced to cash rider=${tripBody.riderId}`);
             }
             tripBody.paymentMethod = normalizedMethod || 'cash';
             const trip = new models.Trip({
@@ -882,7 +883,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                 createdAt: new Date()
             });
             await trip.save();
-            console.log('✅ [CREATE TRIP] Saved:', trip._id, '| discountCodeId:', trip.discountCodeId || 'none');
+            logger.info('✅ [CREATE TRIP] Saved:', trip._id, '| discountCodeId:', trip.discountCodeId || 'none');
 
             if (verifiedNearbyDriverIds.length > 0) {
                 notificationService.notifyNearbyDrivers(verifiedNearbyDriverIds, {
@@ -914,7 +915,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             }
             res.status(201).json({ success: true, trip });
         } catch (error) {
-            console.error('❌ [CREATE TRIP] Error:', error);
+            logger.error('❌ [CREATE TRIP] Error:', error);
             res.status(400).json({ error: error.message });
         }
     });
