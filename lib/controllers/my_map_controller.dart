@@ -832,6 +832,17 @@ class MyMapController extends GetxController {
     MapMarkerService.clearAllMarkers(markers);
   }
 
+  /// Must be called by any State that owns the vsync passed to the animated
+  /// camera helpers, before its own `super.dispose()`: this controller outlives
+  /// the view, so an active ticker would otherwise leak into a disposed State.
+  void stopMapAnimation() {
+    final c = _mapAnimationController;
+    _mapAnimationController = null;
+    if (c == null) return;
+    c.stop();
+    c.dispose();
+  }
+
   void animatedMapMove(
       LatLng destLocation, double destZoom, TickerProvider vsync) {
     if (!_isMapControllerInitialized || _isDisposed) return;

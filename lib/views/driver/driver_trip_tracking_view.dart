@@ -871,6 +871,9 @@ Widget _buildInfoChip({
     logger.i('🧹 [Driver] بدء dispose لـ DriverTripTrackingView');
     _disposed = true;
     _stopAllListenersAndTimers();
+    if (Get.isRegistered<MyMapController>()) {
+      Get.find<MyMapController>().stopMapAnimation();
+    }
 
     if (_pulseController.isAnimating) {
       _pulseController.stop();

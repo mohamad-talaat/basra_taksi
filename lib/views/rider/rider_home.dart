@@ -377,6 +377,7 @@ class _RiderHomeViewState extends State<RiderHomeView>
     _riderLogTimer?.cancel();
     _fareDebounceTimer?.cancel();
     _manualMoveTimer?.cancel();
+    mapController.stopMapAnimation();
     _slideController.dispose();
     _priceAnimationController.dispose();
     _bottomSheetController.dispose();

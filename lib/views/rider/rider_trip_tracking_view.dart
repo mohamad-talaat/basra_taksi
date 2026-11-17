@@ -592,6 +592,7 @@ static const _fitThresholdMeters = 50.0;
     _isDisposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _cleanupResources();
+    mapController.stopMapAnimation();
     _isExpanded.dispose();
     _isViewInitialized = false;
     super.dispose();

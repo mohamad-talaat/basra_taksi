@@ -446,6 +446,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
     WakelockPlus.disable();
     _locationWorker?.dispose();
     _tripRequestsWorker?.dispose();
+    map.stopMapAnimation();
     _slideController.stop();
     _slideController.dispose();
     disposeAccountStatusMixin();
