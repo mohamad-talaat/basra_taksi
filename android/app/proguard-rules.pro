@@ -214,3 +214,48 @@
 # Google Maps
 -keep class com.google.android.gms.maps.** { *; }
 -keep interface com.google.android.gms.maps.** { *; }
+
+
+###########################################
+# --- Audit 4.1: R8 release hardening ---
+###########################################
+# Crashlytics readable traces
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# App native code (Kotlin services/receivers/launchers)
+-keep class com.ns21arb.** { *; }
+
+# flutter_local_notifications: Gson reflection over generic types
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+-keep class * implements com.google.gson.TypeAdapterFactory
+-keep class * implements com.google.gson.JsonSerializer
+-keep class * implements com.google.gson.JsonDeserializer
+-keep class com.google.gson.stream.** { *; }
+
+# Socket.IO (socket_io_client is pure Dart; kept for any Java transitive client)
+-keep class io.socket.** { *; }
+-dontwarn io.socket.**
+
+# FMTC / ObjectBox
+-keep class io.objectbox.** { *; }
+-dontwarn io.objectbox.**
+
+# flutter_secure_storage / Tink / errorprone
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.crypto.tink.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn org.checkerframework.**
+
+# Play Core (deferred components stubs referenced by Flutter engine)
+-dontwarn com.google.android.play.core.**
+
+# Other plugins with Java/Kotlin entry points
+-keep class com.pichillilorenzo.** { *; }
+-keep class io.flutter.plugins.webviewflutter.** { *; }
+-keep class com.baseflow.permissionhandler.** { *; }
+-keep class io.flutter.plugins.googlesignin.** { *; }
+-keep class com.aboutyou.dart_packages.sign_in_with_apple.** { *; }
+-keep class dev.fluttercommunity.plus.** { *; }
