@@ -44,8 +44,8 @@ class FareDisplaySection extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [Colors.green.shade500, Colors.green.shade700],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: AlignmentDirectional.topEnd,
+            end: AlignmentDirectional.bottomStart,
           ),
           borderRadius: BorderRadius.circular(16),
         ),

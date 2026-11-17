@@ -287,15 +287,15 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
                 borderRadius: BorderRadius.circular(20),
                 gradient: LinearGradient(
                   colors: [
-                    config.gradientColors.first.withOpacity(0.45),
-                    config.gradientColors.last.withOpacity(0.45),
+                    config.gradientColors.first.withValues(alpha: 0.45),
+                    config.gradientColors.last.withValues(alpha: 0.45),
                   ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  begin: AlignmentDirectional.topEnd,
+                  end: AlignmentDirectional.bottomStart,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
+                    color: Colors.black.withValues(alpha: 0.08),
                     blurRadius: isSelected ? 18 : 6,
                     offset: Offset(0, isSelected ? 8 : 4),
                   ),
@@ -322,7 +322,7 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
                             ),
                             errorWidget: (context, url, error) => Container(
                               color:
-                                  config.gradientColors.first.withOpacity(0.3),
+                                  config.gradientColors.first.withValues(alpha: 0.3),
                               child: const Icon(
                                 Icons.image_not_supported,
                                 color: Colors.white70,
@@ -333,12 +333,12 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
                         : Image.asset(
                             config.imageUrl,
                             fit: BoxFit.fill,
-                            color: Colors.white.withOpacity(0.05),
+                            color: Colors.white.withValues(alpha: 0.05),
                             colorBlendMode: BlendMode.lighten,
                             errorBuilder: (context, error, stackTrace) =>
                                 Container(
                               color:
-                                  config.gradientColors.first.withOpacity(0.3),
+                                  config.gradientColors.first.withValues(alpha: 0.3),
                               child: const Icon(
                                 Icons.image_not_supported,
                                 color: Colors.white70,
@@ -349,7 +349,7 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
                     if (isSelected)
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.12),
+                          color: Colors.white.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
                         ),
                       ),

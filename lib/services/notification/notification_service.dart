@@ -534,7 +534,7 @@ class NotificationService extends GetxService {
           title: const Text('🔋 تحسين الإشعارات'),
           content: const Text(
             'لضمان وصول الإشعارات بشكل فوري، يُفضّل تعطيل Battery Optimization لهذا التطبيق.\n\nهل تريد فتح الإعدادات؟',
-            textAlign: TextAlign.right,
+            textAlign: TextAlign.start,
           ),
           actions: [
             TextButton(
