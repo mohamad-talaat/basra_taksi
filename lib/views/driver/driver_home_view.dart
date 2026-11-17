@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:basra_taksi/config/backend_config.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/core/theme/app_spacing.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/mixins/error_handling_mixin.dart';
 import 'package:basra_taksi/models/trip_model.dart';
@@ -142,7 +144,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
   Widget _buildDebtLimitScreen() {
     final debtLimit = AppSettingsService.to.driverDebtLimitIqD;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -170,7 +172,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.red.withOpacity(0.35),
+                              color: Colors.red.withValues(alpha: 0.35),
                               blurRadius: 24,
                               spreadRadius: 6,
                             ),
@@ -199,9 +201,11 @@ class _DriverHomeViewState extends State<DriverHomeView>
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: AppColors.danger.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.red.shade200, width: 1.5),
+                    border: Border.all(
+                        color: AppColors.danger.withValues(alpha: 0.35),
+                        width: 1.5),
                   ),
                   child: Column(
                     children: [
@@ -210,7 +214,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Colors.red.shade900,
+                          color: context.palette.textPrimary,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -219,7 +223,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                         'لن تتمكن من استقبال أي رحلات جديدة حتى تسديد ديونك. يرجى شحن رصيدك للمتابعة.',
                         style: TextStyle(
                             fontSize: 15,
-                            color: Colors.grey.shade700,
+                            color: context.palette.textSecondary,
                             height: 1.5),
                         textAlign: TextAlign.center,
                       ),
@@ -231,9 +235,10 @@ class _DriverHomeViewState extends State<DriverHomeView>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: AppColors.warning.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.orange.shade200),
+                    border: Border.all(
+                        color: AppColors.warning.withValues(alpha: 0.4)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -241,21 +246,24 @@ class _DriverHomeViewState extends State<DriverHomeView>
                       Icon(Icons.warning_amber_rounded,
                           color: Colors.orange.shade700, size: 28),
                       const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('حد الديون المسموح',
-                              style: TextStyle(
-                                  fontSize: 13, color: Colors.grey.shade600)),
-                          Text(
-                            '${debtLimit.toStringAsFixed(0)} د.ع',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orange.shade800,
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('حد الديون المسموح',
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: context.palette.textSecondary)),
+                            Text(
+                              '${debtLimit.toStringAsFixed(0)} د.ع',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.warning,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -270,8 +278,9 @@ class _DriverHomeViewState extends State<DriverHomeView>
                         style: TextStyle(
                             fontSize: 17, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green.shade600,
+                      backgroundColor: AppColors.successDark,
                       foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
@@ -288,8 +297,9 @@ class _DriverHomeViewState extends State<DriverHomeView>
                     label: const Text('تسجيل الخروج',
                         style: TextStyle(fontSize: 16)),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.grey.shade700,
-                      side: BorderSide(color: Colors.grey.shade400),
+                      foregroundColor: context.palette.textSecondary,
+                      side: BorderSide(color: context.palette.border),
+                      minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
@@ -481,17 +491,17 @@ class _DriverHomeViewState extends State<DriverHomeView>
             maxHeight: MediaQuery.of(context).size.height * 0.54,
             minHeight: 250,
           ),
-          margin: const EdgeInsets.only(
+          margin: const EdgeInsetsDirectional.only(
             bottom: 10,
-            left: 10,
-            right: 10,
+            start: 10,
+            end: 10,
           ),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.palette.surface,
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.12),
+                color: Colors.black.withValues(alpha: 0.12),
                 blurRadius: 16,
                 spreadRadius: 1,
                 offset: const Offset(0, -4),
@@ -744,7 +754,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Colors.orange.withOpacity(0.4),
+              color: Colors.orange.withValues(alpha: 0.4),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -839,20 +849,20 @@ class _DriverHomeViewState extends State<DriverHomeView>
         child: GestureDetector(
           onTap: () => _scaffoldKey.currentState?.openDrawer(),
           child: Container(
-            width: 45,
-            height: 45,
+            width: AppSpacing.minTouchTarget,
+            height: AppSpacing.minTouchTarget,
             decoration: BoxDecoration(
-              color: const Color.fromARGB(255, 229, 227, 230),
+              color: context.palette.surface,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 10,
                   spreadRadius: 2,
                 ),
               ],
             ),
-            child: const Icon(Icons.menu, color: Colors.black54),
+            child: Icon(Icons.menu, color: context.palette.textSecondary),
           ),
         ),
       ),
@@ -1016,7 +1026,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
         : 'للأسف، التعديلات التي قدمتها لم تستوفِ المتطلبات. يرجى التحقق من البيانات والمستندات وإعادة رفعها بشكل صحيح.';
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -1044,7 +1054,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: mainColor.withOpacity(0.3),
+                              color: mainColor.withValues(alpha: 0.3),
                               blurRadius: 20,
                               spreadRadius: 5,
                             ),
@@ -1064,7 +1074,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: Colors.grey.shade800,
+                    color: context.palette.textPrimary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -1092,7 +1102,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                         message,
                         style: TextStyle(
                           fontSize: 16,
-                          color: Colors.grey.shade700,
+                          color: context.palette.textSecondary,
                           height: 1.6,
                         ),
                         textAlign: TextAlign.center,
@@ -1160,7 +1170,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue.shade600,
+                      backgroundColor: AppColors.primaryDark,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -1196,7 +1206,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green.shade600,
+                      backgroundColor: AppColors.successDark,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -1222,7 +1232,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.grey.shade600,
+                      backgroundColor: AppColors.neutral700,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -1237,7 +1247,8 @@ class _DriverHomeViewState extends State<DriverHomeView>
                   isPendingEdit
                       ? 'نحن نعمل على مراجعة تعديلاتك بأسرع وقت ممكن'
                       : 'تواصل معنا إذا كنت بحاجة للمساعدة',
-                  style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                  style: TextStyle(
+                      fontSize: 14, color: context.palette.textSecondary),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 40),
@@ -1258,16 +1269,16 @@ class _DriverHomeViewState extends State<DriverHomeView>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
+              color: color.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: color, size: 24),
@@ -1282,13 +1293,14 @@ class _DriverHomeViewState extends State<DriverHomeView>
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade700,
+                    color: context.palette.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  style: TextStyle(
+                      fontSize: 13, color: context.palette.textSecondary),
                 ),
               ],
             ),

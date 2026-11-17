@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/models/trip_model.dart';
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/core/theme/app_spacing.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:get/get.dart';
 import '../../utils/ui/iraqi_currency_helper.dart';
@@ -65,7 +67,7 @@ class TripRequestWidgets {
       ),
     ];
 
-    return Padding(
+    return Builder(builder: (context) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -87,7 +89,7 @@ class TripRequestWidgets {
                           child: Center(
                             child: Container(
                               width: 1.2,
-                              color: Colors.grey.shade200,
+                              color: context.palette.border,
                             ),
                           ),
                         ),
@@ -117,7 +119,7 @@ class TripRequestWidgets {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade800,
+                            color: context.palette.textPrimary,
                             height: 1.25,
                           ),
                         ),
@@ -130,7 +132,7 @@ class TripRequestWidgets {
           );
         }),
       ),
-    );
+    ));
   }
 
   
@@ -180,11 +182,13 @@ class TripRequestWidgets {
     );
   }
 
-  static Widget _vertDivider() => Container(
-        width: 1,
-        height: 28,
-        color: Colors.grey.shade100,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
+  static Widget _vertDivider() => Builder(
+        builder: (context) => Container(
+          width: 1,
+          height: 28,
+          color: context.palette.border,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+        ),
       );
 
   
@@ -209,9 +213,9 @@ class TripRequestWidgets {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -276,7 +280,7 @@ class _StatCell extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: valueBold ? FontWeight.w900 : FontWeight.bold,
-            color: valueColor ?? Colors.black87,
+            color: valueColor ?? context.palette.textPrimary,
           ),
         ),
         const SizedBox(height: 1),
@@ -285,8 +289,9 @@ class _StatCell extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 10,
-            color:
-                valueBold ? (valueColor ?? Colors.grey) : Colors.grey.shade500,
+            color: valueBold
+                ? (valueColor ?? context.palette.textSecondary)
+                : context.palette.textSecondary,
           ),
         ),
       ],
@@ -389,7 +394,7 @@ class _TripRequestCardState extends State<_TripRequestCard> {
             height: 3,
             margin: const EdgeInsets.only(top: 4, bottom: 4),
             decoration: BoxDecoration(
-              color: Colors.grey.shade200,
+              color: context.palette.border,
               borderRadius: BorderRadius.circular(10),
             ),
           ),
@@ -440,9 +445,9 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                     Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.palette.surface,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.grey.shade300, width: 1),
+                        border: Border.all(color: context.palette.border, width: 1),
                       ),
                       child: const Icon(
                         Icons.swap_horiz_rounded,
@@ -554,7 +559,7 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TripRequestWidgets.buildTripLocations(trip),
-                  Divider(color: Colors.grey.shade100, thickness: 1, height: 8),
+                  Divider(color: context.palette.border, thickness: 1, height: 8),
                   TripRequestWidgets.buildTripStats(trip),
                   TripRequestWidgets._buildInlineTags(trip),
                   const SizedBox(height: 2),
@@ -712,7 +717,7 @@ class _HoldToAcceptButtonState extends State<HoldToAcceptButton>
 
   @override
   Widget build(BuildContext context) {
-    const double height = 40;
+    const double height = AppSpacing.minTouchTarget;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -747,7 +752,7 @@ class _HoldToAcceptButtonState extends State<HoldToAcceptButton>
                       FractionallySizedBox(
                         widthFactor: _holdController.value,
                         alignment: Alignment.centerLeft,
-                        child: Container(color: Colors.black.withOpacity(0.18)),
+                        child: Container(color: Colors.black.withValues(alpha: 0.18)),
                       ),
                       const Center(
                         child: Row(
@@ -846,7 +851,7 @@ class _CustomExpandableTileState extends State<CustomExpandableTile> {
                   expanded
                       ? Icons.keyboard_arrow_up_rounded
                       : Icons.keyboard_arrow_down_rounded,
-                  color: Colors.grey.shade700,
+                  color: context.palette.textSecondary,
                   size: 22,
                 ),
               ],
