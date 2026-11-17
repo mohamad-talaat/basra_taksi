@@ -374,18 +374,21 @@ router.get('/api/admin/trip-chats', async (req, res) => {
 
         
         
+        // One user query for all chats (was one query per chat = N+1); each chat still gets only its own participants.
+        const allParticipantIds = [...new Set(chats.flatMap((c) => (c.participants || []).map(String)))];
+        const allChatUsers = allParticipantIds.length
+            ? await models.User.find({
+                $or: [{ uid: { $in: allParticipantIds } }, { _id: { $in: allParticipantIds } }]
+            }, { uid: 1, _id: 1, name: 1, userType: 1 }).lean()
+            : [];
         const enriched = await Promise.all(chats.map(async (chat) => {
             let participantDetails = {};
             const pIds = chat.participants || [];
             
             if (pIds.length > 0) {
                 
-                const users = await models.User.find({
-                    $or: [
-                        { uid: { $in: pIds } },
-                        { _id: { $in: pIds } }
-                    ]
-                }, { uid: 1, _id: 1, name: 1, userType: 1 }).lean();
+                const pSet = new Set(pIds.map(String));
+                const users = allChatUsers.filter((u) => pSet.has(String(u.uid)) || pSet.has(String(u._id)));
 
                 users.forEach(u => {
                     const key = u.uid || u._id.toString();

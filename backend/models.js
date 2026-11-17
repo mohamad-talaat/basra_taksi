@@ -611,6 +611,23 @@ const ReportSchema = new mongoose.Schema({
   status: { type: String, enum: ['open', 'reviewed', 'closed'], default: 'open' }
 }, { timestamps: true });
 
+// ═══════ Phase 2.5: additive compound indexes (no schema/response change; built in the background on startup) ═══════
+// Each one matches a real query: trip history/active lookups sorted by createdAt, driver pending requests,
+// payment sweeper scan, chat pagination/unread counts, and wallet/withdrawal listings.
+const BG = { background: true };
+TripSchema.index({ riderId: 1, createdAt: -1 }, BG);                    // GET /trips/history + 24h abuse check (rider side)
+TripSchema.index({ driverId: 1, createdAt: -1 }, BG);                   // GET /trips/history + driver stats (driver side)
+TripSchema.index({ status: 1, nearbyDriverIds: 1, createdAt: -1 }, BG); // driver_pending_routes: pending trips offered to a driver
+TripSchema.index({ paymentState: 1 }, { ...BG, sparse: true });          // lib/payment_sweeper.js (runs every minute)
+MessageSchema.index({ chatId: 1, timestamp: 1 }, BG);                   // chat history sorted by time
+MessageSchema.index({ chatId: 1, receiverId: 1, read: 1 }, BG);         // unread count + mark-as-read
+TripChatMessageSchema.index({ chatId: 1, timestamp: 1 }, BG);
+SupportChatMessageSchema.index({ chatId: 1, timestamp: 1 }, BG);
+TransactionSchema.index({ userId: 1, createdAt: -1 }, BG);              // GET /transactions/:userId (sort createdAt, limit 50)
+WalletTransactionSchema.index({ userId: 1, createdAt: -1 }, BG);
+WithdrawalRequestSchema.index({ status: 1, createdAt: -1 }, BG);        // admin pending list / badge counts
+RatingSchema.index({ createdAt: -1 }, BG);                              // dashboard ratings (sort createdAt desc, limit)
+
 // ═══════ سياسة عدم الحذف النهائي (Soft Delete) + حارس الاستعلامات الشاملة ═══════
 const { softDeletePlugin, queryGuard } = require('./middleware/soft_delete');
 mongoose.plugin(queryGuard, { deduplicate: true });
