@@ -3,13 +3,36 @@ module.exports = function register(ctx) {
   const { app, mongoose, redisManager, requireAdmin, models, activeTrips,
     connectedClients, limiters, notificationService } = ctx;
 
+const withTimeout = (p, ms) => Promise.race([
+  p,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms).unref()),
+]);
+
 app.get('/health', async (req, res) => {
-  res.json({
-    status: 'ok',
+  const shuttingDown = Boolean(app.locals.shuttingDown);
+  let mongoOk = false;
+  let redisOk = false;
+  try {
+    if (mongoose.connection.readyState === 1) {
+      await withTimeout(mongoose.connection.db.admin().ping(), 2000);
+      mongoOk = true;
+    }
+  } catch (_) { mongoOk = false; }
+  try {
+    if (redisManager.isConnected && redisManager.client && typeof redisManager.client.ping === 'function') {
+      await withTimeout(redisManager.client.ping(), 1000);
+      redisOk = true;
+    }
+  } catch (_) { redisOk = false; }
+
+  // Mongo is mandatory; Redis is an optional accelerator (degraded, not down).
+  const healthy = mongoOk && !shuttingDown;
+  res.status(healthy ? 200 : 503).json({
+    status: shuttingDown ? 'shutting_down' : mongoOk ? (redisOk ? 'ok' : 'degraded') : 'down',
     timestamp: new Date(),
     uptime: process.uptime(),
-    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-    redis: redisManager.isConnected ? 'connected' : 'disconnected'
+    mongodb: mongoOk ? 'connected' : 'disconnected',
+    redis: redisOk ? 'connected' : 'disconnected',
   });
 });
 

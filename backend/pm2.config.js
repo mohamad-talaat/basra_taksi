@@ -6,6 +6,7 @@ module.exports = {
     autorestart: true,
     watch: false,
     max_memory_restart: '500M',
+    kill_timeout: 12000, // > FORCE_EXIT_MS (10s) in middleware/terminal_handlers.js
     env: {
       NODE_ENV: 'production',
       PORT: 3000
