@@ -13,7 +13,7 @@ class PhoneAuthView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.palette.surface,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -41,8 +41,24 @@ class PhoneAuthView extends StatelessWidget {
                   children: [
                     const SizedBox(height: 20),
                     _buildHeader(context),
-                    const SizedBox(height: 40),
-                    _buildPhoneForm(context),
+                    const SizedBox(height: 32),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: context.palette.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: context.palette.border),
+                        boxShadow: [
+                          BoxShadow(
+                            color: context.palette.shadow,
+                            blurRadius: 24,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: _buildPhoneForm(context),
+                    ),
                     const Spacer(),
                     _buildContinueButton(context),
                     const SizedBox(height: 20),
@@ -64,16 +80,21 @@ class PhoneAuthView extends StatelessWidget {
           width: 64,
           height: 64,
           decoration: BoxDecoration(
-            color: _getUserTypeColor().withValues(alpha: 0.14),
+            color: AppColors.brand,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-                color: _getUserTypeColor().withValues(alpha: 0.5), width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.brand.withValues(alpha: 0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Icon(
             authController.selectedUserType.value == UserType.rider
                 ? Icons.person
                 : Icons.drive_eta,
-            color: _getUserTypeColor(),
+            color: AppColors.inkOnAccent,
             size: 30,
           ),
         ),
@@ -230,7 +251,7 @@ class PhoneAuthView extends StatelessWidget {
                     : () => _validateAndSendOTP(),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.brand,
-                  foregroundColor: AppColors.primary,
+                  foregroundColor: AppColors.inkOnAccent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(28),
                   ),
@@ -333,11 +354,6 @@ class PhoneAuthView extends StatelessWidget {
     return phone;
   }
 
-  Color _getUserTypeColor() {
-    return authController.selectedUserType.value == UserType.rider
-        ? AppColors.success
-        : AppColors.brand;
-  }
 }
 
 class _IraqPhoneFormatter extends TextInputFormatter {

@@ -19,12 +19,17 @@ class UserTypeSelectionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AppUpgradeWrapper(
       child: Scaffold(
+        backgroundColor: p.background,
         body: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [AppColors.primary, AppColors.primaryDark],
+              colors: isDark
+                  ? [p.background, p.surface]
+                  : [const Color(0xFFFFF3D1), AppColors.canvasLight, AppColors.canvasLight],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -39,9 +44,9 @@ class UserTypeSelectionView extends StatelessWidget {
                       ? _buildWelcomeBanner()
                       : const SizedBox.shrink()),
                   const SizedBox(height: 20),
-                  _buildHeader(),
+                  _buildHeader(context),
                   const Spacer(),
-                  _buildUserOptions(),
+                  _buildUserOptions(context),
                   const Spacer(),
                 ],
               ),
@@ -52,7 +57,8 @@ class UserTypeSelectionView extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
+    final p = context.palette;
     return Column(
       children: [
         Container(
@@ -60,7 +66,7 @@ class UserTypeSelectionView extends StatelessWidget {
           height: 124,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.white.withValues(alpha: 0.06),
+            color: p.surface,
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.brand, width: 2),
             boxShadow: [
@@ -81,12 +87,12 @@ class UserTypeSelectionView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        const Text(
+        Text(
           'تكسي البصرة',
           style: TextStyle(
             fontSize: 30,
             fontWeight: FontWeight.w800,
-            color: AppColors.brand,
+            color: p.textPrimary,
             letterSpacing: 1.1,
           ),
         ),
@@ -96,7 +102,7 @@ class UserTypeSelectionView extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 16,
-            color: AppColors.white.withValues(alpha: 0.75),
+            color: p.textSecondary,
             fontWeight: FontWeight.w500,
             height: 1.5,
           ),
@@ -141,13 +147,15 @@ class UserTypeSelectionView extends StatelessWidget {
     );
   }
 
-  Widget _buildUserOptions() {
+  Widget _buildUserOptions(BuildContext context) {
+    final p = context.palette;
     return Column(
       children: [
         _buildSocialButton(
           label: 'تسجيل الدخول باستخدام Google',
-          color: AppColors.white,
-          textColor: AppColors.primary,
+          color: p.surface,
+          textColor: p.textPrimary,
+          borderColor: p.border,
           icon: Icons.g_mobiledata,
           iconColor: Colors.red,
           isLoading: authController.isLoading.value,
@@ -156,10 +164,11 @@ class UserTypeSelectionView extends StatelessWidget {
         const SizedBox(height: 16),
         _buildSocialButton(
           label: 'تسجيل الدخول باستخدام Apple',
-          color: AppColors.black,
-          textColor: AppColors.white,
+          color: p.surface,
+          textColor: p.textPrimary,
+          borderColor: p.border,
           icon: Icons.apple,
-          iconColor: AppColors.white,
+          iconColor: p.textPrimary,
           onTap: () => _showUserTypeDialog('apple'),
         ),
         const SizedBox(height: 16),
@@ -216,6 +225,7 @@ class UserTypeSelectionView extends StatelessWidget {
     required Color textColor,
     required IconData icon,
     required Color iconColor,
+    Color borderColor = Colors.transparent,
     bool isLoading = false,
     required VoidCallback onTap,
   }) {
@@ -230,7 +240,7 @@ class UserTypeSelectionView extends StatelessWidget {
           elevation: 3,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
-            side: BorderSide(color: AppColors.white.withValues(alpha: 0.18)),
+            side: BorderSide(color: borderColor),
           ),
         ),
         child: isLoading
@@ -294,7 +304,8 @@ class UserTypeSelectionView extends StatelessWidget {
                   title: 'سائق',
                   subtitle: 'للعمل وكسب المال',
                   icon: Icons.directions_car,
-                  background: AppColors.primary,
+                  background: AppColors.brand,
+                  foreground: AppColors.inkOnAccent,
                   loginType: loginType,
                   userType: UserType.driver,
                 ),
@@ -331,6 +342,7 @@ class UserTypeSelectionView extends StatelessWidget {
     required String subtitle,
     required IconData icon,
     required Color background,
+    Color foreground = Colors.white,
     required UserType userType,
     required String loginType,
   }) {
@@ -382,8 +394,8 @@ class UserTypeSelectionView extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 26,
-                backgroundColor: AppColors.brand.withValues(alpha: 0.2),
-                child: Icon(icon, size: 28, color: AppColors.brandBright),
+                backgroundColor: foreground.withValues(alpha: 0.16),
+                child: Icon(icon, size: 28, color: foreground),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -392,24 +404,24 @@ class UserTypeSelectionView extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: foreground,
                       ),
                     ),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: Colors.white70,
+                        color: foreground.withValues(alpha: 0.8),
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios,
-                  color: Colors.white70, size: 16),
+              Icon(Icons.arrow_forward_ios,
+                  color: foreground.withValues(alpha: 0.8), size: 16),
             ],
           ),
         ),

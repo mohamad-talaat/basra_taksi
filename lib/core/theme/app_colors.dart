@@ -14,6 +14,9 @@ abstract final class AppColors {
   static const Color brandDark = Color(0xFFD97706); // amber-600
   static const Color brandSoft = Color(0xFFFEF3C7); // amber-100
 
+  /// Dark ink for any text/icon drawn over a yellow/amber surface (both themes).
+  static const Color inkOnAccent = Color(0xFF0F172A);
+
   /// Charcoal navy primary (2026) (`Colors.blue`).
   static const Color primary = Color(0xFF0F172A); // charcoal navy (slate-900)
   static const Color primaryDark = Color(0xFF0B1220); // app bars / deepest navy

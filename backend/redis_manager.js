@@ -11,6 +11,9 @@ class RedisManager {
     this.isConnected = false;
   }
 
+  /** Alias for the ioredis instance (callers across routes use `redisManager.client`). */
+  get client() { return this.redis; }
+
   async connect() {
     try {
       this.redis = new Redis({

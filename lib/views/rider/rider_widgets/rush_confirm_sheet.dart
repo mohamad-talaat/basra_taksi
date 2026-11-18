@@ -25,7 +25,6 @@ Future<bool> showRushConfirmSheet({
 
 const Color _kRushYellow = Color(0xFFFFC107);
 const Color _kRushYellowSoft = Color(0xFFFFF8E1);
-const Color _kRushYellowDark = Color(0xFF8D6E00);
 
 class _RushConfirmSheet extends StatelessWidget {
   const _RushConfirmSheet({required this.currentFare, required this.newFare});
@@ -58,13 +57,16 @@ class _RushConfirmSheet extends StatelessWidget {
               const SizedBox(height: 20),
               const CircleAvatar(
                 radius: 28,
-                backgroundColor: _kRushYellowSoft,
-                child: Icon(Icons.bolt, size: 32, color: _kRushYellow),
+                backgroundColor: _kRushYellow,
+                child: Icon(Icons.bolt, size: 32, color: AppColors.inkOnAccent),
               ),
               const SizedBox(height: 12),
               Text(
                 'أنا مستعجل'.tr,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: context.palette.textPrimary),
               ),
               const SizedBox(height: 8),
               Text(
@@ -109,7 +111,7 @@ class _FareComparison extends StatelessWidget {
         children: [
           Text(
             'الأجرة الجديدة'.tr,
-            style: const TextStyle(color: _kRushYellowDark, fontSize: 14),
+            style: const TextStyle(color: AppColors.inkOnAccent, fontSize: 14),
           ),
           const SizedBox(height: 4),
           TweenAnimationBuilder<double>(
@@ -123,7 +125,7 @@ class _FareComparison extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.bold,
-                color: _kRushYellowDark,
+                color: AppColors.inkOnAccent,
               ),
             ),
           ),
@@ -131,8 +133,9 @@ class _FareComparison extends StatelessWidget {
           Text(
             '${currentFare.toInt()} ${'د.ع'.tr}',
             style: TextStyle(
-              color: context.palette.textSecondary,
+              color: AppColors.inkOnAccent.withValues(alpha: 0.7),
               decoration: TextDecoration.lineThrough,
+              decorationColor: AppColors.inkOnAccent,
             ),
           ),
         ],
@@ -169,7 +172,7 @@ class _Actions extends StatelessWidget {
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: _kRushYellow,
-              foregroundColor: Colors.black87,
+              foregroundColor: AppColors.inkOnAccent,
               elevation: 0,
               minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(
