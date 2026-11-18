@@ -26,8 +26,8 @@
     <!-- Used by the (disabled) flutter_local_notifications boot receiver below -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Not used (Play-restricted): incoming trips use the full-screen-intent notification. tools:node=remove strips it even if a plugin merges it in. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
+<!-- Lets a trip request jump to the front over other apps. "Restricted settings" only affects sideloaded APKs. -->
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- ✅ السماح بفتح روابط خارجية + مكوّنات إعدادات الشركات المصنّعة (التشغيل التلقائي)
          ملاحظة: بدون إعلان الحزم أدناه، أندرويد 11+ يمنع التطبيق من "رؤيتها" فيرجع

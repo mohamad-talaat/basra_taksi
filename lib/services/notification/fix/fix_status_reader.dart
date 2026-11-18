@@ -17,6 +17,9 @@ class FixStatusReader {
     switch (step) {
       case FixStep.notifications:
         return _flag(await PermissionGateway.isNotificationGranted());
+      case FixStep.overlay: 
+      return _flag(await PermissionGateway.isOverlayGranted());
+      
       case FixStep.fullScreenIntent:
         return _flag(await PermissionGateway.isFullScreenIntentGranted());
       case FixStep.battery:

@@ -11,6 +11,7 @@ import 'package:basra_taksi/services/notification/widgets/fix_dialog_footer.dart
 import 'package:basra_taksi/services/notification/widgets/fix_dialog_header.dart';
 import 'package:basra_taksi/services/notification/widgets/full_screen_intent_tile.dart';
 import 'package:basra_taksi/services/notification/widgets/notification_permission_tile.dart';
+import 'package:basra_taksi/services/notification/widgets/overlay_permission_tile.dart';
 import 'package:basra_taksi/services/notification/widgets/permission_step_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -52,6 +53,7 @@ class SmartNotificationFix {
         'notifications': await PermissionGateway.isNotificationGranted(),
         'fullScreenIntent': await PermissionGateway.isFullScreenIntentGranted(),
         'batteryUnrestricted': await PermissionGateway.isBatteryUnrestricted(),
+   'overlay': await PermissionGateway.isOverlayGranted(),
       };
 
   static void markHidePermanently() => FixStorage.hideForever();
@@ -61,6 +63,7 @@ class SmartNotificationFix {
   static Future<bool> _needsFix({required bool isDriver}) async {
     if (FixStorage.isHiddenForever || FixStorage.isRateLimited) return false;
     if (!await PermissionGateway.isNotificationGranted()) return true;
+    if (!await PermissionGateway.isOverlayGranted()) return true;
     if (!isDriver) return false;
     if (!await PermissionGateway.isFullScreenIntentGranted()) return true;
     if (!await PermissionGateway.isBatteryUnrestricted()) return true;
@@ -178,6 +181,8 @@ class NotificationFixDialog extends StatelessWidget {
     switch (step) {
       case FixStep.notifications:
         return NotificationPermissionTile(isDriver: controller.isDriver, state: state);
+   case FixStep.overlay:
+  return OverlayPermissionTile(state: state);
    case FixStep.fullScreenIntent:
         return FullScreenIntentTile(state: state);
       case FixStep.battery:

@@ -355,14 +355,21 @@ class BackendService {
   }
 
   /// Runs [fn]; on a 401 it renews the JWT silently and replays [fn] once. The session is only
-  /// declared lost when the renewal proves it (no Firebase user / identity refused) or when the
-  /// replay with a fresh JWT is rejected too.
+  /// declared lost when the renewal itself proves it (no Firebase user / identity refused).
   Future<T> _withSilentRenewal<T>(Future<T> Function() fn) async {
     try {
       return await fn();
     } on _UnauthorizedException {
       final outcome = await SessionAuth.ensureSession(force: true);
-      if (outcome == SessionRenewal.renewed) return await fn();
+      if (outcome == SessionRenewal.renewed) {
+        try {
+          return await fn();
+        } on _UnauthorizedException {
+          // The identity was just proven (fresh JWT). A 401 on this one request must never wipe the
+          // session: it would kick the driver to login when a trip card fetches rider data.
+          throw const _UnauthorizedException(sessionLost: false);
+        }
+      }
       if (outcome.sessionLost) rethrow;
       throw const _UnauthorizedException(sessionLost: false);
     }

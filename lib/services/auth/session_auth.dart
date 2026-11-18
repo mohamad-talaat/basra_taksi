@@ -146,7 +146,12 @@ class SessionAuth {
 
   static Future<SessionRenewal> _renew({required bool force}) async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      // Cold start from a trip push: Firebase may not have restored the persisted user yet.
+      final user = FirebaseAuth.instance.currentUser ??
+          await FirebaseAuth.instance
+              .authStateChanges()
+              .first
+              .timeout(const Duration(seconds: 3), onTimeout: () => null);
       if (user == null || !_silentAllowed) return SessionRenewal.noSession;
 
       final jwt = await _readJwt();

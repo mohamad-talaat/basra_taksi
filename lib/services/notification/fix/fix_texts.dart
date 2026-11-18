@@ -21,11 +21,17 @@ class FixTexts {
   static const couldNotOpenBattery =
       'تعذّر فتح نافذة التفعيل. اضغط مرة أخرى لفتح إعدادات البطارية.';
 
+// static const overlayRestrictedHelp =
+//     'إذا ظهرت رسالة «تم منع التطبيق من الوصول»: افتح معلومات التطبيق، اضغط النقاط الثلاث ⋮ في الأعلى، '
+//     'واختر «السماح بالإعدادات المقيدة»، ثم ارجع هنا وفعّل الإذن. '
+//     'تظهر هذه الخطوة في النسخة التجريبية المثبتة يدوياً فقط، وتختفي عند التحميل من Google Play.';
        
   static String actionLabel(FixStep step, {required bool batteryRetry}) {
     switch (step) {
       case FixStep.notifications:
         return 'السماح بالإشعارات';
+            case FixStep.overlay: return 'السماح بالظهور فوق التطبيقات';
+
       case FixStep.fullScreenIntent:
         return 'تفعيل العرض على شاشة القفل';
       case FixStep.battery:
@@ -39,6 +45,8 @@ class FixTexts {
     switch (step) {
       case FixStep.notifications:
         return 'لم يتم السماح بعد. اضغط للمحاولة مرة أخرى.';
+         case FixStep.overlay:
+          return 'لم يتم التفعيل بعد. فعّل الخيار ثم ارجع، وإذا مُنع الوصول اتبع الخطوات أسفل البطاقة.';
       case FixStep.fullScreenIntent:
         return 'لم يتم التفعيل بعد. فعّل الخيار ثم ارجع للتطبيق.';
       case FixStep.battery:

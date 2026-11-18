@@ -12,6 +12,8 @@ class PermissionGateway {
 
   static const _channel = MethodChannel('com.ns21arb/permissions');
   static Future<DeviceSnapshot>? _deviceFuture;
+  static Future<bool> isOverlayGranted() => _check('canDrawOverlays');
+  static Future<bool> openOverlaySettings() => _launch('openOverlaySettings');
  
   // -- device ---------------------------------------------------------------
   static Future<DeviceSnapshot> device() => _deviceFuture ??= _loadDevice();

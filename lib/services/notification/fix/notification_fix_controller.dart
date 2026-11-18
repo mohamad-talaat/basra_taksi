@@ -59,6 +59,7 @@ class NotificationFixController extends GetxController with WidgetsBindingObserv
     final device = await PermissionGateway.device();
     final list = <FixStep>[FixStep.notifications];
     if (isDriver) {
+      list.add(FixStep.overlay);
       if (device.sdkInt >= 34) list.add(FixStep.fullScreenIntent);
       list.add(FixStep.battery);
       // if (await PermissionGateway.canOpenAutostart()) list.add(FixStep.autostart);
