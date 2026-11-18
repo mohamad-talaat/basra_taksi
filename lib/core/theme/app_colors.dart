@@ -8,20 +8,21 @@ import 'package:flutter/material.dart';
 /// [AppPalette] and are read with `context.palette`.
 abstract final class AppColors {
   // ── Brand ────────────────────────────────────────────────────────────────
-  /// Taksi orange — splash / identity (`Colors.orange`).
-  static const Color brand = Color(0xFFFF9800);
-  static const Color brandDark = Color(0xFFF57C00); // orange.shade700
-  static const Color brandSoft = Color(0xFFFFF3E0); // orange.shade50
+  /// Taksi gold identity (2026) — splash / identity (`Colors.orange`).
+  static const Color brand = Color(0xFFF59E0B); // taxi gold (amber-500)
+  static const Color brandBright = Color(0xFFFFC107); // highlight gold
+  static const Color brandDark = Color(0xFFD97706); // amber-600
+  static const Color brandSoft = Color(0xFFFEF3C7); // amber-100
 
-  /// Theme seed / primary actions (`Colors.blue`).
-  static const Color primary = Color(0xFF2196F3);
-  static const Color primaryDark = Color(0xFF1976D2); // blue.shade700
-  static const Color primarySoft = Color(0xFFE3F2FD); // blue.shade50
+  /// Charcoal navy primary (2026) (`Colors.blue`).
+  static const Color primary = Color(0xFF0F172A); // charcoal navy (slate-900)
+  static const Color primaryDark = Color(0xFF0B1220); // app bars / deepest navy
+  static const Color primarySoft = Color(0xFFE2E8F0); // slate-200
 
   // ── Semantic ─────────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF4CAF50); // green
-  static const Color successDark = Color(0xFF388E3C); // green.shade700
-  static const Color successSoft = Color(0xFFE8F5E9); // green.shade50
+  static const Color success = Color(0xFF10B981); // emerald-500
+  static const Color successDark = Color(0xFF059669); // emerald-600
+  static const Color successSoft = Color(0xFFD1FAE5); // emerald-100
 
   static const Color danger = Color(0xFFF44336); // red
   static const Color dangerDark = Color(0xFFE53935); // red.shade600
@@ -50,7 +51,7 @@ abstract final class AppColors {
   static const Color neutral900 = Color(0xFF212121);
 
   /// Light screen canvas used by several screens (`0xFFF7F8FA`).
-  static const Color canvasLight = Color(0xFFF7F8FA);
+  static const Color canvasLight = Color(0xFFF6F7FB);
 }
 
 /// Theme-aware color roles. Registered on both themes in `app.dart`;
@@ -84,27 +85,27 @@ class AppPalette extends ThemeExtension<AppPalette> {
   static const AppPalette light = AppPalette(
     background: AppColors.canvasLight,
     surface: AppColors.white,
-    surfaceVariant: AppColors.neutral100,
-    border: AppColors.neutral300,
-    textPrimary: AppColors.neutral900,
-    textSecondary: AppColors.neutral600,
-    textDisabled: AppColors.neutral400,
-    shadow: Color(0x14000000),
-    skeletonBase: AppColors.neutral200,
-    skeletonHighlight: AppColors.neutral50,
+    surfaceVariant: Color(0xFFEEF1F7),
+    border: Color(0xFFE2E8F0),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF64748B),
+    textDisabled: Color(0xFF94A3B8),
+    shadow: Color(0x140F172A),
+    skeletonBase: Color(0xFFE5E9F2),
+    skeletonHighlight: Color(0xFFF6F7FB),
   );
 
   static const AppPalette dark = AppPalette(
-    background: Color(0xFF121212),
-    surface: Color(0xFF1E1E1E),
-    surfaceVariant: Color(0xFF2A2A2A),
-    border: Color(0xFF3A3A3A),
-    textPrimary: Color(0xFFEDEDED),
-    textSecondary: Color(0xFFB0B0B0),
-    textDisabled: Color(0xFF6E6E6E),
-    shadow: Color(0x66000000),
-    skeletonBase: Color(0xFF2A2A2A),
-    skeletonHighlight: Color(0xFF3A3A3A),
+    background: Color(0xFF0B0F17),
+    surface: Color(0xFF141B26),
+    surfaceVariant: Color(0xFF1C2533),
+    border: Color(0xFF2A3445),
+    textPrimary: Color(0xFFF1F5F9),
+    textSecondary: Color(0xFF94A3B8),
+    textDisabled: Color(0xFF64748B),
+    shadow: Color(0x80000000),
+    skeletonBase: Color(0xFF1C2533),
+    skeletonHighlight: Color(0xFF2A3445),
   );
 
   @override

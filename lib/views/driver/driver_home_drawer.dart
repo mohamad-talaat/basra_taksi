@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
+import 'package:basra_taksi/widgets/theme_mode_tile.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -61,6 +62,7 @@ class DriverDrawer extends StatelessWidget {
                     'الإعدادات',
                     AppRoutes.DRIVER_SETTINGS,
                   ),
+                  const ThemeModeTile(),
                   const Divider(height: 24, thickness: 0.6),
                   ListTile(
                       leading: Icon(Icons.chat_bubble_outline,

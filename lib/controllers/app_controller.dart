@@ -30,6 +30,26 @@ class AppController extends GetxController {
   StreamSubscription? _networkWatcher;
 
   final RxBool isDarkMode = false.obs;
+  final Rx<ThemeMode> themeMode = ThemeMode.system.obs;
+
+  static const String _themeModeKey = 'theme_mode';
+
+  /// Saved choice (`system` | `light` | `dark`). Falls back to the legacy
+  /// `dark_mode` bool for users upgrading from older versions, else `system`.
+  static ThemeMode readSavedThemeMode() {
+    try {
+      final box = GetStorage();
+      final saved = box.read(_themeModeKey);
+      if (saved == 'dark') return ThemeMode.dark;
+      if (saved == 'light') return ThemeMode.light;
+      if (saved == 'system') return ThemeMode.system;
+      final legacy = box.read('dark_mode');
+      if (legacy is bool) return legacy ? ThemeMode.dark : ThemeMode.light;
+    } catch (e) {
+      logSwallowed('app.readThemeMode', e);
+    }
+    return ThemeMode.system;
+  }
   final Rx<Locale> currentLocale = const Locale('ar', 'EG').obs;
   final RxString currentLanguage = 'ar'.obs;
 
@@ -177,7 +197,7 @@ class AppController extends GetxController {
     try {
       final box = GetStorage();
 
-      isDarkMode.value = box.read('dark_mode') ?? false;
+      themeMode.value = readSavedThemeMode();
       currentLanguage.value = box.read('language') ?? 'ar';
       soundsEnabled.value = box.read('sounds_enabled') ?? true;
       vibrationsEnabled.value = box.read('vibrations_enabled') ?? true;
@@ -213,13 +233,24 @@ class AppController extends GetxController {
     loadingMessage.value = '';
   }
 
+  Future<void> setThemeMode(ThemeMode mode) async {
+    try {
+      themeMode.value = mode;
+      _applyTheme();
+      GetStorage().write(
+        _themeModeKey,
+        mode == ThemeMode.dark
+            ? 'dark'
+            : mode == ThemeMode.light
+                ? 'light'
+                : 'system',
+      );
+    } catch (e) { logSwallowed('app.setThemeMode', e); }
+  }
+
   Future<void> toggleTheme() async {
     try {
-      isDarkMode.value = !isDarkMode.value;
-      _applyTheme();
-
-      final box = GetStorage();
-      box.write('dark_mode', isDarkMode.value);
+      await setThemeMode(isDarkMode.value ? ThemeMode.light : ThemeMode.dark);
 
       Get.snackbar(
         'تم تغيير المظهر',
@@ -231,15 +262,12 @@ class AppController extends GetxController {
   }
 
   void _applyTheme() {
-    if (isDarkMode.value) {
-      Get.changeTheme(ThemeData.dark().copyWith(
-        primaryColor: Colors.blue,
-      ));
-    } else {
-      Get.changeTheme(ThemeData.light().copyWith(
-        primaryColor: Colors.blue,
-      ));
-    }
+    // Themes live in app.dart (tokens + AppPalette); only the mode switches here.
+    Get.changeThemeMode(themeMode.value);
+    isDarkMode.value = themeMode.value == ThemeMode.dark ||
+        (themeMode.value == ThemeMode.system &&
+            WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+                Brightness.dark);
   }
 
   Future<void> changeLanguage(String languageCode) async {

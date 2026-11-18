@@ -42,6 +42,13 @@ extension AppTextTint on TextStyle {
   TextStyle primary(BuildContext context) =>
       copyWith(color: context.palette.textPrimary);
 
+  /// Gold accent text (links, highlights) — readable on both themes.
+  TextStyle accent(BuildContext context) => copyWith(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.brandBright
+            : AppColors.brandDark,
+      );
+
   /// Secondary / hint text color of the current theme.
   TextStyle secondary(BuildContext context) =>
       copyWith(color: context.palette.textSecondary);

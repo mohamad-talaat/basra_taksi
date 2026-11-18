@@ -29,8 +29,8 @@ class MyApp extends StatelessWidget {
         theme: _lightTheme(),
         darkTheme: _darkTheme(),
         themeMode: Get.isRegistered<AppController>()
-            ? (AppController.to.isDarkMode.value ? ThemeMode.dark : ThemeMode.light)
-            : ThemeMode.light,
+            ? AppController.to.themeMode.value
+            : AppController.readSavedThemeMode(),
         locale: Get.isRegistered<AppController>()
             ? AppController.to.currentLocale.value
             : const Locale('ar', 'IQ'),
@@ -61,20 +61,36 @@ class MyApp extends StatelessWidget {
     final dark = brightness == Brightness.dark;
     final barBg = dark ? p.surface : AppColors.primaryDark;
     final barFg = dark ? p.textPrimary : AppColors.white;
+    // Gold is the action color in both modes; text on it is always dark navy.
+    const accent = AppColors.brand;
+    final onAccent = dark ? p.background : AppColors.primary;
     const buttonShape =
         RoundedRectangleBorder(borderRadius: AppSpacing.borderMd);
     const buttonSize = Size(64, AppSpacing.minTouchTarget);
 
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.primary,
+      brightness: brightness,
+    ).copyWith(
+      primary: dark ? accent : AppColors.primary,
+      onPrimary: dark ? onAccent : AppColors.white,
+      secondary: accent,
+      onSecondary: onAccent,
+      tertiary: AppColors.success,
+      error: AppColors.danger,
+      surface: p.surface,
+      onSurface: p.textPrimary,
+      onSurfaceVariant: p.textSecondary,
+      surfaceContainerHighest: p.surfaceVariant,
+      outline: p.border,
+      outlineVariant: p.border,
+    );
+
     final base = ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      primarySwatch: Colors.blue,
-      primaryColor: Colors.blue,
       fontFamily: 'Cairo',
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primary,
-        brightness: brightness,
-      ),
+      colorScheme: scheme,
       extensions: <ThemeExtension<dynamic>>[p],
     );
 
@@ -127,19 +143,48 @@ class MyApp extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           minimumSize: buttonSize,
           shape: buttonShape,
+          backgroundColor: accent,
+          foregroundColor: onAccent,
+          disabledBackgroundColor: p.surfaceVariant,
+          disabledForegroundColor: p.textDisabled,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: buttonSize,
           shape: buttonShape,
+          backgroundColor: accent,
+          foregroundColor: onAccent,
+          disabledBackgroundColor: p.surfaceVariant,
+          disabledForegroundColor: p.textDisabled,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: buttonSize,
           shape: buttonShape,
+          side: BorderSide(color: dark ? accent : p.border),
         ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? onAccent : p.textSecondary,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? accent : p.surfaceVariant,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? accent : p.border,
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: accent,
+        foregroundColor: onAccent,
+      ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
       ),
     );
   }
