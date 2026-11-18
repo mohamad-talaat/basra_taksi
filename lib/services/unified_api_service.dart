@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:basra_taksi/models/trip_model.dart';
 import 'package:http/http.dart' as http;
+import 'package:basra_taksi/services/shared_http_client.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as client;
 import '../config/backend_config.dart';
@@ -56,7 +57,7 @@ class UnifiedApiService extends GetxService {
   void _startHealthCheck() {
     _healthTimer = Timer.periodic(const Duration(seconds: 45), (_) async {
       try {
-        final res = await http
+        final res = await sharedHttp
             .get(Uri.parse('$_baseUrl/health'))
             .timeout(const Duration(seconds: 5));
         final wasUnhealthy = !isHealthy.value;
@@ -360,23 +361,23 @@ class UnifiedApiService extends GetxService {
 
     switch (method) {
       case 'GET':
-        return http
+        return sharedHttp
             .get(uri, headers: headers)
             .timeout(const Duration(seconds: 12));
       case 'POST':
-        return http
+        return sharedHttp
             .post(uri, headers: headers, body: jsonEncode(body))
             .timeout(const Duration(seconds: 15));
       case 'PUT':
-        return http
+        return sharedHttp
             .put(uri, headers: headers, body: jsonEncode(body))
             .timeout(const Duration(seconds: 12));
       case 'PATCH':
-        return http
+        return sharedHttp
             .patch(uri, headers: headers, body: jsonEncode(body))
             .timeout(const Duration(seconds: 12));
       case 'DELETE':
-        return http
+        return sharedHttp
             .delete(uri, headers: headers)
             .timeout(const Duration(seconds: 8));
       default:
@@ -609,7 +610,7 @@ class UnifiedApiService extends GetxService {
       final uri = Uri.parse('$_baseUrl/api/vouchers/redeem');
       final headers = await SessionAuth.headers();
 
-      final response = await http
+      final response = await sharedHttp
           .post(
             uri,
             headers: headers,

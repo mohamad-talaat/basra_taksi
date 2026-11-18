@@ -7,6 +7,7 @@ import 'package:basra_taksi/services/auth/session_auth.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:basra_taksi/services/shared_http_client.dart';
 import '../config/backend_config.dart';
 import '../main.dart';
 import '../routes/app_routes.dart';
@@ -58,7 +59,7 @@ class BackendService {
   Future<bool> updateFcmToken(String fcmToken) async {
     return await _retry(() async {
       final headers = await _authHeaders;
-      final response = await http
+      final response = await sharedHttp
           .patch(
             Uri.parse('${BackendConfig.backendUrl}/api/auth/fcm'),
             headers: headers,
@@ -71,7 +72,7 @@ class BackendService {
 
   Future<bool> checkHealth() async {
     try {
-      final response = await http
+      final response = await sharedHttp
           .get(Uri.parse('${BackendConfig.backendUrl}/health'),
               headers: _headers)
           .timeout(const Duration(seconds: 3));
@@ -89,7 +90,7 @@ class BackendService {
   Future<UserLookup> lookupUser(String uid) async {
     try {
       return await _withSilentRenewal(() async {
-        final response = await http
+        final response = await sharedHttp
             .get(
               Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
               headers: await _authHeaders,
@@ -118,7 +119,7 @@ class BackendService {
 
   Future<Map<String, dynamic>?> getUser(String uid) async {
     return await _retry(() async {
-      final response = await http.get(
+      final response = await sharedHttp.get(
         Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
         headers: await _authHeaders,
       );
@@ -137,7 +138,7 @@ class BackendService {
     return await _retry(() async {
       data['id'] = uid;
       final clean = _clean(data);
-      final response = await http
+      final response = await sharedHttp
           .post(
             Uri.parse('${BackendConfig.backendUrl}/api/users'),
             headers: await _authHeaders,
@@ -152,7 +153,7 @@ class BackendService {
   Future<bool> updateUser(String uid, Map<String, dynamic> updates) async {
     return await _retry(() async {
       final clean = _clean(updates);
-      final response = await http
+      final response = await sharedHttp
           .patch(
             Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
             headers: await _authHeaders,
@@ -178,7 +179,7 @@ class BackendService {
   Future<Map<String, dynamic>> createTrip(Map<String, dynamic> data) async {
     return await _retry(() async {
       final clean = _clean(data);
-      final response = await http
+      final response = await sharedHttp
           .post(
             Uri.parse('${BackendConfig.backendUrl}/api/trips'),
             headers: await _authHeaders,
@@ -198,7 +199,7 @@ class BackendService {
       String collection, String docId) async {
     if (collection == 'users') return await getUser(docId);
     return await _retry(() async {
-      final response = await http.get(
+      final response = await sharedHttp.get(
         Uri.parse(
             '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
         headers: await _authHeaders,
@@ -214,7 +215,7 @@ class BackendService {
 
   Future<List<Map<String, dynamic>>> getCollection(String collection) async {
     return await _retry(() async {
-      final response = await http.get(
+      final response = await sharedHttp.get(
         Uri.parse('${BackendConfig.backendUrl}/api/collections/$collection'),
         headers: await _authHeaders,
       );
@@ -233,7 +234,7 @@ class BackendService {
 
     try {
       final clean = _clean(updates);
-      final response = await http
+      final response = await sharedHttp
           .patch(
             Uri.parse(
                 '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
@@ -252,7 +253,7 @@ class BackendService {
   Future<bool> saveToCollection(String coll, Map<String, dynamic> data) async {
     return await _retry(() async {
       final cleanData = _clean(data);
-      final response = await http.post(
+      final response = await sharedHttp.post(
         Uri.parse('${BackendConfig.backendUrl}/api/collections/$coll'),
         headers: await _authHeaders,
         body: jsonEncode(cleanData),
@@ -317,7 +318,7 @@ class BackendService {
 
   Future<bool> deleteUser(String uid) async {
     try {
-      final response = await http.delete(
+      final response = await sharedHttp.delete(
         Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
         headers: await SessionAuth.headers(json: false),
       ).timeout(const Duration(seconds: 5));
@@ -333,7 +334,7 @@ class BackendService {
   /// destructive action after a recent sign-in (auth_time).
   Future<({int status, bool reauthRequired})> deleteAccount(String uid, String idToken) async {
     try {
-      final response = await http.delete(
+      final response = await sharedHttp.delete(
         Uri.parse('${BackendConfig.backendUrl}/api/users/$uid'),
         headers: {
           'x-api-key': BackendConfig.apiSecret.toString().trim(),
@@ -406,7 +407,7 @@ class BackendService {
   Future<List<Map<String, dynamic>>> queryCollection(String collection,
       {Map<String, dynamic>? filters, int? limit}) async {
     return await _retry(() async {
-      final response = await http.post(
+      final response = await sharedHttp.post(
         Uri.parse(
             '${BackendConfig.backendUrl}/api/collections/$collection/query'),
         headers: await _authHeaders,
@@ -425,7 +426,7 @@ class BackendService {
     if (collection == 'users') return await deleteUser(docId);
 
     try {
-      final response = await http.delete(
+      final response = await sharedHttp.delete(
         Uri.parse(
             '${BackendConfig.backendUrl}/api/collections/$collection/$docId'),
         headers: await SessionAuth.headers(json: false),
@@ -440,7 +441,7 @@ class BackendService {
 
   Future<Map<String, dynamic>?> activateRushMode(String tripId) async {
     return await _retry(() async {
-      final response = await http
+      final response = await sharedHttp
           .post(
             Uri.parse('${BackendConfig.backendUrl}/api/trips/activate-rush'),
             headers: await _authHeaders,
@@ -465,7 +466,7 @@ class BackendService {
     int? newWaitingTime,
   }) async {
     return await _retry(() async {
-      final response = await http
+      final response = await sharedHttp
           .post(
             Uri.parse(
                 '${BackendConfig.backendUrl}/api/trips/update-destination'),
@@ -494,7 +495,7 @@ class BackendService {
     required bool approved,
   }) async {
     return await _retry(() async {
-      final response = await http
+      final response = await sharedHttp
           .post(
             Uri.parse(
                 '${BackendConfig.backendUrl}/api/trips/driver-approve-changes'),

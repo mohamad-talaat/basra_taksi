@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/controllers/trip_controller.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/models/trip_model.dart';
@@ -69,7 +70,10 @@ class _TripRatingViewState extends State<TripRatingView> {
         }
       },
       child: Scaffold(
-        body: SafeArea(
+        backgroundColor: context.palette.background,
+        body: DefaultTextStyle.merge(
+          style: TextStyle(color: context.palette.textPrimary),
+          child: SafeArea(
           child: Column(
             children: [
               _buildHeader(Theme.of(context)),
@@ -99,6 +103,7 @@ class _TripRatingViewState extends State<TripRatingView> {
               _buildBottomButtons(),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -160,7 +165,7 @@ class _TripRatingViewState extends State<TripRatingView> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))
@@ -180,9 +185,9 @@ class _TripRatingViewState extends State<TripRatingView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.green.shade50,
+                color: Colors.green.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.green.shade200),
+                border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -192,7 +197,7 @@ class _TripRatingViewState extends State<TripRatingView> {
                   Text(
                     'خصم ${(trip.fare - trip.newFare!).toStringAsFixed(0)} دينار',
                     style: TextStyle(
-                      color: Colors.green.shade800,
+                      color: Colors.green.shade600,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
@@ -286,8 +291,8 @@ class _TripRatingViewState extends State<TripRatingView> {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? Colors.orange.shade100
-                      : Colors.grey.shade200,
+                      ? Colors.orange.withValues(alpha: 0.2)
+                      : context.palette.surfaceVariant,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                       color: isSelected
@@ -298,8 +303,8 @@ class _TripRatingViewState extends State<TripRatingView> {
                 child: Text(reason,
                     style: TextStyle(
                         color: isSelected
-                            ? Colors.orange.shade900
-                            : Colors.black87)),
+                            ? Colors.orange.shade700
+                            : context.palette.textPrimary)),
               ),
             );
           }).toList(),
@@ -324,12 +329,13 @@ class _TripRatingViewState extends State<TripRatingView> {
 
     return TextField(
       controller: commentController,
+      style: TextStyle(color: context.palette.textPrimary),
       maxLines: 4,
       decoration: InputDecoration(
         hintText: hintText,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: context.palette.surface,
       ),
     );
   }
@@ -357,9 +363,9 @@ class _TripRatingViewState extends State<TripRatingView> {
   Widget _buildBottomButtons() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
+      decoration: BoxDecoration(
+        color: context.palette.surface,
+        boxShadow: const [
           BoxShadow(
               color: Colors.black12, blurRadius: 10, offset: Offset(0, -2))
         ],

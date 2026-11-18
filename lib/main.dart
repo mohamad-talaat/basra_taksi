@@ -182,8 +182,10 @@ void main() async {
   BackendConfig.enableVPS();
   BackendConfig.printStatus();
 
-  final vpsHealthy = await BackendService().checkHealth();
-  logger.i(vpsHealthy ? '✅ VPS متصل وجاهز' : '⚠️ VPS غير متاح');
+  // Health probe must never block startup (it only logs): run it in the background and it also warms the keep-alive connection.
+  unawaited(BackendService().checkHealth().then((ok) {
+    if (kDebugMode) logger.i(ok ? 'VPS reachable' : 'VPS unreachable');
+  }));
 
   await Get.putAsync<WebSocketNotificationService>(
     () async => WebSocketNotificationService(),

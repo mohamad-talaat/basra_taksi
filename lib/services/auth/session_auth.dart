@@ -7,7 +7,7 @@ import 'package:basra_taksi/services/auth/secure_session_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
-import 'package:http/http.dart' as http;
+import 'package:basra_taksi/services/shared_http_client.dart';
 
 /// Outcome of a silent session renewal.
 enum SessionRenewal {
@@ -290,7 +290,7 @@ class SessionAuth {
     Map<String, dynamic>? body,
   }) async {
     try {
-      final response = await http
+      final response = await sharedHttp
           .post(
             Uri.parse('${BackendConfig.backendUrl}$path'),
             headers: {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:basra_taksi/services/trip_socket_service.dart';
 import 'package:basra_taksi/utils/ui/iraqi_currency_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/trip_controller.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
@@ -291,7 +292,10 @@ void _cancelSearch([String? reason]) async {
         if (!didPop) _cancelSearch();
       },
       child: Scaffold(
-        body: SafeArea(
+        backgroundColor: context.palette.background,
+        body: DefaultTextStyle.merge(
+          style: TextStyle(color: context.palette.textPrimary),
+          child: SafeArea(
           child: FadeTransition(
             opacity: _fadeAnimation,
             child: Padding(
@@ -311,7 +315,7 @@ void _cancelSearch([String? reason]) async {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 8),
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade200,
+                              color: context.palette.surfaceVariant,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
@@ -366,7 +370,7 @@ void _cancelSearch([String? reason]) async {
                       Text(
                         'يرجى الانتظار، نتواصل مع أقرب السائقين إليك',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey.shade600),
+                        style: TextStyle(color: context.palette.textSecondary),
                       ),
                     ],
                   ),
@@ -382,8 +386,8 @@ void _cancelSearch([String? reason]) async {
                               margin: const EdgeInsets.only(bottom: 16),
                               decoration: BoxDecoration(
                                 color: _rushApplied.value
-                                    ? Colors.amber.shade50
-                                    : Colors.grey.shade100,
+                                    ? Colors.amber.withValues(alpha: 0.15)
+                                    : context.palette.surfaceVariant,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: _rushApplied.value
@@ -460,6 +464,7 @@ void _cancelSearch([String? reason]) async {
               ),
             ),
           ),
+        ),
         ),
       ),
     );
