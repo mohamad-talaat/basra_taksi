@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/widgets/theme_mode_tile.dart';
 import 'package:share_plus/share_plus.dart';
@@ -65,8 +66,8 @@ class DriverDrawer extends StatelessWidget {
                   const ThemeModeTile(),
                   const Divider(height: 24, thickness: 0.6),
                   ListTile(
-                      leading: Icon(Icons.chat_bubble_outline,
-                          color: Colors.blue.shade700, size: 26),
+                      leading: const Icon(Icons.chat_bubble_outline,
+                          color: AppColors.brandDark, size: 26),
                       title: const Text(
                         'الدعم الفني',
                         style: TextStyle(
@@ -88,9 +89,9 @@ class DriverDrawer extends StatelessWidget {
                         }
                       }),
                   ListTile(
-                    leading: Icon(
+                    leading: const Icon(
                       Icons.share,
-                      color: Colors.blue.shade700,
+                      color: AppColors.brandDark,
                     ),
                     title: const Text(
                       'مشاركة التطبيق',
@@ -99,10 +100,10 @@ class DriverDrawer extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    trailing: Icon(
+                    trailing: const Icon(
                       Icons.arrow_forward_ios,
                       size: 16,
-                      color: Colors.blue.shade700,
+                      color: AppColors.brandDark,
                     ),
                     onTap: () async {
                       const appLink = 'https://taxi-albasra.com/';
@@ -169,12 +170,12 @@ class DriverDrawer extends StatelessWidget {
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.orange.shade600, Colors.deepOrange.shade700],
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, AppColors.primaryDark],
           begin: AlignmentDirectional.topEnd,
           end: AlignmentDirectional.bottomStart,
         ),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.2),
@@ -194,10 +195,17 @@ class DriverDrawer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Obx(() {
-              return ImageErrorHandler.buildUserImage(
-                imageUrl: authController.currentUser.value?.profileImage,
-                size: 72,
-                isDriver: true,
+              return Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.brand, width: 2),
+                ),
+                child: ImageErrorHandler.buildUserImage(
+                  imageUrl: authController.currentUser.value?.profileImage,
+                  size: 72,
+                  isDriver: true,
+                ),
               );
             }),
             const SizedBox(width: 18),
@@ -226,11 +234,49 @@ class DriverDrawer extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       )),
+                  const SizedBox(height: 8),
+                  Obx(() => _buildStatusChip(driverController.isOnline.value)),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildStatusChip(bool isOnline) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: (isOnline ? AppColors.success : AppColors.brand)
+              .withValues(alpha: 0.7),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isOnline ? AppColors.success : AppColors.brand,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            isOnline ? 'متصل' : 'غير متصل',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -260,7 +306,7 @@ class DriverDrawer extends StatelessWidget {
   Widget _buildDrawerItem(IconData icon, String title, String? route,
       {bool todo = false, VoidCallback? onTap}) {
     return ListTile(
-      leading: Icon(icon, color: Colors.blue.shade700, size: 26),
+      leading: Icon(icon, color: AppColors.brandDark, size: 26),
       title: Text(
         title,
         style: const TextStyle(

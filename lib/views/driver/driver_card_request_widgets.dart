@@ -46,21 +46,21 @@ class TripRequestWidgets {
     final stops = trip.additionalStops;
     final List<_TimelineStop> items = [
       _TimelineStop(
-        color: const Color(0xFF22C55E),
+        color: AppColors.success,
         icon: Icons.circle,
         iconSize: 10,
         address: trip.pickupLocation.address,
         label: 'الانطلاق',
       ),
       ...stops.asMap().entries.map((e) => _TimelineStop(
-            color: Colors.orange.shade400,
+            color: AppColors.brand,
             icon: Icons.circle,
             iconSize: 8,
             address: e.value.address,
             label: 'محطة ${e.key + 2}',
           )),
       _TimelineStop(
-        color: const Color(0xFFEF4444),
+        color: AppColors.danger,
         icon: Icons.location_on,
         iconSize: 13,
         address: trip.destinationLocation.address,
@@ -68,8 +68,12 @@ class TripRequestWidgets {
       ),
     ];
 
-    return Builder(builder: (context) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+    return Builder(builder: (context) => Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 8),
+      decoration: BoxDecoration(
+        color: context.palette.surfaceVariant,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: List.generate(items.length, (i) {
@@ -89,8 +93,9 @@ class TripRequestWidgets {
                         Expanded(
                           child: Center(
                             child: Container(
-                              width: 1.2,
-                              color: context.palette.border,
+                              width: 2,
+                              color: context.palette.textDisabled
+                                  .withValues(alpha: 0.4),
                             ),
                           ),
                         ),
@@ -152,7 +157,7 @@ class TripRequestWidgets {
             Expanded(
               child: _StatCell(
                 icon: Icons.straighten_rounded,
-                iconColor: Colors.blue.shade400,
+                iconColor: AppColors.neutral500,
                 value: '${trip.distance.toStringAsFixed(1)} كم',
                 label: 'المسافة',
               ),
@@ -161,7 +166,7 @@ class TripRequestWidgets {
             Expanded(
               child: _StatCell(
                 icon: Icons.access_time_rounded,
-                iconColor: Colors.orange.shade400,
+                iconColor: AppColors.brand,
                 value: formatDuration(trip.estimatedDuration),
                 label: 'المدة',
               ),
@@ -170,11 +175,11 @@ class TripRequestWidgets {
             Expanded(
               child: _StatCell(
                 icon: trip.isRush ? Icons.flash_on_rounded : Icons.attach_money_rounded,
-                iconColor: trip.isRush ? Colors.red.shade600 : Colors.green.shade600,
+                iconColor: trip.isRush ? AppColors.danger : AppColors.success,
                 value: '${displayFare.toInt()} د.ع',
                 label: trip.isRush ? 'أجرة مستعجلة' : 'الأجرة',
                 valueBold: true,
-                valueColor: trip.isRush ? Colors.red.shade700 : Colors.green.shade700,
+                valueColor: trip.isRush ? AppColors.dangerDark : AppColors.successDark,
               ),
             ),
           ],
@@ -183,14 +188,7 @@ class TripRequestWidgets {
     );
   }
 
-  static Widget _vertDivider() => Builder(
-        builder: (context) => Container(
-          width: 1,
-          height: 28,
-          color: context.palette.border,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-        ),
-      );
+  static Widget _vertDivider() => const SizedBox(width: 8);
 
   
   static Widget _buildInlineTags(TripModel trip) {
@@ -270,10 +268,18 @@ class _StatCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final c = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: BoxDecoration(
+        color: c.surfaceVariant,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: iconColor),
+        Icon(icon, size: 18, color: iconColor),
         const SizedBox(height: 2),
         Text(
           value,
@@ -296,6 +302,7 @@ class _StatCell extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }
@@ -380,7 +387,7 @@ class _TripRequestCardState extends State<_TripRequestCard> {
       decoration: BoxDecoration(
         color: Colors.transparent,
         border: trip.isRush
-            ? Border.all(color: Colors.red.shade400, width: 1.5)
+            ? Border.all(color: AppColors.danger, width: 1.5)
             : null,
         borderRadius: trip.isRush ? BorderRadius.circular(20) : null,
       ),
@@ -461,7 +468,7 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                       decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
+                        color: AppColors.brandSoft,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.orange.shade200),
                       ),
@@ -492,13 +499,14 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF455A64), 
+                      color: context.palette.surfaceVariant,
+                      border: Border.all(color: context.palette.border),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       liveTrip.riderTypeLabel,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.palette.textPrimary,
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
@@ -510,13 +518,13 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF37474F), 
+                      color: AppColors.brand,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       liveTrip.isPlusTrip ? 'بلس' : 'توفير',
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.primary,
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
@@ -530,9 +538,9 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                     height: 26,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.orange.shade100,
+                      color: AppColors.brandSoft,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.orange.shade300),
+                      border: Border.all(color: AppColors.brand),
                     ),
                     child: Text(
                       '$displayIndex',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../controllers/driver_controller.dart';
+import '../../../core/theme/app_colors.dart';
 
 
 
@@ -31,15 +32,15 @@ class OnlineToggle extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isOnline
-                      ? [Colors.green.shade400, Colors.green.shade700]
-                      : [Colors.grey.shade600, Colors.grey.shade800],
+                      ? [AppColors.success, AppColors.successDark]
+                      : [AppColors.primary, AppColors.primaryDark],
                   begin: AlignmentDirectional.topEnd,
                   end: AlignmentDirectional.bottomStart,
                 ),
                 borderRadius: BorderRadius.circular(25),
                 boxShadow: [
                   BoxShadow(
-                    color: (isOnline ? Colors.green : Colors.grey)
+                    color: (isOnline ? AppColors.success : AppColors.primary)
                         .withValues(alpha: 0.4),
                     blurRadius: 12,
                     spreadRadius: 2,
@@ -54,7 +55,7 @@ class OnlineToggle extends StatelessWidget {
                     duration: const Duration(milliseconds: 300),
                     curve: Curves.easeInOutCubic,
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: !isOnline ? Colors.white : Colors.transparent,
                       borderRadius: BorderRadius.circular(25),
@@ -64,7 +65,7 @@ class OnlineToggle extends StatelessWidget {
                         Icon(
                           Icons.power_settings_new,
                           color:
-                              !isOnline ? Colors.grey.shade800 : Colors.white70,
+                              !isOnline ? AppColors.primary : Colors.white70,
                           size: 18,
                         ),
                         const SizedBox(width: 6),
@@ -72,7 +73,7 @@ class OnlineToggle extends StatelessWidget {
                           'غير متصل',
                           style: TextStyle(
                             color: !isOnline
-                                ? Colors.grey.shade800
+                                ? AppColors.primary
                                 : Colors.white70,
                             fontWeight:
                                 !isOnline ? FontWeight.bold : FontWeight.w500,
@@ -87,7 +88,7 @@ class OnlineToggle extends StatelessWidget {
                     duration: const Duration(milliseconds: 300),
                     curve: Curves.easeInOutCubic,
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: isOnline ? Colors.white : Colors.transparent,
                       borderRadius: BorderRadius.circular(25),
@@ -97,7 +98,7 @@ class OnlineToggle extends StatelessWidget {
                         Icon(
                           Icons.check_circle,
                           color:
-                              isOnline ? Colors.green.shade700 : Colors.white70,
+                              isOnline ? AppColors.successDark : Colors.white70,
                           size: 18,
                         ),
                         const SizedBox(width: 6),
@@ -105,7 +106,7 @@ class OnlineToggle extends StatelessWidget {
                           'متصل',
                           style: TextStyle(
                             color: isOnline
-                                ? Colors.green.shade700
+                                ? AppColors.successDark
                                 : Colors.white70,
                             fontWeight:
                                 isOnline ? FontWeight.bold : FontWeight.w500,
