@@ -40,10 +40,6 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>نحتاج لحفظ الصور في معرض الصور</string>
 	
-	<!-- 📞 Phone Call -->
-	<key>NSContactsUsageDescription</key>
-	<string>نحتاج للوصول إلى الأسماء لإجراء المكالمات مع السائقين والركاب</string>
-	
 	<!-- 🔔 Notifications -->
 	<key>NSUserNotificationsUsageDescription</key>
 	<string>نحتاج لإرسال إشعارات حول الرحلات والرسائل المهمة</string>
@@ -85,21 +81,6 @@
 	<!-- 🗺️ Google Maps API -->
 	<key>GMSApiKey</key>
 	<string>AIzaSyC3Hht0P944IhbfYXvsonb6YQ3L8raFKyQ</string>
-	
-	<!-- 🔓 ATS Exception: private HTTP tile server -->
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSExceptionDomains</key>
-		<dict>
-			<key>5.9.160.113</key>
-			<dict>
-				<key>NSExceptionAllowsInsecureHTTPLoads</key>
-				<true/>
-				<key>NSIncludesSubdomains</key>
-				<false/>
-			</dict>
-		</dict>
-	</dict>
 	
 	<!-- 🔄 Background Modes -->
 	<key>UIBackgroundModes</key>

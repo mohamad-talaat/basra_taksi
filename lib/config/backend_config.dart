@@ -15,9 +15,9 @@ class BackendConfig {
     defaultValue: 'https://5-9-160-113.nip.io',
   );
 
-  // Legacy raw-IP cleartext host (ports :3000 / :8090). Kept reachable on the
-  // VPS for old app versions only; new builds must never talk to it (AUDIT 1.9,
-  // final closure in 4.4).
+  // Legacy raw-IP cleartext host (ports :3000 / :8090). Still reachable on the
+  // VPS for old app versions only; since 4.4 release builds block cleartext, so
+  // this app only uses it to detect and migrate stale saved/remote URLs.
   static const String _legacyHost = '5.9.160.113';
 
   static bool _isLegacyCleartext(String url) {
@@ -49,11 +49,6 @@ class BackendConfig {
 
   static String get tileUrlTemplate =>
       _tileUrlEnv.isNotEmpty ? _tileUrlEnv : '$_defaultVpsUrl/tile/{z}/{x}/{y}.png';
-
-  /// Old cleartext tile endpoint. Used only as an automatic runtime fallback if
-  /// the HTTPS `/tile/` route is not live yet (removed in 4.4).
-  static const String legacyTileUrlTemplate =
-      'http://$_legacyHost:8090/tile/{z}/{x}/{y}.png';
 
   /// True for any raw-IP cleartext tile url (e.g. pushed by remote map config).
   static bool isLegacyTileUrl(String url) => url.contains('$_legacyHost:8090');
