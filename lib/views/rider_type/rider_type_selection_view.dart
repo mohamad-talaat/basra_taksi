@@ -10,6 +10,8 @@ import 'package:basra_taksi/views/rider_type/rider_types_config.dart';
 import 'package:basra_taksi/views/rider_type/rider_type_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../services/image_service.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 
 class RiderTypeSelectionView extends StatefulWidget {
   const RiderTypeSelectionView({super.key});
@@ -58,8 +60,8 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
           'أكمل بياناتك',
           'يرجى إكمال رقم الهاتف والاسم للمتابعة',
           snackPosition: SnackPosition.TOP,
-          backgroundColor: Colors.orange,
-          colorText: Colors.white,
+          backgroundColor: AppColors.brand,
+          colorText: AppColors.primary,
           duration: const Duration(seconds: 3),
         );
       });
@@ -105,6 +107,7 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return PopScope(
       canPop: false,
       onPopInvoked: (didPop) {
@@ -131,50 +134,41 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
         }
       },
       child: Scaffold(
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.amber.shade50,
-                Colors.white,
-              ],
-            ),
-          ),
-          child: SafeArea(
-            child: FadeTransition(
-              opacity: _fadeAnimation,
-              child: Column(
-                children: [
-                  _buildHeader(),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final double cardHeight =
-                            (constraints.maxHeight * 0.22).clamp(120, 180);
-                        final double spacing =
-                            (constraints.maxHeight * 0.02).clamp(8, 16);
+        backgroundColor: palette.background,
+        body: SafeArea(
+          child: FadeTransition(
+            opacity: _fadeAnimation,
+            child: Column(
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final double cardHeight =
+                          (constraints.maxHeight * 0.22).clamp(120, 180);
+                      final double spacing =
+                          (constraints.maxHeight * 0.02).clamp(8, 16);
 
-                        return SingleChildScrollView(
-                            padding: const EdgeInsets.all(20),
-                            physics: const BouncingScrollPhysics(),
-                            child: Column(
-                              children: _configs.map((config) {
-                                return Padding(
-                                  padding: EdgeInsets.only(bottom: spacing),
-                                  child: _buildRiderTypeCard(
-                                    config: config,
-                                    height: cardHeight,
-                                  ),
-                                );
-                              }).toList(),
-                            ));
-                      },
-                    ),
+                      return SingleChildScrollView(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                            20, 8, 20, 24),
+                        physics: const BouncingScrollPhysics(),
+                        child: Column(
+                          children: _configs.map((config) {
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: spacing),
+                              child: _buildRiderTypeCard(
+                                config: config,
+                                height: cardHeight,
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      );
+                    },
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -183,16 +177,26 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
   }
 
   Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.all(10),
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 12),
       child: Column(
         children: [
-          const Text(
+          Container(
+            width: 44,
+            height: 4,
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: AppColors.brand,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Text(
             'اختر نوع الخدمة',
             style: TextStyle(
               fontSize: 26,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
+              fontWeight: FontWeight.w800,
+              color: palette.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
@@ -200,7 +204,7 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
             'حدد الخدمة التي تريد استخدامها',
             style: TextStyle(
               fontSize: 15,
-              color: Colors.grey.shade600,
+              color: palette.textSecondary,
             ),
           ),
         ],
@@ -295,14 +299,16 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: isSelected ? 18 : 6,
+                    color: isSelected
+                        ? AppColors.brand.withValues(alpha: 0.35)
+                        : context.palette.shadow,
+                    blurRadius: isSelected ? 20 : 8,
                     offset: Offset(0, isSelected ? 8 : 4),
                   ),
                 ],
                 border: Border.all(
-                  color: isSelected ? Colors.white70 : Colors.transparent,
-                  width: 2,
+                  color: isSelected ? AppColors.brand : context.palette.border,
+                  width: isSelected ? 2.5 : 1,
                 ),
               ),
               child: ClipRRect(
@@ -314,11 +320,9 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
                         ? CachedNetworkImage(
                             imageUrl: config.imageUrl,
                             fit: BoxFit.fill,
-                            placeholder: (context, url) => Center(
-                              child: CircularProgressIndicator(
-                                color: config.gradientColors.first,
-                                strokeWidth: 2,
-                              ),
+                            placeholder: (context, url) => AppShimmer(
+                              child: SkeletonBox(
+                                  height: height, radius: 20),
                             ),
                             errorWidget: (context, url, error) => Container(
                               color:

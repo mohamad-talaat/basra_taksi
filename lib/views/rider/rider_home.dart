@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/mixins/account_status_mixin.dart';
 import 'package:basra_taksi/services/unified_location_tracker.dart';
@@ -100,8 +101,8 @@ class _RiderHomeViewState extends State<RiderHomeView>
         'رحلة نشطة',
         'لا يمكنك طلب رحلة جديدة، لديك رحلة جارية حالياً',
         snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.orange,
-        colorText: Colors.white,
+        backgroundColor: AppColors.brand,
+        colorText: AppColors.primary,
         duration: const Duration(seconds: 3),
       );
 
@@ -853,8 +854,8 @@ class _RiderHomeViewState extends State<RiderHomeView>
         'رحلة نشطة',
         'لديك رحلة جارية، تم نقلك لصفحة المتابعة',
         snackPosition: SnackPosition.TOP,
-        backgroundColor: Colors.blue,
-        colorText: Colors.white,
+        backgroundColor: AppColors.primary,
+        colorText: AppColors.white,
         duration: const Duration(seconds: 3),
       );
     }

@@ -61,11 +61,13 @@ class PhoneAuthView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 60,
-          height: 60,
+          width: 64,
+          height: 64,
           decoration: BoxDecoration(
-            color: _getUserTypeColor().withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(15),
+            color: _getUserTypeColor().withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+                color: _getUserTypeColor().withValues(alpha: 0.5), width: 1.5),
           ),
           child: Icon(
             authController.selectedUserType.value == UserType.rider
@@ -80,7 +82,7 @@ class PhoneAuthView extends StatelessWidget {
           'ادخل رقم الهاتف',
           style: TextStyle(
             fontSize: 28,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
             color: context.palette.textPrimary,
           ),
         ),
@@ -111,8 +113,9 @@ class PhoneAuthView extends StatelessWidget {
         const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
+            color: context.palette.surfaceVariant,
             border: Border.all(color: context.palette.border, width: 1.5),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
             children: [
@@ -120,10 +123,10 @@ class PhoneAuthView extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
                 decoration: BoxDecoration(
-                  color: context.palette.surfaceVariant,
+                  color: context.palette.surface,
                   borderRadius: const BorderRadiusDirectional.only(
-                    topStart: Radius.circular(12),
-                    bottomStart: Radius.circular(12),
+                    topStart: Radius.circular(14),
+                    bottomStart: Radius.circular(14),
                   ),
                 ),
                 child: Row(
@@ -155,25 +158,26 @@ class PhoneAuthView extends StatelessWidget {
                   controller: authController.phoneController,
                   keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 1.0,
+                    color: context.palette.textPrimary,
                   ),
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(10),
                     _IraqPhoneFormatter(),
                   ],
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: '7XX XXX XXXX',
                     hintStyle: TextStyle(
-                      color: Colors.grey,
+                      color: context.palette.textDisabled,
                       fontSize: 18,
                       letterSpacing: 1.0,
                     ),
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
+                    contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 18,
                     ),
@@ -186,24 +190,24 @@ class PhoneAuthView extends StatelessWidget {
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.blue.shade50,
-            borderRadius: BorderRadius.circular(8),
+          decoration: const BoxDecoration(
+            color: AppColors.brandSoft,
+            borderRadius: BorderRadius.all(Radius.circular(12)),
           ),
-          child: Row(
+          child: const Row(
             children: [
               Icon(
                 Icons.info_outline,
-                color: Colors.blue.shade600,
+                color: AppColors.brandDark,
                 size: 18,
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'سيتم إرسال رمز التحقق المكون من 6 أرقام إلى هذا الرقم',
                   style: TextStyle(
                     fontSize: 13,
-                    color: Colors.blue.shade800,
+                    color: AppColors.primary,
                   ),
                 ),
               ),
@@ -225,10 +229,10 @@ class PhoneAuthView extends StatelessWidget {
                     ? null
                     : () => _validateAndSendOTP(),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _getUserTypeColor(),
-                  foregroundColor: Colors.white,
+                  backgroundColor: AppColors.brand,
+                  foregroundColor: AppColors.primary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(28),
                   ),
                   elevation: 2,
                 ),
@@ -237,7 +241,7 @@ class PhoneAuthView extends StatelessWidget {
                         width: 22,
                         height: 22,
                         child: CircularProgressIndicator(
-                          color: Colors.white,
+                          color: AppColors.primary,
                           strokeWidth: 2,
                         ),
                       )
@@ -262,7 +266,8 @@ class PhoneAuthView extends StatelessWidget {
                   TextSpan(
                     text: 'الشروط والأحكام',
                     style: TextStyle(
-                      color: _getUserTypeColor(),
+                      color: context.palette.textPrimary,
+                      fontWeight: FontWeight.w600,
                       decoration: TextDecoration.underline,
                     ),
                   ),
@@ -270,7 +275,8 @@ class PhoneAuthView extends StatelessWidget {
                   TextSpan(
                     text: 'سياسة الخصوصية',
                     style: TextStyle(
-                      color: _getUserTypeColor(),
+                      color: context.palette.textPrimary,
+                      fontWeight: FontWeight.w600,
                       decoration: TextDecoration.underline,
                     ),
                   ),
@@ -329,8 +335,8 @@ class PhoneAuthView extends StatelessWidget {
 
   Color _getUserTypeColor() {
     return authController.selectedUserType.value == UserType.rider
-        ? Colors.green.shade600
-        : Colors.blue.shade600;
+        ? AppColors.success
+        : AppColors.brand;
   }
 }
 

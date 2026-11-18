@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class UserTypeSelectionView extends StatelessWidget {
   UserTypeSelectionView({super.key});
@@ -23,7 +24,7 @@ class UserTypeSelectionView extends StatelessWidget {
         body: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Colors.amber, Colors.orange],
+              colors: [AppColors.primary, AppColors.primaryDark],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -54,14 +55,29 @@ class UserTypeSelectionView extends StatelessWidget {
   Widget _buildHeader() {
     return Column(
       children: [
-        SizedBox(
-          width: 110,
-          height: 110,
+        Container(
+          width: 124,
+          height: 124,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.white.withValues(alpha: 0.06),
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.brand, width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.brand.withValues(alpha: 0.3),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
           child: Image.asset(
             "assets/images/t.png",
             fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) =>
-                const Icon(Icons.local_taxi, size: 40, color: Colors.amber),
+            errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.local_taxi,
+                size: 48,
+                color: AppColors.brand),
           ),
         ),
         const SizedBox(height: 20),
@@ -69,8 +85,8 @@ class UserTypeSelectionView extends StatelessWidget {
           'تكسي البصرة',
           style: TextStyle(
             fontSize: 30,
-            fontWeight: FontWeight.w700,
-            color: Colors.black87,
+            fontWeight: FontWeight.w800,
+            color: AppColors.brand,
             letterSpacing: 1.1,
           ),
         ),
@@ -80,7 +96,7 @@ class UserTypeSelectionView extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 16,
-            color: Colors.grey.shade600,
+            color: AppColors.white.withValues(alpha: 0.75),
             fontWeight: FontWeight.w500,
             height: 1.5,
           ),
@@ -93,27 +109,32 @@ class UserTypeSelectionView extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.blue.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue.shade200),
+        color: AppColors.brandSoft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.brand.withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline, color: Colors.blue.shade700, size: 24),
+          const Icon(Icons.info_outline, color: AppColors.brandDark, size: 24),
           const SizedBox(width: 12),
-          Expanded(
+          const Expanded(
             child: Text(
               'متاح الآن تسجيل الدخول عبر الجيميل فقط',
               style: TextStyle(
-                color: Colors.blue.shade800,
+                color: AppColors.primary,
                 fontSize: 14,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
           GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => showWelcomeBanner.value = false,
-            child: Icon(Icons.close, color: Colors.blue.shade700, size: 20),
+            child: const SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(Icons.close, color: AppColors.brandDark, size: 20),
+            ),
           ),
         ],
       ),
@@ -125,8 +146,8 @@ class UserTypeSelectionView extends StatelessWidget {
       children: [
         _buildSocialButton(
           label: 'تسجيل الدخول باستخدام Google',
-          color: Colors.white,
-          textColor: Colors.black87,
+          color: AppColors.white,
+          textColor: AppColors.primary,
           icon: Icons.g_mobiledata,
           iconColor: Colors.red,
           isLoading: authController.isLoading.value,
@@ -135,10 +156,10 @@ class UserTypeSelectionView extends StatelessWidget {
         const SizedBox(height: 16),
         _buildSocialButton(
           label: 'تسجيل الدخول باستخدام Apple',
-          color: Colors.black,
-          textColor: Colors.white,
+          color: AppColors.black,
+          textColor: AppColors.white,
           icon: Icons.apple,
-          iconColor: Colors.white,
+          iconColor: AppColors.white,
           onTap: () => _showUserTypeDialog('apple'),
         ),
         const SizedBox(height: 16),
@@ -154,10 +175,10 @@ class UserTypeSelectionView extends StatelessWidget {
           opacity: 0.90,
           child: _buildSocialButton(
             label: 'تسجيل الدخول باستخدام الهاتف',
-            color: Colors.teal,
-            textColor: Colors.white,
+            color: AppColors.brand,
+            textColor: AppColors.primary,
             icon: Icons.phone_android_outlined,
-            iconColor: Colors.white,
+            iconColor: AppColors.primary,
             onTap: () {
               authController.selectUserType();
             },
@@ -171,13 +192,13 @@ class UserTypeSelectionView extends StatelessWidget {
               Icon(
                 Icons.lock_outline,
                 size: 14,
-                color: Colors.white.withValues(alpha: 0.75),
+                color: AppColors.primary.withValues(alpha: 0.75),
               ),
               const SizedBox(width: 4),
               Text(
                 'قريبًا',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.9),
+                  color: AppColors.primary.withValues(alpha: 0.9),
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -200,7 +221,7 @@ class UserTypeSelectionView extends StatelessWidget {
   }) {
     return SizedBox(
       width: double.infinity,
-      height: 54,
+      height: 56,
       child: ElevatedButton(
         onPressed: isLoading ? null : onTap,
         style: ElevatedButton.styleFrom(
@@ -208,7 +229,8 @@ class UserTypeSelectionView extends StatelessWidget {
           foregroundColor: textColor,
           elevation: 3,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(28),
+            side: BorderSide(color: AppColors.white.withValues(alpha: 0.18)),
           ),
         ),
         child: isLoading
@@ -234,71 +256,72 @@ class UserTypeSelectionView extends StatelessWidget {
 
   void _showUserTypeDialog(String loginType) {
     Get.dialog(
-      Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.topEnd,
-              end: AlignmentDirectional.bottomStart,
-              colors: [Colors.grey.shade300, Colors.grey.shade200],
-            ),
+      Builder(builder: (ctx) {
+        final palette = ctx.palette;
+        return Dialog(
+          backgroundColor: palette.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: palette.border),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'اختر نوع الحساب',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                  color: Colors.black,
-                  letterSpacing: 1.1,
-                ),
-              ),
-              const SizedBox(height: 20),
-              _buildUserTypeOption(
-                index: 0,
-                title: 'راكب',
-                subtitle: 'لحجز الرحلات',
-                icon: Icons.person,
-                background: Colors.teal.shade400,
-                loginType: loginType,
-                userType: UserType.rider,
-              ),
-              const SizedBox(height: 16),
-              _buildUserTypeOption(
-                index: 1,
-                title: 'سائق',
-                subtitle: 'للعمل وكسب المال',
-                icon: Icons.directions_car,
-                background: Colors.indigo.shade500,
-                loginType: loginType,
-                userType: UserType.driver,
-              ),
-              const SizedBox(height: 20),
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: Colors.black),
-                onPressed: () {
-                  if (Get.isDialogOpen == true) {
-                    Navigator.of(Get.overlayContext!).pop();
-                  }
-                },
-                child: const Text(
-                  'إلغاء',
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'اختر نوع الحساب',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                    color: palette.textPrimary,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 20),
+                _buildUserTypeOption(
+                  index: 0,
+                  title: 'راكب',
+                  subtitle: 'لحجز الرحلات',
+                  icon: Icons.person,
+                  background: AppColors.successDark,
+                  loginType: loginType,
+                  userType: UserType.rider,
+                ),
+                const SizedBox(height: 16),
+                _buildUserTypeOption(
+                  index: 1,
+                  title: 'سائق',
+                  subtitle: 'للعمل وكسب المال',
+                  icon: Icons.directions_car,
+                  background: AppColors.primary,
+                  loginType: loginType,
+                  userType: UserType.driver,
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: palette.textSecondary,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: () {
+                    if (Get.isDialogOpen == true) {
+                      Navigator.of(Get.overlayContext!).pop();
+                    }
+                  },
+                  child: const Text(
+                    'إلغاء',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 
@@ -345,10 +368,11 @@ class UserTypeSelectionView extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: background,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.brand.withValues(alpha: 0.6)),
             boxShadow: [
               BoxShadow(
-                color: background.withValues(alpha: 0.5),
+                color: background.withValues(alpha: 0.4),
                 blurRadius: 10,
                 offset: const Offset(0, 6),
               ),
@@ -358,8 +382,8 @@ class UserTypeSelectionView extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 26,
-                backgroundColor: Colors.white.withValues(alpha: 0.15),
-                child: Icon(icon, size: 28, color: Colors.white),
+                backgroundColor: AppColors.brand.withValues(alpha: 0.2),
+                child: Icon(icon, size: 28, color: AppColors.brandBright),
               ),
               const SizedBox(width: 16),
               Expanded(
