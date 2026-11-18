@@ -252,7 +252,30 @@
   - ⚠️ ملاحظة للتحقق على Mac (غير معدّلة): `GoogleService-Info.plist` و`Runner.entitlements` وملفات الـ mp3 موجودة في `ios/Runner/` لكنها **غير مسجّلة** في `project.pbxproj` (لن تُضمّن في الـ IPA ما لم تُضف من Xcode).
 - [x] **4.6 ✅ حذف الحساب** ✅ 2026-11-18 — `lib/account_anonymizer.js`: `scrubRelatedData` يمسح `accountNumber` من السحب (عادي + ZainCash)، نصوص الشات (دعم/رحلة/Message/Chat.lastMessage)، تعليقات التقييم، ويحذف Notifications. `routes/user_routes.js` DELETE: الحذف الذاتي يُرفض 409 (`ACTIVE_TRIP` لرحلة حية خلال 24س / `PENDING_PAYOUT` لسحب معلّق)، الأدمن مستثنى؛ اختبار guard الـ POST (3809d09) سليم. اختبار جديد `backend/test/account_deletion.test.js`. تحقق: `node --check` + `node --test` (6/6) + `flutter analyze` 0 issues. (الخطة الأصلية: `account_deletion_service.dart`, `backend/routes/user_routes.js:100`, `lib/account_anonymizer.js`, الـ drawers/settings: rider + driver، رصيد/رحلات معلّقة، حذف Firebase Auth user وFCM token؛ صفحة ويب لطلب الحذف لـ Play Data Safety.)
 - [x] **4.7 ✅ جاهزية الـ backend** ✅ 2026-11-18 — `routes/system_routes.js`: `/health` يفحص Mongo بـ `admin().ping()` (timeout 2ث) وRedis بـ `ping()` (timeout 1ث)، يرجع 503 لو Mongo واقع أو السيرفر في مرحلة الإغلاق (`app.locals.shuttingDown`)، وRedis الغائب = `degraded` بـ 200 (اختياري). `middleware/terminal_handlers.js`: `gracefulShutdown` موحّد لـ SIGTERM + SIGINT (idempotent): يوقف كل cron (`node-cron getTasks` + `retention_purge.stop`)، `closeIdleConnections` ثم `io.close` (يقفل الـ HTTP أيضاً)، ثم mongoose ثم Redis، ومؤقت خروج قسري 10ث وexit code 1 عند فشل أي خطوة. `pm2.config.js`: `kill_timeout: 12000` (أكبر من مؤقت الإغلاق). تحقق: `node --check` للملفات الثلاثة + `node --test` كاملة.
-- [ ] **4.8 Release checklist** (بدون كود) — `flutter build appbundle --release`، Play pre-launch report، `node --check` + `npm audit`، اختبار API 36 + جهاز ضعيف.
+- [x] **4.8 ✅ Release checklist** ✅ 2026-11-18 (بدون كود وبدون `flutter build` عبر MCP — تُنفّذ يدوياً بالترتيب):
+
+  **أ) اللابتوب (Windows, جذر المشروع):**
+  1. `git status` نظيف + `git log --oneline -12` (تأكد أن كل audit/fix commits موجودة على `feat/ui-wow-2026`)
+  2. `cd backend; npm ci; npm audit --omit=dev; Get-ChildItem -Recurse -Include *.js -Exclude node_modules | % { node --check $_.FullName }; node --test test/`
+  3. `flutter clean; flutter pub get; flutter analyze` (المطلوب 0 issues)
+  4. تحقق `pubspec.yaml` version/build number أعلى من آخر إصدار على Play، و`android/key.properties` + keystore موجودان وغير مشمولَين في git
+  5. `flutter build appbundle --release --obfuscate --split-debug-info=build/symbols` (احفظ `build/symbols` لـ Crashlytics/Play deobfuscation)
+  6. ارفع `build/app/outputs/bundle/release/app-release.aab` إلى Play Console → Internal testing أولاً
+  7. فحص يدوي قبل النشر: Play **Pre-launch report** (كراشات/ANR/إتاحة)، تجربة على جهاز **API 36** (Edge-to-Edge + Predictive Back) وجهاز ضعيف (≤ 3GB RAM)، وتأكد 16 KB page size لكل `.so`
+  8. Play Console: Data Safety تطابق المجمّع فعلياً، رابط حذف الحساب الويب، Privacy Policy URL، ثم Closed/Production rollout تدريجي (5% → 20% → 100%)
+  9. iOS (على Mac فقط): `flutter build ipa` + Generate Privacy Report + مطابقة App Privacy + تسجيل `GoogleService-Info.plist`/`Runner.entitlements` في pbxproj
+
+  **ب) الـ VPS (SSH, قبل نشر الإصدار الجديد للتطبيق):**
+  1. `cd <APP_DIR> && git fetch && git checkout feat/ui-wow-2026 && git pull --ff-only` (أو merge لـ main حسب سياستك)
+  2. `cd backend && npm ci --omit=dev && npm audit --omit=dev`
+  3. تأكد `.env` كامل (JWT/Firebase/ZainCash/Redis/Mongo) وغير متتبّع بـ git، و`NODE_ENV=production`
+  4. نسخة Mongo احتياطية: `mongodump --uri="$MONGO_URI" --out=/backup/$(date +%F)`
+  5. `pm2 reload pm2.config.js --update-env && pm2 save` (يفعّل `kill_timeout` + graceful shutdown)
+  6. تحقق: `curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/health` (متوقع 200) ثم `pm2 logs basra-taxi --lines 50` بلا أخطاء
+  7. اختبار إغلاق نظيف: `pm2 restart basra-taxi` → السجل يظهر `SIGTERM received` ثم `Graceful shutdown complete` خلال < 10ث
+  8. Smart Match: سائق أونلاين قريب + طلب رحلة من حساب rider → يجب أن تظهر الرحلة للسائق (`nearbyDriverIds` غير فارغة)
+  9. Nginx: `sudo nginx -t && sudo systemctl reload nginx`، وتأكيد أن الـ upstream health-check يستخدم `/health`
+  10. مراقبة أول ساعة: `pm2 monit`، معدل 5xx، FCM delivery، وجاهزية rollback (`git checkout <prev-tag> && pm2 reload pm2.config.js`)
 
 ## أسئلة مطلوبة منك (لا تمنع Batch 1.1)
 1. ✅ تم: الـ5 متغيرات غير موجودة بـ `.env` (الافتراضي monitor) + pm2: العملاء اللايف بلا JWT.
