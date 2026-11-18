@@ -2,6 +2,9 @@
 const { anonymizeAccount } = require('../lib/account_anonymizer');
 const logger = require('../lib/logger');
 
+const DELETE_BLOCKING_TRIP_STATUSES = ['pending', 'accepted', 'driver_arrived', 'picked_up', 'in_progress'];
+const DELETE_BLOCK_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 module.exports = function register(ctx) {
   const { redisManager, app, requireUser, str, isSafeId, blocked,
     models, sanitizeUserWrite, auditClientBalanceWrite, publicUser, requireSelfOrAdmin, limiters,
@@ -128,6 +131,18 @@ app.delete('/api/users/:uid', limiters.destructive, requireStrongSelfOrAdmin('ui
     if (!isSafeId(uid)) return res.status(400).json({ error: 'invalid uid' });
     const by = req.admin ? `admin:${req.admin.email}` : `self:${uid}`;
 
+    // Self-service deletion must not strand a live trip or a payout in progress (the other party / accounting depend on them).
+    // Only recently-touched trips block: an abandoned zombie request must never make deletion impossible.
+    if (!req.admin) {
+      const recent = new Date(Date.now() - DELETE_BLOCK_WINDOW_MS);
+      const [liveTrip, pendingPayout] = await Promise.all([
+        models.Trip.exists({ $or: [{ riderId: uid }, { driverId: uid }], status: { $in: DELETE_BLOCKING_TRIP_STATUSES }, updatedAt: { $gte: recent } }),
+        models.WithdrawalRequest.exists({ userId: uid, status: 'pending' }),
+      ]);
+      if (liveTrip || pendingPayout) {
+        return res.status(409).json({ error: 'Finish or cancel the active trip / pending withdrawal first', code: liveTrip ? 'ACTIVE_TRIP' : 'PENDING_PAYOUT' });
+      }
+    }
     const r = await models.User.softDeleteOne({ uid }, by, 'account deletion request');
     // خصوصية: نزيل توكن الإشعارات ونوقف الاتصال؛ الرحلات والمعاملات المالية والتقييمات تبقى للمحاسبة
     // تنظيف best-effort: لا يجوز أن يُفشل الطلب بعد نجاح الحذف اللطيف

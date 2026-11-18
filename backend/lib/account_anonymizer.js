@@ -4,7 +4,9 @@ const path = require('path');
 
 const UPLOADS_ROOT = path.resolve(__dirname, '..', 'uploads');
 const DELETED_DISPLAY_NAME = 'مستخدم محذوف';
+const DELETED_MESSAGE = 'تم حذف هذه الرسالة';
 const MAX_SCAN_DEPTH = 4;
+const TRIP_ID_CHUNK = 500;
 
 /** Profile, contact, location, document and vehicle fields that identify a person. */
 const PII_FIELDS = [
@@ -64,6 +66,37 @@ async function scrubTripSnapshots(models, uid) {
 }
 
 /**
+ * Free text and payout details written by the user outside the User/Trip documents:
+ * chat messages, rating comments, withdrawal account numbers, notifications.
+ * Amounts and ids stay (bookkeeping); anything a person typed or can be called on goes.
+ */
+async function scrubRelatedData(models, uid) {
+  const tripChunks = async (field, role) => {
+    const trips = await models.Trip.find({ [field]: uid }).select('_id').setOptions({ withDeleted: true }).lean();
+    const ids = trips.map((trip) => String(trip._id));
+    for (let i = 0; i < ids.length; i += TRIP_ID_CHUNK) {
+      await models.Rating.updateMany(
+        { tripId: { $in: ids.slice(i, i + TRIP_ID_CHUNK) }, ratedBy: role },
+        { $unset: { comment: '' } },
+      );
+    }
+  };
+
+  await Promise.all([
+    models.WithdrawalRequest.updateMany({ userId: uid }, { $unset: { accountNumber: '' } }).setOptions({ withDeleted: true }),
+    models.ZainCashWithdrawal.updateMany({ userId: uid }, { $unset: { accountNumber: '' } }).setOptions({ withDeleted: true }),
+    models.SupportChat.updateMany({ userId: uid }, { $set: { userName: DELETED_DISPLAY_NAME, lastMessage: '' } }),
+    models.SupportChatMessage.updateMany({ senderId: uid }, { $set: { message: DELETED_MESSAGE, senderName: DELETED_DISPLAY_NAME } }),
+    models.TripChatMessage.updateMany({ senderId: uid }, { $set: { message: DELETED_MESSAGE, senderName: DELETED_DISPLAY_NAME } }),
+    models.Message.updateMany({ senderId: uid }, { $set: { message: DELETED_MESSAGE } }),
+    models.Chat.updateMany({ participants: uid }, { $set: { lastMessage: DELETED_MESSAGE } }),
+    models.Notification.deleteMany({ userId: uid }),
+    tripChunks('riderId', 'rider'),
+    tripChunks('driverId', 'driver'),
+  ]);
+}
+
+/**
  * Irreversibly strips personal data from a (soft-deleted) account while keeping the
  * financial skeleton (id, userType, balance, counters) required for bookkeeping.
  */
@@ -87,8 +120,9 @@ async function anonymizeAccount(models, uid) {
   }).setOptions({ withDeleted: true });
 
   await scrubTripSnapshots(models, uid);
+  await scrubRelatedData(models, uid);
   const filesRemoved = await removeUploadedFiles(uploadUrls);
   return { found: true, filesRemoved };
 }
 
-module.exports = { anonymizeAccount, PII_FIELDS, DELETED_DISPLAY_NAME };
+module.exports = { anonymizeAccount, scrubRelatedData, PII_FIELDS, DELETED_DISPLAY_NAME, DELETED_MESSAGE };
