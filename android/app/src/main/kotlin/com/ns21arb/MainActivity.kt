@@ -194,34 +194,6 @@ class MainActivity: FlutterActivity() {
                         }
                     }
 
-                    // ✅ Check if Overlay Permission is Granted
-                    "canDrawOverlays" -> {
-                        val canDraw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            Settings.canDrawOverlays(this)
-                        } else {
-                            true
-                        }
-                        result.success(canDraw)
-                    }
-
-                    // ✅ Open Overlay Permission Settings
-                    "openOverlaySettings" -> {
-                        try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                val intent = Intent(
-                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                    Uri.parse("package:$packageName")
-                                )
-                                startActivity(intent)
-                                result.success(true)
-                            } else {
-                                result.success(true)
-                            }
-                        } catch (e: Exception) {
-                            result.success(false)
-                        }
-                    }
-
                     // Only OEMs with a real, direct autostart screen (see AutostartIntentResolver).
                     "canOpenAutostartScreen" -> {
                         result.success(AutostartIntentResolver.resolve(this) != null)

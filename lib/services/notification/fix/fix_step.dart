@@ -1,5 +1,5 @@
 /// Steps the optimisation dialog can show. Each one is a SEPARATE user action.
-enum FixStep { notifications,overlay, fullScreenIntent, battery,
+enum FixStep { notifications, fullScreenIntent, battery,
 //  autostart
   }
  

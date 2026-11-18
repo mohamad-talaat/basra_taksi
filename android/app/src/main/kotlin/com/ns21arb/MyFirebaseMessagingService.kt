@@ -122,8 +122,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             val title = data["notif_title"]?.takeIf { it.isNotBlank() } ?: "🚖 طلب رحلة جديد"
             val body  = data["notif_body"]?.takeIf { it.isNotBlank() }
                 ?: ("من: " + (data["pickupAddress"]?.takeIf { it.isNotBlank() } ?: "موقع الراكب"))
-            val launched = TripActivityLauncher.tryLaunch(this, data)
-            Log.d(TAG, "[Native] trip request: directLaunch=$launched, offOrLocked=$offOrLocked")
+            Log.d(TAG, "[Native] trip request: offOrLocked=$offOrLocked")
 
             TripNotificationBuilder.show(this, title, body, data)
             Log.d(TAG, "🚨 [Native] new_trip_request notification shown directly (no Flutter isolate wait)")

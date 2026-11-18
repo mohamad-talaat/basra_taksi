@@ -20,8 +20,6 @@ class FixStepLauncher {
         }
         await PermissionGateway.requestNotification();
         return LaunchOutcome.answeredPrompt;
-      case FixStep.overlay:
-        return _open(PermissionGateway.openOverlaySettings, onBeforeOpen);
       case FixStep.fullScreenIntent:
         return _open(PermissionGateway.requestFullScreenIntent, onBeforeOpen);
       case FixStep.battery:
