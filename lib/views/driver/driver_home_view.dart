@@ -918,9 +918,12 @@ class _DriverHomeViewState extends State<DriverHomeView>
         return;
       }
 
+      // Use the driver's live location (fallback to Basra only if unavailable) so the
+      // debug trip falls inside the Smart Match radius.
+      final here = driver.currentLocation.value;
       final random = math.Random();
-      final lat = 30.5 + (random.nextDouble() * 0.05);
-      final lng = 47.8 + (random.nextDouble() * 0.05);
+      final lat = (here?.latitude ?? 30.5) + (random.nextDouble() - 0.5) * 0.004;
+      final lng = (here?.longitude ?? 47.8) + (random.nextDouble() - 0.5) * 0.004;
       final tripId = 'debug_${DateTime.now().millisecondsSinceEpoch}';
 
       final tripData = {

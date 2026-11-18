@@ -19,8 +19,10 @@ app.get('/health', async (req, res) => {
     }
   } catch (_) { mongoOk = false; }
   try {
-    if (redisManager.isConnected && redisManager.client && typeof redisManager.client.ping === 'function') {
-      await withTimeout(redisManager.client.ping(), 1000);
+    // ioredis instance lives at redisManager.redis (there is no `.client` property).
+    const rc = redisManager.redis;
+    if (rc && typeof rc.ping === 'function' && (rc.status === 'ready' || redisManager.isConnected)) {
+      await withTimeout(rc.ping(), 1000);
       redisOk = true;
     }
   } catch (_) { redisOk = false; }

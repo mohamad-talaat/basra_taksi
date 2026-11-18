@@ -335,31 +335,48 @@ class DriverController extends GetxController with TripLifecycleMixin {
     }
 
     storage.write('driver_online', newStatus);
+    // Local intent is authoritative: flip tracking/listeners immediately so they never
+    // depend on (or race with) the server round-trip below.
+    isOnline.value = newStatus;
+    if (newStatus) {
+      locationTracker.startTracking(intervalSeconds: 3, minDistance: 5.0);
+      startListeningForRequests();
+    } else {
+      locationTracker.stopTracking();
+      stopListeningForRequests();
+    }
 
-    try {
-      final loc = currentLocation.value;
-
-      await _api.updateDriverStatus(
-        driverId!,
-        newStatus,
-        lat: loc?.latitude,
-        lng: loc?.longitude,
-      );
-
-      if (newStatus) {
-        locationTracker.startTracking(intervalSeconds: 3, minDistance: 5.0);
-        startListeningForRequests();
-      } else {
-        locationTracker.stopTracking();
-        stopListeningForRequests();
-      }
-    } catch (e) {
-      logger.w('⚠️ toggleOnlineStatus — فشل تحديث السيرفر، storage محفوظ: $e');
+    final synced = await _syncOnlineToServer(newStatus);
+    if (!synced) {
+      logger.w('⚠️ toggleOnlineStatus — فشل تحديث السيرفر، storage محفوظ');
       Get.snackbar('تحذير', 'تعذّر الاتصال بالسيرفر، سيتم المحاولة عند الاتصال',
           backgroundColor: Colors.orange,
           colorText: Colors.white,
           duration: const Duration(seconds: 3));
     }
+  }
+
+  /// Pushes the online/offline state (with last known location) to the server.
+  /// UnifiedApiService.updateDriverStatus returns false (does not throw) on failure,
+  /// so the result is checked and retried once.
+  Future<bool> _syncOnlineToServer(bool online) async {
+    if (driverId == null) return false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final loc = currentLocation.value;
+        final ok = await _api.updateDriverStatus(
+          driverId!,
+          online,
+          lat: loc?.latitude,
+          lng: loc?.longitude,
+        );
+        if (ok) return true;
+      } catch (e) {
+        logger.w('⚠️ _syncOnlineToServer attempt ${attempt + 1} failed: $e');
+      }
+      await Future.delayed(const Duration(seconds: 2));
+    }
+    return false;
   }
 
   void _loadSavedStatus() {
@@ -396,6 +413,8 @@ class DriverController extends GetxController with TripLifecycleMixin {
     if (saved) {
       locationTracker.startTracking(intervalSeconds: 3, minDistance: 5.0);
       startListeningForRequests();
+      // Re-assert Online on the server: a socket drop/restart may have zeroed it in MongoDB.
+      _syncOnlineToServer(true).ignore();
     }
   }
 
@@ -583,7 +602,7 @@ class DriverController extends GetxController with TripLifecycleMixin {
     }
 
     if (!isOnline.value) {
-      logger.w('⚠️ [OFFLINE] السائق أوفلاين - تم تجاهل إعداد الـ listeners');
+      logger.d('[OFFLINE] السائق أوفلاين - تم تجاهل إعداد الـ listeners');
       return;
     }
 

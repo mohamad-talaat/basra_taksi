@@ -20,6 +20,31 @@ module.exports = function setupMasterSocket(io) {
   
   
   const notificationService = new PureWebSocketNotificationService(io);
+
+  // Disconnect grace: a transient socket drop must NOT flip the driver offline while
+  // the driver is still sending heartbeats (HTTP) or has re-registered another socket.
+  const OFFLINE_GRACE_MS = 20000;
+  const HEARTBEAT_FRESH_MS = 45000;
+  const MAX_OFFLINE_CHECKS = 3;
+  function scheduleOfflineCheck(driverId, attempt) {
+    setTimeout(async () => {
+      try {
+        if (onlineDrivers.has(driverId)) return; // reconnected
+        const { User } = require('./models');
+        const cutoff = new Date(Date.now() - HEARTBEAT_FRESH_MS);
+        // Atomic conditional update: only zero when there is no fresh heartbeat.
+        const res = await User.updateOne(
+          { uid: driverId, $or: [{ lastLocationUpdate: { $lt: cutoff } }, { lastLocationUpdate: { $exists: false } }] },
+          { $set: { 'additionalData.isOnline': false } }
+        );
+        if (res && res.modifiedCount > 0) {
+          logger.debug(`DB: Driver ${driverId} set to Offline after disconnect grace`);
+        } else if (attempt + 1 < MAX_OFFLINE_CHECKS) {
+          scheduleOfflineCheck(driverId, attempt + 1); // heartbeat still fresh: re-check later
+        }
+      } catch (e) { logger.error('Error updating status on disconnect:', e); }
+    }, attempt === 0 ? OFFLINE_GRACE_MS : HEARTBEAT_FRESH_MS).unref();
+  }
   
   io.on('connection', (socket) => {
     logger.debug(`🔌 Socket connected: ${socket.id}`);
@@ -318,8 +343,7 @@ io.to('admins').emit('refresh_chat_list', { chatId, tripId });
     
     
 
-socket.on('disconnect', async () => {
-  const { User } = require('./models'); 
+socket.on('disconnect', () => {
 
   
   for (const [driverId, info] of onlineDrivers.entries()) {
@@ -328,10 +352,7 @@ socket.on('disconnect', async () => {
       logger.debug(`🚪 Driver ${driverId} disconnected (Socket)`);
       
       
-      try {
-        await User.updateOne({ uid: driverId }, { $set: { 'additionalData.isOnline': false } });
-        logger.debug(`📡 DB: Driver ${driverId} set to Offline`);
-      } catch (e) { logger.error('Error updating status on disconnect:', e); }
+      scheduleOfflineCheck(driverId, 0);
       break;
     }
   }
