@@ -24,13 +24,13 @@ async function filterEligibleDrivers(models, driverIds) {
   const onlineDrivers = await models.User.find({
     uid: { $in: uniqueIds, $nin: busyDriverIds },
     userType: 'driver',
-    isActive: true,
+    isActive: { $ne: false },
     isApproved: true,
     isBanned: { $ne: true },
     isBlocked: { $ne: true },
     isSuspended: { $ne: true },
     'additionalData.isOnline': true,
-    'additionalData.isAvailable': true,
+    'additionalData.isAvailable': { $ne: false },
     lastLocationUpdate: { $gte: freshSince },
   })
     .select('uid')

@@ -37,16 +37,19 @@ async function findBestDriver({
     const now = new Date();
     const freshSince = new Date(Date.now() - 3 * 60 * 1000); // آخر 3 دقائق
 
+    // Legacy/new accounts may lack these flags entirely: `{field:false}` / `{field:true}` never match a missing
+    // field in Mongo, so a driver whose doc has no `additionalData.isAvailable` (nothing server-side ever writes it)
+    // was silently excluded. Only an explicit opt-out/ban excludes now.
     const baseQuery = {
       userType: 'driver',
-      isActive: true,
+      isActive: { $ne: false },
       isApproved: true,
-      isBanned: false,
-      isBlocked: false,
-      isSuspended: false,
+      isBanned: { $ne: true },
+      isBlocked: { $ne: true },
+      isSuspended: { $ne: true },
       $or: [{ bannedUntil: { $exists: false } }, { bannedUntil: null }, { bannedUntil: { $lte: now } }],
       'additionalData.isOnline': true,
-      'additionalData.isAvailable': true,
+      'additionalData.isAvailable': { $ne: false },
       lastLocationUpdate: { $gte: freshSince },
       ...(isPlusTrip ? { vehicleType: 'plus' } : {}),
     };
