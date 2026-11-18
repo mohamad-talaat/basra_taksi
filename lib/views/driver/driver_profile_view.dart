@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:basra_taksi/services/backend_service.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -577,16 +578,7 @@ class _DriverProfileCompletionViewEnhancedState
         title: const Text('إكمال الملف الشخصي - العراق'),
       ),
       body: _isInitializing
-          ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('جاري تحميل البيانات...'),
-                ],
-              ),
-            )
+          ? const SingleChildScrollView(child: SkeletonList(itemCount: 5))
           : Obx(() {
               final driver = _userService.currentDriver.value;
               if (driver == null) {

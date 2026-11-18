@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/main.dart';
@@ -161,7 +162,7 @@ class _DriverStickerViewState extends State<DriverStickerView> {
         }),
         Expanded(
           child: _isLoadingStatus
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonList(itemCount: 3)
               : RefreshIndicator(
                   onRefresh: _fetchStatus,
                   child: SingleChildScrollView(

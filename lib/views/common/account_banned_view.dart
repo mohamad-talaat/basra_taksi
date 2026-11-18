@@ -1,4 +1,5 @@
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -165,7 +166,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
       ),
       body: SafeArea(
         child: isLoadingData
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonList(itemCount: 4)
             : RefreshIndicator(
                 onRefresh: _checkAndLiftBan,
                 child: SingleChildScrollView(

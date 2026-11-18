@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/services/backend_adapter.dart';
@@ -95,7 +96,7 @@ class _DriverNotificationsViewState extends State<DriverNotificationsView> {
             future: _notifFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
+                return const SkeletonList(itemCount: 6);
               }
               final notifications = snapshot.data ?? [];
               if (notifications.isEmpty) {

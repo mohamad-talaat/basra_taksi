@@ -166,6 +166,24 @@ class SkeletonListTile extends StatelessWidget {
   }
 }
 
+/// Skeleton for a single card/panel (e.g. rider or driver info loading).
+class SkeletonCard extends StatelessWidget {
+  const SkeletonCard({super.key, this.padding = EdgeInsets.zero});
+
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'جاري التحميل',
+      child: Padding(
+        padding: padding,
+        child: const AppShimmer(child: SkeletonListTile()),
+      ),
+    );
+  }
+}
+
 /// Skeleton for a list screen: sizes to its content and never scrolls, so it
 /// can sit inside any parent (Column, scroll view, sheet).
 class SkeletonList extends StatelessWidget {

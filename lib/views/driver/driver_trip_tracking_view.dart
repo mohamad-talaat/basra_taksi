@@ -1,4 +1,5 @@
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/services/backend_service.dart';
 import 'package:basra_taksi/services/socket_location_service.dart';
@@ -911,7 +912,7 @@ Widget _buildInfoChip({
               final trip = driverController.currentTrip.value;
               if (trip == null) {
                 logger.w('⚠️ [Tracking UI] currentTrip is NULL!');
-                return const Center(child: CircularProgressIndicator());
+                return const SkeletonList(itemCount: 3);
               }
               logger.i(
                   '✅ [Tracking UI] Trip loaded: ${trip.id}, Status: ${trip.status.name}');
@@ -1009,17 +1010,7 @@ Widget _buildInfoChip({
                           trip.rider?.phone,
                         ),
                       )
-                    : Container(
-                        padding: const EdgeInsets.all(16),
-                        child: const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircularProgressIndicator(),
-                            SizedBox(height: 8),
-                            Text('جاري تحميل بيانات الراكب...'),
-                          ],
-                        ),
-                      ),
+                    : const SkeletonCard(padding: EdgeInsets.all(16)),
                 const SizedBox(height: 1),
                 TripTrackingSharedWidgets().buildExpandableDetails(
                   trip: trip,

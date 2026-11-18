@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/controllers/shared_rating_controller.dart';
@@ -79,7 +80,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
   }
 
   Widget _buildBody() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const SkeletonList(itemCount: 5);
 
     if (_error != null) {
       return ListView(

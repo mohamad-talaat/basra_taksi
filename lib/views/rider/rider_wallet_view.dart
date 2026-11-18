@@ -1,4 +1,5 @@
 import 'package:basra_taksi/utils/ui/iraqi_currency_helper.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -211,11 +212,9 @@ class RiderWalletView extends StatelessWidget {
         const SizedBox(height: 16),
         Obx(() {
           if (walletController.isLoading.value) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: CircularProgressIndicator(),
-              ),
+            return const SkeletonList(
+              itemCount: 4,
+              padding: EdgeInsets.symmetric(vertical: 8),
             );
           }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/models/trip_model.dart';
 import 'package:basra_taksi/models/user_model.dart';
@@ -361,10 +362,7 @@ class _TripRequestCardState extends State<_TripRequestCard> {
   @override
   Widget build(BuildContext context) {
     if (_isLoadingRider) {
-      return const Padding(
-        padding: EdgeInsets.all(24.0),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const SkeletonCard(padding: EdgeInsets.all(24.0));
     }
 
     return Obx(() {

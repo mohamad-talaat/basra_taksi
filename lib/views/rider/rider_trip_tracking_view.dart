@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:basra_taksi/widgets/state_views.dart';
 
 import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/services/unified_location_tracker.dart';
@@ -618,7 +619,7 @@ static const _fitThresholdMeters = 50.0;
           child: Obx(() {
             final trip = tripController.activeTrip.value;
             if (trip == null && _isLoadingDriverData.value) {
-              return const Center(child: CircularProgressIndicator());
+              return const SkeletonList(itemCount: 3);
             }
 
             if (trip == null) return const SizedBox.shrink();
@@ -745,14 +746,7 @@ static const _fitThresholdMeters = 50.0;
           color: context.palette.surface,
           borderRadius: BorderRadius.circular(25),
         ),
-        child: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('جاري تحميل بيانات السائق...'),
-          ],
-        ),
+        child: const SkeletonCard(),
       );
     }
 
