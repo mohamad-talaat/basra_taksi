@@ -16,9 +16,9 @@ class PromoCodeDialog {
     final RxString errorMessage = ''.obs;
 
     Get.dialog(
-      WillPopScope(
-        onWillPop: () async => !isLoading.value,
-        child: Obx(() => AlertDialog(
+      Obx(() => PopScope(
+        canPop: !isLoading.value,
+        child: AlertDialog(
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20)),
               title: Row(

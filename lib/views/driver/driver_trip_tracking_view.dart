@@ -500,8 +500,8 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
   final fareColor = fareIncreased ? Colors.red.shade700 : Colors.green.shade700;
 
   Get.dialog(
-    WillPopScope(
-      onWillPop: () async => false,
+    PopScope(
+      canPop: false,
       child: Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         elevation: 0,

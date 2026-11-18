@@ -363,8 +363,8 @@ class AppController extends GetxController {
 
   void _showMaintenanceDialog() {
     Get.dialog(
-      WillPopScope(
-        onWillPop: () async => false,
+      PopScope(
+        canPop: false,
         child: AlertDialog(
           title: const Row(
             children: [

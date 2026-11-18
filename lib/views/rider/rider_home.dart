@@ -912,9 +912,9 @@ class _RiderHomeViewState extends State<RiderHomeView>
 
     if (!_isDisposed) {
       Get.dialog(
-        WillPopScope(
-          onWillPop: () async => false,
-          child: const Center(child: CircularProgressIndicator()),
+        const PopScope(
+          canPop: false,
+          child: Center(child: CircularProgressIndicator()),
         ),
         barrierDismissible: false,
       );

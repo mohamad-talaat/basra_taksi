@@ -285,10 +285,10 @@ void _cancelSearch([String? reason]) async {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return WillPopScope(
-      onWillPop: () async {
-        _cancelSearch();
-        return true;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancelSearch();
       },
       child: Scaffold(
         body: SafeArea(

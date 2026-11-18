@@ -12,8 +12,8 @@ class AppLoading {
 
     _isShowing = true;
     Get.dialog(
-      WillPopScope(
-        onWillPop: () async => false,
+      PopScope(
+        canPop: false,
         child: Center(
           child: Card(
             child: Padding(

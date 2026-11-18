@@ -61,12 +61,12 @@ class _TripRatingViewState extends State<TripRatingView> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        if (!isSubmitting) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (!didPop && !isSubmitting) {
           await _skipRating();
         }
-        return false;
       },
       child: Scaffold(
         body: SafeArea(
