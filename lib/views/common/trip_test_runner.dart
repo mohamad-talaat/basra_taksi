@@ -4,6 +4,7 @@ import 'package:basra_taksi/services/core_location_service.dart';
 import 'package:basra_taksi/services/core_trip_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class TripTestRunner extends StatefulWidget {
   const TripTestRunner({super.key});
@@ -49,7 +50,7 @@ class _TripTestRunnerState extends State<TripTestRunner> {
   Widget _buildStatusCard() {
     return Container(
       padding: const EdgeInsets.all(16),
-      color: Colors.grey[100],
+      color: context.palette.surfaceVariant,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -78,7 +79,7 @@ class _TripTestRunnerState extends State<TripTestRunner> {
               child: Text(label,
                   style: const TextStyle(fontWeight: FontWeight.w600))),
           Expanded(
-              child: Text(value, style: TextStyle(color: Colors.grey[700]))),
+              child: Text(value, style: TextStyle(color: context.palette.textSecondary))),
         ],
       ),
     );
@@ -141,10 +142,10 @@ class _TripTestRunnerState extends State<TripTestRunner> {
   Widget _buildResultsList() {
     return Obx(() {
       if (_results.isEmpty) {
-        return const Center(
+        return Center(
           child: Text('لا توجد نتائج بعد\nجرب الاختبارات في الأعلى',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 16)),
+              style: TextStyle(color: context.palette.textSecondary, fontSize: 16)),
         );
       }
 
@@ -173,7 +174,7 @@ class _TripTestRunnerState extends State<TripTestRunner> {
         title: Text(result['test_name'] ?? 'اختبار'),
         subtitle: Text(
           _formatTime(timestamp),
-          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+          style: TextStyle(fontSize: 12, color: context.palette.textSecondary),
         ),
         children: [
           Padding(
@@ -214,7 +215,7 @@ class _TripTestRunnerState extends State<TripTestRunner> {
             Expanded(child: Text(entry.key)),
             if (stepData.length > 1)
               Text(stepData.toString(),
-                  style: TextStyle(fontSize: 11, color: Colors.grey[600])),
+                  style: TextStyle(fontSize: 11, color: context.palette.textSecondary)),
           ],
         ),
       );

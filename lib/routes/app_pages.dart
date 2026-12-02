@@ -50,7 +50,6 @@ import 'package:basra_taksi/views/driver/driver_profile_view.dart';
 import 'package:basra_taksi/views/rider/rider_trip_details_view.dart';
 
 import 'package:basra_taksi/views/rider_type/rider_type_selection_view.dart';
-import 'package:basra_taksi/views/common/trip_test_runner.dart';
 
 import '../views/rider/rider_trip_tracking_view.dart';
 
@@ -285,10 +284,6 @@ class AppPages {
     GetPage(
       name: '/account-suspended',
       page: () => const AccountSuspendedView(),
-    ),
-    GetPage(
-      name: AppRoutes.TRIP_TEST_RUNNER,
-      page: () => const TripTestRunner(),
     ),
     GetPage(
       name: AppRoutes.DRIVER_STICKER,

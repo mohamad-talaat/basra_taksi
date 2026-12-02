@@ -26,6 +26,7 @@ import 'dart:math' as math;
 import 'package:screenshot/screenshot.dart';
 
 import '../../main.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class RiderTripTrackingView extends StatefulWidget {
   const RiderTripTrackingView({super.key});
@@ -59,6 +60,12 @@ class _RiderTripTrackingViewState extends State<RiderTripTrackingView>
   Timer? _tripPollingTimer;
   LatLng? _lastFitLocation;
 static const _fitThresholdMeters = 50.0;
+  DateTime? _lastRiderPush;
+  Timer? _driverPollTimer;
+  void Function(dynamic)? _driverSocketHandler;
+  DateTime? _lastLiveFixAt;
+  LatLng? _lastDriverFix;
+  double _lastDriverBearing = 0.0;
 
   @override
   void initState() {
@@ -87,6 +94,7 @@ static const _fitThresholdMeters = 50.0;
       final trip = tripController.activeTrip.value;
       if (trip != null) {
         _listenToTripUpdates(trip.id);
+        _listenToDriverLocation(trip.id);
         logger.i('▶️ [Rider] Polling resumed');
       } else {
         
@@ -129,7 +137,7 @@ static const _fitThresholdMeters = 50.0;
           try {
             final dest = Map<String, dynamic>.from(data['destinationLocation']);
             newDestination = LocationPoint.fromMap(dest);
-          } catch (_) {}
+          } catch (err) { logSwallowed('rider_trip_tracking_view._setupSocketListeners', err); }
         }
 
         
@@ -140,7 +148,7 @@ static const _fitThresholdMeters = 50.0;
             newStops = stopsRaw
                 .map((s) => AdditionalStop.fromMap(Map<String, dynamic>.from(s)))
                 .toList();
-          } catch (_) {}
+          } catch (err) { logSwallowed('rider_trip_tracking_view._setupSocketListeners', err); }
         }
 
         final updatedTrip = currentTrip.copyWith(
@@ -148,6 +156,7 @@ static const _fitThresholdMeters = 50.0;
           distance: (data['distance'] as num?)?.toDouble() ?? currentTrip.distance,
           estimatedDuration: (data['estimatedDuration'] as num?)?.toInt() ?? currentTrip.estimatedDuration,
           waitingTime: (data['waitingTime'] as num?)?.toInt() ?? currentTrip.waitingTime,
+          waitingTimeEdited: data['waitingTimeEdited'] == true || currentTrip.waitingTimeEdited,
           destinationLocation: newDestination,
           additionalStops: newStops,
         );
@@ -309,108 +318,144 @@ static const _fitThresholdMeters = 50.0;
 
   void _listenToDriverLocation(String tripId) {
     _driverLocationSubscription?.cancel();
+    _driverPollTimer?.cancel();
 
-    SocketLocationService.to.socket?.off('driver_location_update');
-    SocketLocationService.to.socket?.on('driver_location_update', (data) {
-      if (!mounted || _isDisposed || data == null) return;
+    // The backend relays driver fixes to the `trip:<id>` room as
+    // `location_changed` (socket_master.js update_location). The rider must
+    // JOIN that room and listen to that event; `driver_location_update` is
+    // never emitted by the server, so the old listener never fired and the
+    // marker only moved from the 5s REST fallback.
+    final socket = SocketLocationService.to;
+    final riderId = authController.currentUser.value?.id;
+    if (riderId != null && riderId.isNotEmpty) {
+      socket.joinTrip(tripId: tripId, userId: riderId, userType: 'rider');
+    }
 
-      final double lat = (data['lat'] as num).toDouble();
-      final double lng = (data['lng'] as num).toDouble();
-      final double? bearing =
-          data['bearing'] != null ? (data['bearing'] as num).toDouble() : null;
-      final LatLng driverPos = LatLng(lat, lng);
+    _detachDriverSocketHandler();
+    _driverSocketHandler = (data) {
+      if (!mounted || _isDisposed || data is! Map) return;
+      if (data['userType'] == 'rider') return;
+      final lat = (data['lat'] as num?)?.toDouble();
+      final lng = (data['lng'] as num?)?.toDouble();
+      if (lat == null || lng == null) return;
+      _applyDriverFix(LatLng(lat, lng), tripId,
+          bearing: (data['bearing'] as num?)?.toDouble(), live: true);
+    };
+    socket.socket?.on('location_changed', _driverSocketHandler!);
+    socket.socket?.on('driver_location_update', _driverSocketHandler!);
 
-      mapController.updateDriverMarker(
-        location: driverPos,
-        bearing: bearing,
-        tripId: tripId,
-      );
-
-      
-      final trip = tripController.activeTrip.value;
-      if (trip != null) {
-        final moved = _lastFitLocation == null
-            ? double.infinity
-            : const Distance()
-                .as(LengthUnit.Meter, _lastFitLocation!, driverPos);
-        if (moved >= _fitThresholdMeters) {
-          _lastFitLocation = driverPos;
-          
-          mapController.animatedMapMove(driverPos, 16.0, this);
-        }
-      }
-    });
-
-    Timer.periodic(const Duration(seconds: 5), (timer) {
+    // REST fallback only when the live socket has been silent.
+    _driverPollTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
       if (!mounted ||
           _isDisposed ||
           _lifecycleState == AppLifecycleState.paused) {
         timer.cancel();
         return;
       }
-
+      final last = _lastLiveFixAt;
+      if (last != null &&
+          DateTime.now().difference(last) < const Duration(seconds: 15)) {
+        return;
+      }
       _fetchDriverLocationFallback(tripId);
     });
+  }
+
+  void _detachDriverSocketHandler() {
+    final h = _driverSocketHandler;
+    if (h == null) return;
+    final s = SocketLocationService.to.socket;
+    s?.off('location_changed', h);
+    s?.off('driver_location_update', h);
+    _driverSocketHandler = null;
+  }
+
+  void _applyDriverFix(LatLng pos, String tripId,
+      {double? bearing, required bool live}) {
+    if (live) _lastLiveFixAt = DateTime.now();
+
+    final prev = _lastDriverFix;
+    if (bearing != null) {
+      _lastDriverBearing = bearing;
+    } else if (prev != null &&
+        const Distance().as(LengthUnit.Meter, prev, pos) >= 4) {
+      _lastDriverBearing = _calculateBearing(prev, pos);
+    }
+    _lastDriverFix = pos;
+
+    mapController.updateDriverMarker(
+      location: pos,
+      bearing: _lastDriverBearing,
+      tripId: tripId,
+    );
+
+    if (tripController.activeTrip.value == null) return;
+    final moved = _lastFitLocation == null
+        ? double.infinity
+        : const Distance().as(LengthUnit.Meter, _lastFitLocation!, pos);
+    if (moved >= _fitThresholdMeters) {
+      _lastFitLocation = pos;
+      mapController.animatedMapMove(pos, 16.0, this);
+    }
   }
 
   Future<void> _fetchDriverLocationFallback(String tripId) async {
     if (_isDisposed) return;
 
     try {
-      final api = UnifiedApiService.to;
-      final tripData = await api.getTrip(tripId);
-
-      if (tripData == null ||
-          tripData['trip'] == null ||
-          !mounted ||
-          _isDisposed) {
+      final tripData = await UnifiedApiService.to.getTrip(tripId);
+      if (tripData == null || tripData['trip'] == null || !mounted || _isDisposed) {
         return;
       }
-
       final driverLoc = tripData['trip']['driverLocation'];
-      if (driverLoc != null && driverLoc['lat'] != null) {
-        final driverPos = LatLng(
-          (driverLoc['lat'] as num).toDouble(),
-          (driverLoc['lng'] as num).toDouble(),
+      if (driverLoc != null && driverLoc['lat'] != null && driverLoc['lng'] != null) {
+        _applyDriverFix(
+          LatLng((driverLoc['lat'] as num).toDouble(),
+              (driverLoc['lng'] as num).toDouble()),
+          tripId,
+          live: false,
         );
-
-        mapController.updateDriverMarker(
-          location: driverPos,
-          bearing: null,
-          tripId: tripId,
-        );
-
-        
-        if (mounted && !_isDisposed) {
-          final trip = tripController.activeTrip.value;
-          if (trip != null) {
-            final moved = _lastFitLocation == null
-                ? double.infinity
-                : const Distance()
-                    .as(LengthUnit.Meter, _lastFitLocation!, driverPos);
-            if (moved >= _fitThresholdMeters) {
-              _lastFitLocation = driverPos;
-              mapController.animatedMapMove(driverPos, 16.0, this);
-            }
-          }
-        }
       }
     } catch (e) {
-      logger.w('⚠️ [Rider] Fallback location fetch failed: $e');
+      logSwallowed('rider_trip_tracking_view._fetchDriverLocationFallback', e);
     }
   }
-
   void _listenToRiderLocation() {
     _riderLocationSubscription?.cancel();
-    _riderLocationSubscription =
-        mapController.currentLocation.listen((location) {
+    final tracker = UnifiedLocationTracker.to;
+    if (!tracker.isTracking.value) tracker.startTracking();
+    final first = tracker.currentLocation.value;
+    if (first != null) mapController.updateRiderLocation(first);
+    _pushRiderLocation(first ?? mapController.currentLocation.value);
+    _riderLocationSubscription = tracker.currentLocation.listen((location) {
       if (location != null && mounted && !_isDisposed) {
         mapController.updateRiderLocation(location);
+        _pushRiderLocation(location);
         if (!_followDriver) {
           mapController.animatedMapMove(location, 16.0, this);
         }
       }
     });
+  }
+
+  Future<void> _pushRiderLocation(LatLng? loc) async {
+    final trip = tripController.activeTrip.value;
+    if (loc == null || trip == null || _isDisposed) return;
+    final now = DateTime.now();
+    if (_lastRiderPush != null &&
+        now.difference(_lastRiderPush!) < const Duration(seconds: 8)) {
+      return;
+    }
+    _lastRiderPush = now;
+    try {
+      await UnifiedApiService.to.sendRiderTripLocation(
+        tripId: trip.id,
+        lat: loc.latitude,
+        lng: loc.longitude,
+      );
+    } catch (e) {
+      logSwallowed('rider_trip_tracking_view._pushRiderLocation', e);
+    }
   }
 
   double _calculateBearing(LatLng from, LatLng to) {
@@ -441,6 +486,7 @@ static const _fitThresholdMeters = 50.0;
       }
 
       try {
+        _pushRiderLocation(mapController.currentLocation.value);
         final api = UnifiedApiService.to;
         final tripData = await api.getTrip(tripId);
 
@@ -508,7 +554,8 @@ static const _fitThresholdMeters = 50.0;
           if (currentTrip?.status != updatedTrip.status ||
               currentTrip?.driver?.name != updatedTrip.driver?.name ||
               fareChanged ||
-              destChanged) {
+              destChanged ||
+              currentTrip?.waitingTimeEdited != updatedTrip.waitingTimeEdited) {
             tripController.activeTrip.value = updatedTrip;
             setState(() {});
             if (fareChanged || destChanged) {
@@ -577,7 +624,9 @@ static const _fitThresholdMeters = 50.0;
         mapController.clearTripMarkers(tripId: trip.id);
       }
 
-      SocketLocationService.to.socket?.off('driver_location_update');
+      _driverPollTimer?.cancel();
+      _detachDriverSocketHandler();
+      if (trip != null) SocketLocationService.to.leaveTrip(trip.id);
       SocketLocationService.to.socket?.off('trip_cancelled');
       SocketLocationService.to.socket?.off('trip_destination_approved');
 
@@ -642,15 +691,16 @@ static const _fitThresholdMeters = 50.0;
               return const SizedBox();
             }
 
-            return Screenshot(
-              controller: _screenshotController,
-              child: Stack(
+            return Stack(
                 children: [
-                  Obx(() => QuickMap.forTracking(
-                        mapController.mapController,
-                        mapController.mapCenter.value,
-                        mapController.markers.toList(),
-                      )),
+                  Screenshot(
+                    controller: _screenshotController,
+                    child: Obx(() => QuickMap.forTracking(
+                          mapController.mapController,
+                          mapController.mapCenter.value,
+                          mapController.markers.toList(),
+                        )),
+                  ),
                   
                   
                   
@@ -721,7 +771,6 @@ static const _fitThresholdMeters = 50.0;
                   ),
                   _buildBottomActionPanel(trip),
                 ],
-              ),
             );
           }),
         ),
@@ -793,8 +842,7 @@ static const _fitThresholdMeters = 50.0;
             const SizedBox(height: 4),
             TripTrackingSharedWidgets.buildVehicleInfo(trip.driver),
             const SizedBox(height: 4),
-            TripTrackingSharedWidgets().buildExpandableDetails(
-              trip: trip,
+            TripTrackingSharedWidgets().buildExpandableDetails(context: context, trip: trip,
               isExpandedNotifier: _isExpanded,
             ),
           ],

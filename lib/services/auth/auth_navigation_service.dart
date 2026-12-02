@@ -83,6 +83,15 @@ class AuthNavigationService {
   static InitialRoute initialRoute(UserModel user) {
     final box = GetStorage();
 
+    // Draft accounts (never pressed "Save") resume the profile step instead of landing on a home screen.
+    if (user.userType == UserType.driver && !user.isApproved && !user.isProfileComplete) {
+      return const InitialRoute(AppRoutes.DRIVER_PROFILE_COMPLETION);
+    }
+    if (user.userType == UserType.rider &&
+        (user.name.trim().isEmpty || user.phone.trim().isEmpty)) {
+      return const InitialRoute(AppRoutes.RIDER_PROFILE, arguments: {'isFirstTime': true});
+    }
+
     if (user.userType == UserType.driver) {
       final lock = box.read('paymentLock');
       if (lock != null && lock['status'] == 'pending') {

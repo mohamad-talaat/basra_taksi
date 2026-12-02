@@ -1,6 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class SoundService extends GetxService {
   static SoundService get to => Get.find();
@@ -70,7 +71,7 @@ class SoundService extends GetxService {
         await _ringtonePlayer!.release();
         _ringtonePlayer = null;
       }
-    } catch (_) {}
+    } catch (err) { logSwallowed('sound_service.stopRingtone', err); }
   }
 
   Future<void> playDriverArrivedSound() => playTripUpdateSound();

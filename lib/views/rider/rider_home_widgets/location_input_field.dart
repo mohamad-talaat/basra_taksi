@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class LocationInputField extends StatelessWidget {
   final IconData icon;
@@ -46,7 +47,7 @@ class LocationInputField extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontSize: 11,
-                      color: Colors.grey[600],
+                      color: context.palette.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -57,7 +58,7 @@ class LocationInputField extends StatelessWidget {
                       fontSize: 12,
                       height: 1.2,
                       fontWeight: isSet ? FontWeight.w500 : FontWeight.w400,
-                      color: isSet ? Colors.black87 : Colors.grey[600],
+                      color: isSet ? context.palette.textPrimary : context.palette.textSecondary,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -73,7 +74,7 @@ class LocationInputField extends StatelessWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: context.tintOf(Colors.red),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -94,7 +95,7 @@ class LocationInputField extends StatelessWidget {
               const SizedBox(width: 8),
               Icon(
                 Icons.edit_location_alt,
-                color: Colors.grey[400],
+                color: context.palette.textDisabled,
                 size: 20,
               ),
             ],

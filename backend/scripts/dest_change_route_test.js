@@ -53,9 +53,16 @@ const base = (o = {}) => ({
     _id: 't1', riderId: 'r', driverId: 'd', status: 'in_progress', fare: 3000, originalFare: 3000, discountAmount: 0,
     paymentMethod: 'cash', pickupLocation: PICKUP, destinationLocation: NEAR_DEST, additionalStops: [], waitingTime: 0, distance: 2, ...o,
 });
+// Mirrors what POST /update-destination passes to fareCalc: the route BEFORE the edit, so the fare moves by (new route - old route).
+const previousOf = (trip) => ({
+    dest: fareCalc.cleanPoint(trip.destinationLocation),
+    stops: JSON.parse(JSON.stringify(trip.additionalStops || [])),
+    km: trip.distance,
+    waitingMinutes: trip.waitingTime ?? 0,
+});
 const quoteFor = (trip, km, extra = {}) => fareCalc.quoteTripFare({
     settings: SETTINGS, pickup: fareCalc.cleanPoint(trip.pickupLocation), dest: fareCalc.cleanPoint(FAR), stops: [], clientKm: km, waitingMinutes: 0,
-    trip: { isPlusTrip: false, isRoundTrip: false, discountAmount: trip.discountAmount, fare: trip.fare }, ...extra,
+    trip: { isPlusTrip: false, isRoundTrip: false, discountAmount: trip.discountAmount, fare: trip.fare }, previous: previousOf(trip), ...extra,
 });
 
 let pass = 0;
@@ -99,7 +106,8 @@ const mute = () => { if (process.env.H_DEBUG) return () => {}; const o = { l: co
         const rush = base({ isRush: true, fare: 5000, originalFare: 5000 }); const xr = setup(rush);
         const un = mute(); const r1 = await xr.update({ tripId: 't1', newDestination: FAR, estimatedDistance: 12 }); un();
         assert.strictEqual(r1.j.newFare, quoteFor(rush, 12, { urgentFee: 2000 }).fare);
-        const disc = base({ fare: 4500, originalFare: 5000, discountAmount: 500 }); const xd = setup(disc);
+        // Consistent fixture: the 2 km trip costs the 1500 minimum, so a 500 coupon leaves fare 1000 (gross 1500). The fare then moves by the route difference.
+        const disc = base({ fare: 1000, originalFare: 1500, discountAmount: 500 }); const xd = setup(disc);
         const un2 = mute(); const r2 = await xd.update({ tripId: 't1', newDestination: FAR, estimatedDistance: 12 }); un2();
         assert.strictEqual(r2.j.newFare, quoteFor(disc, 12).fare); assert.strictEqual(r2.j.newFare, quoteFor(base(), 12).grossFare - 500);
     });
@@ -146,6 +154,21 @@ const mute = () => { if (process.env.H_DEBUG) return () => {}; const o = { l: co
         const x = setup(base()); const un = mute(); const r = await x.update({ tripId: 't1', newDestination: FAR, estimatedFare: 9000, estimatedDistance: 12 }); un();
         delete process.env.FARE_SERVER_AUTHORITY;
         assert.strictEqual(r.j.newFare, 9000);
+    });
+    await t('waiting time is editable ONCE: a rejected change does not consume it, an approved one locks it', async () => {
+        const x = setup(base()); const un = mute();
+        await x.update({ tripId: 't1', newDestination: FAR, estimatedDistance: 12, newWaitingTime: 5 });
+        await x.approve({ tripId: 't1', approved: false });
+        assert.notStrictEqual(x.T.get('t1').waitingTimeEdited, true);
+        await x.update({ tripId: 't1', newDestination: FAR, estimatedDistance: 12, newWaitingTime: 5 });
+        const ok = await x.approve({ tripId: 't1', approved: true });
+        assert.strictEqual(ok.s, 200, JSON.stringify(ok));
+        assert.strictEqual(x.T.get('t1').waitingTimeEdited, true); assert.strictEqual(x.T.get('t1').waitingTime, 5);
+        const blocked = await x.update({ tripId: 't1', newDestination: FAR, estimatedDistance: 12, newWaitingTime: 10 });
+        const same = await x.update({ tripId: 't1', newDestination: FAR, estimatedDistance: 12, newWaitingTime: 5 }); un();
+        assert.strictEqual(blocked.s, 409); assert.strictEqual(blocked.j.code, 'WAITING_TIME_ALREADY_EDITED');
+        assert.strictEqual(same.s, 200); // unchanged waiting value is not an edit
+        assert.strictEqual(x.T.get('t1').waitingTime, 5);
     });
     console.log(`\n══ ${pass} passed${process.exitCode ? ' — WITH FAILURES' : ''} ══`);
 })();

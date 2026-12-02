@@ -25,6 +25,7 @@ import 'package:basra_taksi/services/map_services/map_marker_service.dart';
 import 'package:basra_taksi/services/map_services/trip_markers_manager.dart';
 import 'package:basra_taksi/utils/ui/pin_colors.dart';
 import 'dart:math' as math;
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class DriverTripTrackingView extends StatefulWidget {
   const DriverTripTrackingView({super.key});
@@ -373,8 +374,13 @@ class _DriverTripTrackingViewState extends State<DriverTripTrackingView>
 
       await Future.doWhile(() async {
         await Future.delayed(const Duration(milliseconds: 200));
-        return mapController.isMapReady.value == false;
+        return mounted && mapController.isMapReady.value == false;
       });
+
+      if (mounted) {
+        _updateStaticTripMarkers(trip);
+        _updateTripMarkers(trip, fitBounds: true);
+      }
 
       logger.i('✅ تم إعداد ماركرز الرحلة للسائق');
     } catch (e) {
@@ -467,6 +473,11 @@ class _DriverTripTrackingViewState extends State<DriverTripTrackingView>
       );
 
       final trip = driverController.currentTrip.value;
+      if (trip != null &&
+          !TripMarkersManager.hasMarker(mapController.markers,
+              TripMarkersManager.getPickupMarkerId(trip.id))) {
+        _updateStaticTripMarkers(trip);
+      }
       if (trip != null) {
         final moved = _lastFitLocation == null
             ? double.infinity
@@ -498,7 +509,7 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
       : 0;
 
   final bool fareIncreased = cleanNewFare > cleanOldFare;
-  final fareColor = fareIncreased ? Colors.red.shade700 : Colors.green.shade700;
+  final fareColor = context.accentOf(fareIncreased ? Colors.red : Colors.green);
 
   Get.dialog(
     PopScope(
@@ -509,7 +520,7 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
         backgroundColor: Colors.transparent,
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.palette.surface,
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
@@ -575,14 +586,14 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
+                        color: context.tintOf(Colors.blue),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.blue.shade200),
+                        border: Border.all(color: context.edgeOf(Colors.blue)),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.location_on, size: 20, color: Colors.blue.shade700),
+                          Icon(Icons.location_on, size: 20, color: context.accentOf(Colors.blue)),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -590,12 +601,12 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
                               children: [
                                 Text(
                                   'الوجهة الجديدة',
-                                  style: TextStyle(fontSize: 11, color: Colors.blue.shade700, fontWeight: FontWeight.w600),
+                                  style: TextStyle(fontSize: 11, color: context.accentOf(Colors.blue), fontWeight: FontWeight.w600),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   newDestination?['address'] ?? 'وجهة جديدة',
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
+                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: context.palette.textPrimary),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -616,12 +627,12 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
                             label: 'السعر القديم',
                             value: '$cleanOldFare د.ع',
                             icon: Icons.payments_outlined,
-                            color: Colors.grey,
+                            color: context.palette.textSecondary,
                             strikethrough: true,
                           ),
                         ),
                         const SizedBox(width: 10),
-                        const Icon(Icons.arrow_forward, size: 18, color: Colors.grey),
+                        Icon(Icons.arrow_forward, size: 18, color: context.palette.textSecondary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: _buildInfoChip(
@@ -640,25 +651,25 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
-                          color: Colors.amber.shade50,
+                          color: context.tintOf(Colors.amber),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.amber.shade300),
+                          border: Border.all(color: context.edgeOf(Colors.amber, light: 300)),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.timer, size: 18, color: Colors.amber.shade800),
+                            Icon(Icons.timer, size: 18, color: context.accentOf(Colors.amber)),
                             const SizedBox(width: 8),
                             Text(
                               'وقت الانتظار: ',
-                              style: TextStyle(fontSize: 13, color: Colors.amber.shade900),
+                              style: TextStyle(fontSize: 13, color: context.accentOf(Colors.amber)),
                             ),
                             if (oldWaitingTime > 0)
                               Text(
                                 '$oldWaitingTimeد ',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   decoration: TextDecoration.lineThrough,
-                                  color: Colors.grey,
+                                  color: context.palette.textSecondary,
                                 ),
                               ),
                             Text(
@@ -666,7 +677,7 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.amber.shade900,
+                                color: context.accentOf(Colors.amber),
                               ),
                             ),
                           ],
@@ -680,17 +691,17 @@ void _showDestinationChangeApprovalDialog(TripModel trip) {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
-                          color: Colors.purple.shade50,
+                          color: context.tintOf(Colors.purple),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.purple.shade200),
+                          border: Border.all(color: context.edgeOf(Colors.purple)),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.place, size: 18, color: Colors.purple.shade700),
+                            Icon(Icons.place, size: 18, color: context.accentOf(Colors.purple)),
                             const SizedBox(width: 8),
                             Text(
                               'نقاط توقف إضافية: $additionalStopsCount',
-                              style: TextStyle(fontSize: 13, color: Colors.purple.shade800, fontWeight: FontWeight.w600),
+                              style: TextStyle(fontSize: 13, color: context.accentOf(Colors.purple), fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -775,7 +786,7 @@ Widget _buildInfoChip({
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: strikethrough ? Colors.grey : color,
+                  color: strikethrough ? context.palette.textSecondary : color,
                   decoration: strikethrough ? TextDecoration.lineThrough : null,
                 ),
                 overflow: TextOverflow.ellipsis,
@@ -888,7 +899,7 @@ Widget _buildInfoChip({
         if (Get.isRegistered<MyMapController>()) {
           Get.find<MyMapController>().clearTripMarkers(tripId: tripId);
         }
-      } catch (_) {}
+      } catch (err) { logSwallowed('driver_trip_tracking_view.dispose', err); }
     });
 
     super.dispose();
@@ -1012,8 +1023,7 @@ Widget _buildInfoChip({
                       )
                     : const SkeletonCard(padding: EdgeInsets.all(16)),
                 const SizedBox(height: 1),
-                TripTrackingSharedWidgets().buildExpandableDetails(
-                  trip: trip,
+                TripTrackingSharedWidgets().buildExpandableDetails(context: context, trip: trip,
                   isExpandedNotifier: _isExpanded,
                   isDriver: true,
                 ),
@@ -1032,7 +1042,7 @@ Widget _buildInfoChip({
     return showGeneralDialog<bool>(
       context: Get.context!,
       barrierDismissible: false,
-      barrierColor: Colors.black54,
+      barrierColor: context.palette.textSecondary,
       transitionDuration: const Duration(milliseconds: 250),
       pageBuilder: (context, animation, secondaryAnimation) {
         return Center(
@@ -1069,11 +1079,11 @@ Widget _buildInfoChip({
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'هل أنت متأكد أنك تريد إنهاء الرحلة؟',
                       style: TextStyle(
                         fontSize: 15,
-                        color: Colors.grey,
+                        color: context.palette.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -1084,7 +1094,7 @@ Widget _buildInfoChip({
                           child: OutlinedButton(
                             onPressed: () => Navigator.of(context).pop(false),
                             style: OutlinedButton.styleFrom(
-                              side: BorderSide(color: Colors.grey.shade400),
+                              side: BorderSide(color: context.palette.textDisabled),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),

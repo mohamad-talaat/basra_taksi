@@ -309,6 +309,28 @@ io.to('admins').emit('refresh_chat_list', { chatId, tripId });
     
     
     
+    // Live driver fix -> Redis (read by the public share page). Only the verified driver of the trip may write it.
+    const persistDriverFix = async (tripId, lat, lng) => {
+      try {
+        const uid = socket.data.user && socket.data.user.uid;
+        const la = Number(lat);
+        const ln = Number(lng);
+        if (!uid || !Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) return;
+        const redisManager = require('./redis_manager');
+        if (!redisManager.isConnected || !redisManager.client || typeof redisManager.client.setex !== 'function') return;
+        const cache = socket.data.driverTrips || (socket.data.driverTrips = new Map());
+        const key = String(tripId);
+        let realId = cache.get(key);
+        if (!realId) {
+          const t = await require('./models').Trip.findOne({ $or: [{ _id: key }, { tripCode: key }] }).select('driverId').lean();
+          if (!t || t.driverId !== uid) return;
+          realId = String(t._id);
+          cache.set(key, realId);
+        }
+        await redisManager.client.setex(`trip_location:${realId}`, 60, JSON.stringify({ lat: la, lng: ln, timestamp: Date.now() }));
+      } catch (e) { logger.debug('persistDriverFix failed: ' + (e && e.message)); }
+    };
+
     socket.on('update_location', (data) => {
       const { tripId, lat, lng, userId, userType } = data;
       if (tripId && lat && lng) {
@@ -319,6 +341,7 @@ io.to('admins').emit('refresh_chat_list', { chatId, tripId });
           lng, 
           timestamp: Date.now() 
         });
+        persistDriverFix(tripId, lat, lng);
       }
     });
     

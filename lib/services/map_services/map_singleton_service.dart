@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:basra_taksi/config/backend_config.dart';
 import 'package:basra_taksi/services/map_services/map_config_sync.dart';
 import 'package:basra_taksi/services/map_services/map_key_cache.dart';
+import 'package:basra_taksi/services/map_services/map_tile_preloader.dart';
 import 'package:basra_taksi/utils/safe_log.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -10,12 +12,16 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_tile_caching/flutter_map_tile_caching.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
+import 'package:http/retry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../main.dart';
 
 class MapTilerKeyManager {
-  static List<String> _apiKeys = ['93xnqwSvFL5bjYVx8oL2'];
+  static List<String> _apiKeys = <String>[]; // keys arrive via remote config only - never hardcode
   static int _currentKeyIndex = 0;
   static bool _isInitialized = false;
   static final Map<String, int> _keyFailCount = {};
@@ -56,7 +62,8 @@ class MapTilerKeyManager {
       // MapTiler urls and remote-config raw-IP cleartext urls are routed to the
       // private HTTPS tile endpoint.
       if (osmUrl.contains('api.maptiler.com') ||
-          BackendConfig.isLegacyTileUrl(osmUrl)) {
+          BackendConfig.isLegacyTileUrl(osmUrl) ||
+          osmUrl.contains('tile.openstreetmap.org')) {
         _osmUrl = BackendConfig.tileUrlTemplate;
       } else {
         _osmUrl = osmUrl;
@@ -144,13 +151,62 @@ class MapTilerKeyManager {
       };
 }
 
-const String apiKey = '93xnqwSvFL5bjYVx8oL2';
+/// Night-mode filter for the light OSM tiles: invert + hue-rotate(180°) keeps
+/// hues (water stays bluish, parks greenish, labels stay legible), then the
+/// result is scaled into a dark-slate range matching `AppPalette.dark.surface`
+/// so the map never goes pure black / pure white.
+const ColorFilter _darkTilesFilter = ColorFilter.matrix(<double>[
+  0.471, -1.173, -0.118, 0, 229, //
+  -0.349, -0.353, -0.118, 0, 236, //
+  -0.349, -1.173, 0.702, 0, 247, //
+  0, 0, 0, 1, 0, //
+]);
+
+/// Applied ONCE around the whole TileLayer (not per tile) so low-end devices
+/// pay for a single filter pass per frame instead of one per visible tile.
+Widget _themedTiles(bool isDark, Widget layer) => isDark
+    ? ColorFiltered(colorFilter: _darkTilesFilter, child: layer)
+    : layer;
 
 class MapService extends GetxService {
   static MapService get to => Get.find();
 
-  late final FMTCStore _cacheStore;
-  bool _isInitialized = false;
+  static const FMTCStore _cacheStore = FMTCStore('mapCache');
+  final RxBool _cacheReady = false.obs;
+  bool get _isInitialized => _cacheReady.value;
+  bool _disposed = false;
+
+  /// One persistent keep-alive HTTP client for every tile request. Creating a
+  /// provider/client per widget build (the old behaviour) opened a new
+  /// connection each time and made flutter_map reload every visible tile on
+  /// each marker/camera update.
+  ///
+  /// Wrapped in [RetryClient]: a tile that fails once (timeout / 5xx / reset on
+  /// a weak link) is retried with a short back-off instead of staying grey until
+  /// the user pans away (flutter_map never re-requests a failed tile by itself).
+  late final http.Client _tileHttpClient = RetryClient(
+    IOClient(HttpClient()
+      ..userAgent = null
+      ..connectionTimeout = const Duration(seconds: 10)
+      ..idleTimeout = const Duration(seconds: 60)
+      ..maxConnectionsPerHost = 12),
+    retries: 3,
+    when: (r) => r.statusCode >= 500 || r.statusCode == 429,
+    whenError: (e, _) => true,
+    delay: (i) => Duration(milliseconds: 350 * (i + 1)),
+  );
+
+  // Built once: identity/hash must stay stable across rebuilds (see FMTC docs).
+  late final FMTCTileProvider _cachedTiles = FMTCTileProvider(
+    stores: const {'mapCache': BrowseStoreStrategy.readUpdateCreate},
+    loadingStrategy: BrowseLoadingStrategy.cacheFirst,
+    recordHitsAndMisses: false,
+    cachedValidDuration: const Duration(days: 90),
+    urlTransformer: tileCacheKey,
+    httpClient: _tileHttpClient,
+  );
+  late final NetworkTileProvider _networkTiles =
+      NetworkTileProvider(httpClient: _tileHttpClient);
 
 
   static const LatLng _basraCenter = LatLng(30.5085, 47.7835);
@@ -174,13 +230,17 @@ class MapService extends GetxService {
 
     await _initCache();
 
-    smartCleanup();
+    await smartCleanup();
 
-    await MapConfigSync.initialize();
+    // Remote config is best-effort: nothing on screen waits for the network.
+    unawaited(MapConfigSync.initialize());
+
+    _scheduleBackgroundPreload();
   }
 
   @override
   void onClose() {
+    _disposed = true;
     MapConfigSync.dispose();
     super.onClose();
   }
@@ -254,17 +314,22 @@ class MapService extends GetxService {
   }
 
   Future<void> _initCache() async {
-    if (_isInitialized) return;
+    if (_cacheReady.value) return;
 
+    // main.dart already initialises the FMTC backend. A second initialise()
+    // throws RootAlreadyInitialised, which used to flip this whole service to
+    // "cache disabled" so every tile came straight from the network.
     try {
       await FMTCObjectBoxBackend().initialise();
-
-      _cacheStore = const FMTCStore('mapCache');
-      await _cacheStore.manage.create();
-
-      _isInitialized = true;
     } catch (e) {
-      _isInitialized = false;
+      logSwallowed('map_singleton_service:initCache(backend)', e);
+    }
+
+    try {
+      await _cacheStore.manage.create();
+      _cacheReady.value = true;
+    } catch (e) {
+      logSwallowed('map_singleton_service:initCache(store)', e);
     }
   }
 
@@ -282,7 +347,7 @@ class MapService extends GetxService {
     List<CircleMarker> circles = const [],
     double initialZoom = 15.0,
     double minZoom = 4.0,
-    double maxZoom = 18.0,
+    double maxZoom = 20.0,
     Function(MapCamera camera, bool gesture)? onPositionChanged,
     VoidCallback? onUserGesture,
   }) {
@@ -291,10 +356,16 @@ class MapService extends GetxService {
       final String urlTemplate = useMapTiler
           ? MapTilerKeyManager.getMapTilerUrl()
           : MapTilerKeyManager.getOsmUrl();
+      final TileProvider tileProvider =
+          _cacheReady.value ? _cachedTiles : _networkTiles;
 
+      return Builder(builder: (context) {
+      final bool isDark = Theme.of(context).brightness == Brightness.dark;
       return FlutterMap(
         mapController: controller,
         options: MapOptions(
+          backgroundColor:
+              isDark ? const Color(0xFF141B26) : const Color(0xFFE0E0E0),
           initialCenter: initialCenter,
           initialZoom: initialZoom,
           minZoom: minZoom,
@@ -316,14 +387,14 @@ class MapService extends GetxService {
           },
         ),
         children: [
-          TileLayer(
+          _themedTiles(isDark, TileLayer(
             urlTemplate: urlTemplate,
             userAgentPackageName: 'com.ns21arb',
-            tileProvider: _isInitialized
-                ? const FMTCStore('mapCache').getTileProvider(
-                    cachedValidDuration: const Duration(days: 90),
-                  )
-                : NetworkTileProvider(),
+            keepBuffer: 2,
+            panBuffer: 1,
+            maxNativeZoom: 19, // server renders z19; z20 only stretches the z19 tile (never grey offline)
+            evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
+            tileProvider: tileProvider,
             errorTileCallback: (tile, error, stackTrace) {
               if (useMapTiler &&
                   error.toString().contains(RegExp(r'403|429|401'))) {
@@ -355,12 +426,29 @@ class MapService extends GetxService {
                 );
               }
             },
-          ),
+          )),
           if (circles.isNotEmpty) CircleLayer(circles: circles),
           if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
           if (markers.isNotEmpty) MarkerLayer(markers: markers, rotate: false),
+          // Collapsed to a small (i) icon; tapping it shows the OSM credit
+          // required by the ODbL licence. The package's own "flutter_map"
+          // label is switched off.
+          RichAttributionWidget(
+            showFlutterMapAttribution: false,
+            alignment: AttributionAlignment.bottomRight,
+            attributions: [
+              TextSourceAttribution(
+                '© OpenStreetMap contributors',
+                onTap: () => launchUrl(
+                  Uri.parse('https://www.openstreetmap.org/copyright'),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            ],
+          ),
         ],
       );
+      });
     });
   }
 
@@ -379,9 +467,11 @@ class MapService extends GetxService {
       final tileCount = await stats.length;
       final sizeMB = (await stats.size) / (1024 * 1024);
 
-      if (sizeMB > 400 || tileCount > 12000) {
+      if (sizeMB > 400 || tileCount > 30000) {
         await _cacheStore.manage.reset();
         await prefs.setInt('last_cache_cleanup', now);
+        // The reset also wiped the preloaded Basra tiles: allow a re-run.
+        await prefs.remove(MapTilePreloader.doneKey);
       }
     } catch (e) { logSwallowed('map_singleton_service:412', e); }
   }
@@ -393,64 +483,18 @@ class MapService extends GetxService {
     }
   }
 
-  Future<void> preloadBasraArea({
-    Function(int progress, int total)? onProgress,
-    bool useMapTiler = false,
-  }) async {
-    if (!_isInitialized) {
-      return;
-    }
+  /// Starts the quiet Basra cache warm-up (idempotent, see [MapTilePreloader]).
+  void startBackgroundPreload() {
+    if (_disposed || !_cacheReady.value) return;
+    unawaited(MapTilePreloader.run(
+      store: _cacheStore,
+      urlTemplate: MapTilerKeyManager.getOsmUrl(),
+    ));
+  }
 
-    final String tileUrl = MapTilerKeyManager.getOsmUrl();
-
-    final region = RectangleRegion(_basraBounds).toDownloadable(
-      minZoom: 12,
-      maxZoom: 16,
-      options: TileLayer(
-        urlTemplate: tileUrl,
-        userAgentPackageName: 'com.ns21arb',
-      ),
-    );
-
-    try {
-      final download = _cacheStore.download;
-
-      final stream = download.startForeground(
-        region: region,
-        parallelThreads: 3,
-        skipExistingTiles: true,
-        skipSeaTiles: true,
-        maxBufferLength: 300,
-        rateLimit: 50,
-      );
-
-      int lastPercent = 0;
-      await for (final progress in stream.downloadProgress) {
-        final percent =
-            ((progress.successfulTilesCount / progress.maxTilesCount) * 100)
-                .toInt();
-
-        if (percent != lastPercent) {
-          onProgress?.call(
-              progress.successfulTilesCount, progress.maxTilesCount);
-          lastPercent = percent;
-        }
-      }
-
-      Get.snackbar(
-        '✅ نجاح',
-        'تم تحميل الخريطة بنجاح',
-        snackPosition: SnackPosition.BOTTOM,
-        duration: const Duration(seconds: 3),
-      );
-    } catch (e) {
-      Get.snackbar(
-        '❌ خطأ',
-        'فشل تحميل الخريطة: $e',
-        snackPosition: SnackPosition.BOTTOM,
-        duration: const Duration(seconds: 5),
-      );
-    }
+  /// Waits until the home screen has settled before touching the network.
+  void _scheduleBackgroundPreload() {
+    Future.delayed(const Duration(seconds: 25), startBackgroundPreload);
   }
 
   Future<String> getCacheSize() async {
@@ -499,7 +543,7 @@ class QuickMap {
       circles: circles,
       initialZoom: zoom.toDouble(),
       minZoom: 4.0,
-      maxZoom: 18.0,
+      maxZoom: 20.0,
       onPositionChanged: onPositionChanged,
       onUserGesture: onUserGesture,
     );
@@ -519,7 +563,7 @@ class QuickMap {
       polylines: polylines,
       initialZoom: 15.0,
       minZoom: 4.0,
-      maxZoom: 18.0,
+      maxZoom: 20.0,
       onPositionChanged: onPositionChanged,
     );
   }
@@ -536,7 +580,7 @@ class QuickMap {
       markers: markers,
       initialZoom: 16.0,
       minZoom: 4.0,
-      maxZoom: 18.0,
+      maxZoom: 20.0,
       onPositionChanged: onPositionChanged,
     );
   }

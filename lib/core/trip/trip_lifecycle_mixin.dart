@@ -3,6 +3,7 @@ import '../../models/trip_model.dart';
 import '../../services/trip_services/trip_stream_manager.dart';
 import '../../services/unified_api_service.dart';
 import 'dart:async';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 mixin TripLifecycleMixin on GetxController {
   final _api = UnifiedApiService.to;
@@ -36,7 +37,7 @@ mixin TripLifecycleMixin on GetxController {
       final tripModel = TripModel.fromMap(trip);
       currentTrip.value = tripModel;
       onTripUpdated(tripModel);
-    } catch (_) {}
+    } catch (err) { logSwallowed('trip_lifecycle_mixin._fetchAndUpdateTrip', err); }
   }
 
   void _stopPolling() {

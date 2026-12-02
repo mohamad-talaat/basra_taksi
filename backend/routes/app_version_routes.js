@@ -23,35 +23,37 @@ app.get('/api/app/version', async (req, res) => {
 
 
 
+// Mongo (AppSettings) is the source of truth the admin dashboard writes to; Firestore is only a
+// best-effort mirror. Read Mongo first (stale/hanging Firestore must never hide a mandatory update),
+// fall back to Firestore with a hard timeout, then to safe defaults. Public route: no JWT needed
+// (old installs must be able to learn about a mandatory update under AUTH_MODE=enforce).
+const _withTimeout = (p, ms) => Promise.race([
+  p,
+  new Promise((_, rej) => setTimeout(() => rej(new Error(`timeout ${ms}ms`)), ms)),
+]);
+const _versionPayload = (d) => ({
+  latestAppVersion: d.latestAppVersion || '1.0.0',
+  isUpdateMandatory: d.isUpdateMandatory === true,
+  playStoreUrl: d.playStoreUrl || '',
+  iosStoreUrl: d.iosStoreUrl || '',
+});
+
 app.get('/api/app-version', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
-    const db = admin.firestore();
-    const snap = await db.collection('app_settings').doc('app_pricing').get();
-    if (snap.exists) {
-      const data = snap.data();
-      return res.json({
-        latestAppVersion: data.latestAppVersion || '1.0.0',
-        isUpdateMandatory: data.isUpdateMandatory === true,
-        playStoreUrl: data.playStoreUrl || '',
-        iosStoreUrl: data.iosStoreUrl || '',
-      });
-    }
+    const settings = await _withTimeout(AppSettings.findOne({ _id: 'app_pricing' }).lean(), 4000);
+    if (settings) return res.json(_versionPayload(settings));
   } catch (e) {
-    console.error('⚠️ /api/app-version Firestore read failed, falling back to MongoDB:', e.message);
+    console.error('⚠️ /api/app-version MongoDB read failed, falling back to Firestore:', e.message);
   }
 
   try {
-    const settings = await AppSettings.findOne({ _id: 'app_pricing' }).lean();
-    return res.json({
-      latestAppVersion: settings?.latestAppVersion || '1.0.0',
-      isUpdateMandatory: settings?.isUpdateMandatory === true,
-      playStoreUrl: settings?.playStoreUrl || '',
-      iosStoreUrl: settings?.iosStoreUrl || '',
-    });
+    const snap = await _withTimeout(admin.firestore().collection('app_settings').doc('app_pricing').get(), 3000);
+    if (snap.exists) return res.json(_versionPayload(snap.data()));
   } catch (e) {
-    console.error('❌ /api/app-version MongoDB fallback failed:', e.message);
-    return res.json({ latestAppVersion: '1.0.0', isUpdateMandatory: false, playStoreUrl: '', iosStoreUrl: '' });
+    console.error('❌ /api/app-version Firestore fallback failed:', e.message);
   }
+  return res.json(_versionPayload({}));
 });
 
 

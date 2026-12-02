@@ -11,6 +11,7 @@ import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/services/location_service.dart';
 import 'package:basra_taksi/models/trip_model.dart';
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class DeepLinkService extends GetxService {
   static DeepLinkService get to => Get.find();
@@ -62,7 +63,7 @@ class DeepLinkService extends GetxService {
           'timestamp': DateTime.now().millisecondsSinceEpoch,
         });
       }
-    } catch (_) {}
+    } catch (err) { logSwallowed('deep_link_service.saveToStorageStatic', err); }
   }
 
   static LatLng? _parseCoords(String text) {
@@ -72,7 +73,7 @@ class DeepLinkService extends GetxService {
       if (parts.length >= 2) {
         return LatLng(double.parse(parts[0]), double.parse(parts[1]));
       }
-    } catch (_) {}
+    } catch (err) { logSwallowed('deep_link_service._parseCoords', err); }
     return null;
   }
 
@@ -183,7 +184,7 @@ class DeepLinkService extends GetxService {
           return _parseCoordinates(parts[1]);
         }
       }
-    } catch (_) {}
+    } catch (err) { logSwallowed('deep_link_service._extractGoogleMapsLocation', err); }
     return null;
   }
 

@@ -1,8 +1,12 @@
 'use strict';
 /**
- * lib/fare_calc.js — server-side fare authority for post-creation changes (destination edits).
+ * lib/fare_calc.js — server-side fare authority for post-creation changes (destination / stop edits).
  * Pure functions: no DB, no I/O. The formula is the same one the rider app and the zero-fare
  * recalculation in POST /trips use, so honest clients get the same number.
+ *
+ * Route model (identical to the rider app): pickup → destination is the MAIN leg; the optional extra
+ * stop is visited AFTER the destination and is priced as its own segment (destination → stop) plus the
+ * flat per-stop surcharge from the pricing settings.
  *
  * Rollback switch: FARE_SERVER_AUTHORITY=0 → routes go back to trusting the client fare (legacy).
  * Distance sanity: FARE_MAX_DETOUR (default 3) = max road/straight-line ratio accepted.
@@ -13,7 +17,7 @@ const FARE_TOLERANCE_IQD = 250;
 const MAX_TRIP_KM = 300;
 const MAX_WAIT_MIN = 240;
 const MIN_ROAD_FACTOR = 0.9; // a road is never shorter than ~the straight line
-const ESTIMATE_ROAD_FACTOR = 1.3; // used only when the client sent no usable distance
+const ESTIMATE_ROAD_FACTOR = 1.35; // same fallback factor as the rider app (LocationService)
 const EARTH_RADIUS_KM = 6371;
 
 const maxDetour = () => {
@@ -66,6 +70,9 @@ function cleanStops(raw) {
 
 const stopPoint = (s) => cleanPoint(s && (s.location || s));
 
+/** Same place (≈1 m): used to tell an unchanged destination / stop from a moved one. */
+const samePoint = (a, b) => !!a && !!b && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
+
 function haversineKm(a, b) {
   const rad = (d) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
@@ -116,6 +123,44 @@ function sanitizeDistanceKm({ clientKm, from, to, stops = [] }) {
   return { km: round2(km), straightKm: straight, notes };
 }
 
+/** Road / straight-line ratio of the main leg (1 … FARE_MAX_DETOUR); the fallback factor when it cannot be measured. */
+function roadRatio(km, from, to) {
+  const straight = from && to ? haversineKm(from, to) : 0;
+  if (!(km > 0) || straight < 0.2) return ESTIMATE_ROAD_FACTOR;
+  return clamp(km / straight, 1, maxDetour());
+}
+
+/**
+ * Gives every stop a trusted `segmentDistanceKm` (destination → stop; a stop's segment starts at the previous stop).
+ * The client value is used when it is inside the plausible band around the straight line; when it is missing
+ * (older app versions never sent it) the segment is estimated as straight line × road ratio.
+ */
+function resolveStops({ origin, stops = [], ratio = ESTIMATE_ROAD_FACTOR }) {
+  let from = origin;
+  return stops.map((s) => {
+    const pt = stopPoint(s);
+    const out = { ...s };
+    let km = finite(s && s.segmentDistanceKm);
+    if (pt && from) {
+      const straight = haversineKm(from, pt);
+      if (km === null || km <= 0) km = straight * ratio;
+      else if (straight > 0.2) km = clamp(km, straight * MIN_ROAD_FACTOR, straight * maxDetour() + 2);
+    }
+    out.segmentDistanceKm = round2(clamp(km ?? 0, 0, MAX_TRIP_KM));
+    if (pt) from = pt;
+    return out;
+  });
+}
+
+/**
+ * Flat per-stop surcharge, identical to what the rider app adds (AppSettingsModel.additionalStopCost ←
+ * surcharges.additionalStop; the legacy settings endpoint serves `additionalStop || 1000`, so a stored 0 reads as 1000).
+ */
+function stopFlatFeeIqd(settings) {
+  const raw = Number(settings && settings.surcharges && settings.surcharges.additionalStop);
+  return Number.isFinite(raw) ? raw || 1000 : 500;
+}
+
 /** Same pricing formula as the app / POST /trips recalculation; returns an integer IQD fare. */
 function computeFare({ settings, distanceKm, stops = [], isPlusTrip = false, isRoundTrip = false, waitingMinutes = 0 }) {
   const pricing = (settings && settings.pricing) || {};
@@ -125,6 +170,7 @@ function computeFare({ settings, distanceKm, stops = [], isPlusTrip = false, isR
   const plusFee = isPlusTrip ? surcharges.plusTrip || 500 : 0;
   const roundPct = surcharges.roundTripPercentage || 50;
   const waitFee = clampWaiting(waitingMinutes) * (surcharges.waitingPerMinute || 100);
+  const stopFee = stops.length > 0 ? stopFlatFeeIqd(settings) * stops.length : 0;
   const multiRates = pricing.multiStopRates || [];
 
   let routeFare = clamp(finite(distanceKm) ?? 0, 0, MAX_TRIP_KM) * perKmRate;
@@ -139,37 +185,67 @@ function computeFare({ settings, distanceKm, stops = [], isPlusTrip = false, isR
   if (routeFare < minFare) routeFare = minFare;
   if (isRoundTrip) routeFare += routeFare * (roundPct / 100);
 
-  const fare = Math.ceil((routeFare + plusFee + waitFee) / FARE_STEP_IQD) * FARE_STEP_IQD;
+  const fare = Math.ceil((routeFare + plusFee + waitFee + stopFee) / FARE_STEP_IQD) * FARE_STEP_IQD;
   return Math.max(fare, minFare);
 }
 
 /**
  * Authoritative fare for a trip whose route changed.
  * Invariant kept for payment: originalFare = fare + discount (rider pays `fare`, commission is on `originalFare`).
- * A rush trip keeps its urgent fee; the fare never goes below the current one.
+ * A rush trip keeps its urgent fee; without `previous` the fare never goes below the current one.
+ * clientKm = MAIN leg (pickup → destination) only; stops carry their own segmentDistanceKm.
  * trip: { isPlusTrip, isRoundTrip, discountAmount, fare }
+ * Returns `stops` = the stops with their trusted segmentDistanceKm (persist these, later edits need them).
  */
-function quoteTripFare({ settings, pickup, dest, stops = [], clientKm, waitingMinutes = 0, trip, urgentFee = 0 }) {
-  const dist = sanitizeDistanceKm({ clientKm, from: pickup, to: dest, stops });
-  const grossFare =
-    computeFare({
-      settings,
-      distanceKm: dist.km ?? 0,
-      stops,
-      isPlusTrip: !!trip.isPlusTrip,
-      isRoundTrip: !!trip.isRoundTrip,
-      waitingMinutes,
-    }) + Math.max(0, toInt(urgentFee));
+function quoteTripFare({ settings, pickup, dest, stops = [], clientKm, waitingMinutes = 0, trip, urgentFee = 0, previous = null }) {
+  const dist = sanitizeDistanceKm({ clientKm, from: pickup, to: dest });
+  const ratio = roadRatio(dist.km, pickup, dest);
+  const priced = resolveStops({ origin: dest, stops, ratio });
+  const urgent = Math.max(0, toInt(urgentFee));
+  const flags = { isPlusTrip: !!trip.isPlusTrip, isRoundTrip: !!trip.isRoundTrip };
+  const grossFare = computeFare({ settings, distanceKm: dist.km ?? 0, stops: priced, ...flags, waitingMinutes }) + urgent;
   const discount = Math.max(0, toInt(trip.discountAmount));
-  const fare = Math.max(grossFare - discount, Math.max(0, toInt(trip.fare)));
-  return { fare, grossFare, distanceKm: dist.km, straightKm: dist.straightKm, notes: dist.notes };
+  const current = Math.max(0, toInt(trip.fare));
+  let fare = Math.max(grossFare - discount, current);
+  if (previous && previous.dest) {
+    // Route edit: price the OLD route with the same formula and apply the difference to the current fare,
+    // so adding / removing a stop, waiting time or distance moves the fare both ways (never below the minimum fare).
+    const sameDest = samePoint(previous.dest, dest);
+    const prevMainKm = sameDest || !pickup
+      ? dist.km ?? 0
+      : sanitizeDistanceKm({ clientKm: haversineKm(pickup, previous.dest) * ratio, from: pickup, to: previous.dest }).km ?? 0;
+    const prevRaw = (Array.isArray(previous.stops) ? previous.stops : []).slice(0, 1);
+    let prevStops = resolveStops({ origin: previous.dest, stops: prevRaw, ratio });
+    if (sameDest) {
+      // A stop that did not move keeps exactly the segment it is priced with now (no phantom delta from two estimates).
+      prevStops = prevStops.map((p) => {
+        const same = priced.find((n) => samePoint(stopPoint(n), stopPoint(p)));
+        return same ? { ...p, segmentDistanceKm: same.segmentDistanceKm } : p;
+      });
+    }
+    const prevGross = computeFare({
+      settings,
+      distanceKm: prevMainKm,
+      stops: prevStops,
+      ...flags,
+      waitingMinutes: previous.waitingMinutes || 0,
+    }) + urgent;
+    const delta = grossFare - prevGross;
+    fare = current + delta;
+    if (delta < 0) {
+      const minFare = (settings && settings.pricing && settings.pricing.minimumFare) || 1500;
+      fare = Math.max(fare, Math.max(0, minFare - discount));
+    }
+    if (delta !== 0) fare = Math.max(0, Math.ceil(fare / FARE_STEP_IQD) * FARE_STEP_IQD);
+  }
+  return { fare, grossFare, distanceKm: dist.km, straightKm: dist.straightKm, stops: priced, notes: dist.notes };
 }
 
 /** Lowest / highest fare that is plausible for this pickup→destination (null when coordinates are missing). */
 function fareBand(args) {
-  const { pickup, dest, stops = [] } = args;
+  const { pickup, dest } = args;
   if (!pickup || !dest) return null;
-  const straight = pathKm([pickup, ...stops.map(stopPoint).filter(Boolean), dest]);
+  const straight = pathKm([pickup, dest]);
   const at = (km) => quoteTripFare({ ...args, clientKm: km }).fare;
   return { minFare: at(straight * MIN_ROAD_FACTOR), maxFare: at(straight * maxDetour() + 2) };
 }
@@ -181,7 +257,11 @@ module.exports = {
   cleanStops,
   clampWaiting,
   haversineKm,
+  samePoint,
   sanitizeDistanceKm,
+  roadRatio,
+  resolveStops,
+  stopFlatFeeIqd,
   computeFare,
   quoteTripFare,
   fareBand,

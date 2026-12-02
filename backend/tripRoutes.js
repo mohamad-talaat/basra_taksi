@@ -13,6 +13,7 @@ const { normalizePaymentMethod, isElectronic } = require('./lib/payment_method')
 const { urgentFeeFromSettings } = require('./lib/trip_rush_routes');
 const { findOtherActiveTrip, keepClaimOrRelease } = require('./lib/trip_accept');
 const { couponConsumedForTrip } = require('./lib/coupon_usage');
+const bt = require('./lib/baghdad_time');
 
 const tripCreationLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -447,7 +448,7 @@ module.exports = (models, io, redisManager, notificationService) => {
         !!trip.get('paymentPlan');
 
     // Authoritative quote for a changed route. Pricing settings unreadable → null (callers keep the current fare).
-    const quoteRouteChange = async (trip, { dest, stops, clientKm, waitingMinutes }) => {
+    const quoteRouteChange = async (trip, { dest, stops, clientKm, waitingMinutes, previous = null }) => {
         let settings;
         try {
             settings = await models.AppSettings.findById('app_pricing').lean();
@@ -464,6 +465,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             waitingMinutes,
             trip: { isPlusTrip: trip.isPlusTrip, isRoundTrip: trip.isRoundTrip, discountAmount: trip.discountAmount, fare: trip.fare },
             urgentFee: trip.isRush ? urgentFeeFromSettings(settings) : 0,
+            previous,
         });
     };
 
@@ -489,7 +491,14 @@ module.exports = (models, io, redisManager, notificationService) => {
                 if (!dest) return res.status(409).json({ success: false, error: 'Pending destination is invalid' });
                 const stops = fareCalc.cleanStops(pending.newAdditionalStops);
                 const waitingMinutes = fareCalc.clampWaiting(pending.newWaitingTime ?? trip.waitingTime);
-                const quote = await quoteRouteChange(trip, { dest, stops, clientKm: pending.newDistance, waitingMinutes });
+                const prevSnap = pending.oldData || {};
+                const previous = fareCalc.cleanPoint(prevSnap.destination) ? {
+                    dest: fareCalc.cleanPoint(prevSnap.destination),
+                    stops: JSON.parse(JSON.stringify(prevSnap.stops || [])),
+                    km: prevSnap.distance,
+                    waitingMinutes: prevSnap.waiting ?? 0,
+                } : null;
+                const quote = await quoteRouteChange(trip, { dest, stops, clientKm: pending.newDistance, waitingMinutes, previous });
 
                 const storedFare = toIqd(pending.newFare);
                 let newFare = storedFare;
@@ -497,14 +506,16 @@ module.exports = (models, io, redisManager, notificationService) => {
                     logger.warn(`[FARE-CORRECTED] approve trip=${tripId} stored=${storedFare} server=${quote.fare}`);
                     newFare = quote.fare;
                 }
-                newFare = Math.max(newFare, toIqd(trip.fare));
+                if (!quote || !fareCalc.serverAuthority()) newFare = Math.max(newFare, toIqd(trip.fare));
                 if (newFare <= 0) return res.status(409).json({ success: false, error: 'Pending fare is invalid' });
 
                 set.fare = newFare;
                 set.distance = (quote && quote.distanceKm) || pending.newDistance || trip.distance;
                 set.waitingTime = waitingMinutes;
+                // Consumes the rider's single waiting-time edit (only an approved, real change counts; a rejection does not).
+                if (waitingMinutes !== fareCalc.clampWaiting(prevSnap.waiting ?? 0)) set.waitingTimeEdited = true;
                 if (pending.newDuration) set.estimatedDuration = pending.newDuration;
-                if (pending.newAdditionalStops !== undefined) set.additionalStops = stops;
+                if (pending.newAdditionalStops !== undefined) set.additionalStops = quote ? quote.stops : stops;
                 // Payment reads originalFare for commission/driver earnings: keep originalFare = fare + discount.
                 if (toIqd(trip.originalFare) > 0) set.originalFare = newFare + toIqd(trip.discountAmount);
             } else {
@@ -548,6 +559,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                     fare: updated.fare, distance: updated.distance,
                     estimatedDuration: updated.estimatedDuration,
                     waitingTime: updated.waitingTime ?? 0,
+                    waitingTimeEdited: updated.waitingTimeEdited === true,
                     destinationLocation: updated.destinationLocation,
                     additionalStops: updated.additionalStops,
                 });
@@ -561,7 +573,7 @@ module.exports = (models, io, redisManager, notificationService) => {
 
     router.post('/update-destination', G.riderBody(), async (req, res) => {
         try {
-            const { tripId, additionalStops, estimatedFare, estimatedDistance, estimatedDuration, newWaitingTime } = req.body;
+            const { tripId, additionalStops, estimatedFare, estimatedDistance, estimatedDuration, newWaitingTime, mainDistanceKm } = req.body;
             const newDestination = fareCalc.cleanPoint(req.body.newDestination);
             if (!newDestination) return res.status(400).json({ success: false, error: 'Invalid destination' });
             const sanitizedStops = fareCalc.cleanStops(additionalStops);
@@ -573,10 +585,29 @@ module.exports = (models, io, redisManager, notificationService) => {
             }
 
             const hasWaiting = newWaitingTime !== undefined && newWaitingTime !== null;
+            // Route BEFORE this edit (the original snapshot if an earlier edit is still pending): the fare moves by the difference.
+            const prevSnap = (trip.pendingChanges && trip.pendingChanges.oldData) || null;
+            const previous = {
+                dest: fareCalc.cleanPoint(prevSnap ? prevSnap.destination : trip.destinationLocation),
+                stops: JSON.parse(JSON.stringify((prevSnap ? prevSnap.stops : trip.additionalStops) || [])),
+                km: prevSnap ? prevSnap.distance : trip.distance,
+                waitingMinutes: prevSnap ? (prevSnap.waiting ?? 0) : (trip.waitingTime ?? 0),
+            };
             const waitingMinutes = fareCalc.clampWaiting(hasWaiting ? newWaitingTime : trip.waitingTime);
+            // The rider may change the waiting time once per trip: after an approved change it is locked.
+            if (hasWaiting && trip.waitingTimeEdited === true && waitingMinutes !== fareCalc.clampWaiting(previous.waitingMinutes)) {
+                return res.status(409).json({ success: false, code: 'WAITING_TIME_ALREADY_EDITED', error: 'Waiting time can only be edited once' });
+            }
+            // Main leg (pickup → destination) only. Older app builds sent the whole path (incl. the stop) as `estimatedDistance`:
+            // with a stop present that value is not usable as the main leg, so the server estimates it instead.
+            const clientMainKm = mainDistanceKm !== undefined && mainDistanceKm !== null
+                ? mainDistanceKm
+                : (sanitizedStops.length === 0 ? estimatedDistance : null);
             const quote = await quoteRouteChange(trip, {
-                dest: newDestination, stops: sanitizedStops, clientKm: estimatedDistance, waitingMinutes,
+                dest: newDestination, stops: sanitizedStops, clientKm: clientMainKm, waitingMinutes, previous,
             });
+            // Stops carry the trusted segment km so the next edit can price them (removal / move).
+            const finalStops = quote ? quote.stops : sanitizedStops;
 
             // The client fare is a hint only: the server price wins (FARE_SERVER_AUTHORITY=0 restores the legacy behaviour).
             const currentFare = toIqd(trip.fare);
@@ -599,7 +630,7 @@ module.exports = (models, io, redisManager, notificationService) => {
             };
 
             trip.destinationLocation   = newDestination;
-            trip.additionalStops       = sanitizedStops;
+            trip.additionalStops       = finalStops;
             trip.destinationChanged    = true;
             trip.destinationChangedAt  = new Date();
             trip.driverApproved        = null;
@@ -609,7 +640,7 @@ module.exports = (models, io, redisManager, notificationService) => {
                 newDuration: Number(estimatedDuration) > 0 ? Number(estimatedDuration) : trip.estimatedDuration,
                 newDestination,
                 newWaitingTime: hasWaiting ? waitingMinutes : (trip.waitingTime ?? 0),
-                newAdditionalStops: sanitizedStops, oldData
+                newAdditionalStops: finalStops, oldData
             };
             if (hasWaiting) trip.waitingTime = waitingMinutes;
 
@@ -728,15 +759,82 @@ module.exports = (models, io, redisManager, notificationService) => {
     router.get('/history/:userId', requireSelfOrAdmin('userId'), async (req, res) => {
         try {
             const { userId } = req.params;
-            const limit = parseInt(req.query.limit) || 50;
-            const trips = await models.Trip.find({
+            const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 200);
+            // `?days=N` (1..90, Baghdad days, today included) trims the window for the mobile apps (they send 7).
+            // Without it the full history is returned, so existing callers (dashboard/reports) are unaffected.
+            // Nothing is ever deleted from the DB.
+            const days = Math.min(Math.max(parseInt(req.query.days) || 0, 0), 90);
+            const query = {
                 $or: [{ riderId: userId }, { driverId: userId }],
                 status: { $in: ['completed', 'cancelled'] }
-            }).sort({ createdAt: -1 }).limit(limit).lean();
+            };
+            if (days) query.createdAt = { $gte: bt.startOfBaghdadDaysAgo(days - 1) };
+            const rows = await models.Trip.find(query).sort({ createdAt: -1 }).limit(limit).lean();
+            // `commission` / `driverEarning` are added only on trips where the caller is the driver — riders never get them.
+            const trips = rows.map((t) => {
+                if (t.driverId !== userId) return t;
+                const done = t.status === 'completed';
+                return { ...t, commission: done ? bt.tripCommission(t) : null, driverEarning: done ? bt.tripEarning(t) : null };
+            });
             res.json({ success: true, trips });
         } catch (error) {
             logger.error('❌ Trip history error:', error);
-            res.status(500).json({ success: false, error: error.message });
+            res.status(500).json({ success: false, error: 'Failed to load trips' });
+        }
+    });
+
+    // Driver earnings overview. Today = since Baghdad midnight, week = last 7 days, month = since the 1st,
+    // quarter = last 90 Baghdad days (matches the 3-month trip retention) for the detailed-stats sheet.
+    router.get('/earnings/:driverId', requireSelfOrAdmin('driverId'), async (req, res) => {
+        try {
+            const { driverId } = req.params;
+            const now = new Date();
+            const todayStart = bt.startOfBaghdadDay(now);
+            const weekStart = bt.startOfBaghdadDaysAgo(6, now);
+            const monthStart = bt.startOfBaghdadMonth(now);
+            const quarterStart = bt.startOfBaghdadDaysAgo(89, now);
+            const since = new Date(Math.min(weekStart.getTime(), monthStart.getTime(), quarterStart.getTime()));
+            // completedAt null/missing (legacy trips) falls back to createdAt so no completed trip is dropped.
+            const trips = await models.Trip.find({
+                driverId,
+                status: 'completed',
+                $or: [{ completedAt: { $gte: since } }, { completedAt: null, createdAt: { $gte: since } }],
+            }).select('completedAt createdAt fare originalFare driverGets paymentDetails').limit(20000).lean();
+
+            const acc = { today: { earnings: 0, trips: 0 }, week: { earnings: 0, trips: 0 }, month: { earnings: 0, trips: 0 } };
+            const quarter = { earnings: 0, trips: 0, commission: 0, bestDay: null };
+            const add = (b, e) => { b.earnings += e; b.trips += 1; };
+            let monthCommission = 0;
+            const perDay = new Map();
+            const perDayQuarter = new Map();
+            for (const t of trips) {
+                const at = new Date(t.completedAt || t.createdAt);
+                const e = bt.tripEarning(t);
+                if (at >= todayStart) add(acc.today, e);
+                if (at >= weekStart) add(acc.week, e);
+                if (at >= monthStart) {
+                    add(acc.month, e);
+                    monthCommission += bt.tripCommission(t) || 0;
+                    const key = bt.baghdadDateKey(at);
+                    perDay.set(key, (perDay.get(key) || 0) + e);
+                }
+                if (at >= quarterStart) {
+                    add(quarter, e);
+                    quarter.commission += bt.tripCommission(t) || 0;
+                    const qk = bt.baghdadDateKey(at);
+                    perDayQuarter.set(qk, (perDayQuarter.get(qk) || 0) + e);
+                }
+            }
+            let bestDay = null;
+            for (const [date, earnings] of perDay) if (!bestDay || earnings > bestDay.earnings) bestDay = { date, earnings };
+            for (const [date, earnings] of perDayQuarter) {
+                if (!quarter.bestDay || earnings > quarter.bestDay.earnings) quarter.bestDay = { date, earnings };
+            }
+            const totalTrips = await models.Trip.countDocuments({ driverId, status: 'completed' });
+            res.json({ success: true, ...acc, monthCommission, bestDay, totalTrips, quarter });
+        } catch (error) {
+            logger.error('❌ Driver earnings error:', error);
+            res.status(500).json({ success: false, error: 'Failed to load earnings' });
         }
     });
 

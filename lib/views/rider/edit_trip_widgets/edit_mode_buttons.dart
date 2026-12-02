@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class EditModeButtons extends StatelessWidget {
   final RxString currentStep;
@@ -19,8 +20,7 @@ class EditModeButtons extends StatelessWidget {
       return Row(
         children: [
           Expanded(
-            child: _buildModeButton(
-              isActive: currentStep.value == 'destination',
+            child: _buildModeButton(context: context, isActive: currentStep.value == 'destination',
               icon: Icons.flag,
               label: 'تعديل الوجهة',
               onTap: () => onSetMode('destination'),
@@ -28,8 +28,7 @@ class EditModeButtons extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: _buildModeButton(
-              isActive: currentStep.value == 'additional_stop',
+            child: _buildModeButton(context: context, isActive: currentStep.value == 'additional_stop',
               icon: Icons.add_location_alt,
               label:
                   'إضافة وصول ($additionalStopsCount/1)', 
@@ -53,7 +52,7 @@ class EditModeButtons extends StatelessWidget {
     });
   }
 
-  Widget _buildModeButton({
+  Widget _buildModeButton({required BuildContext context, 
     required bool isActive,
     required IconData icon,
     required String label,
@@ -69,7 +68,7 @@ class EditModeButtons extends StatelessWidget {
               ? const LinearGradient(
                   colors: [Color(0xFF2E7D32), Color(0xFF1B5E20)])
               : null,
-          color: isActive ? null : Colors.grey.shade100,
+          color: isActive ? null : context.palette.surfaceVariant,
           borderRadius: BorderRadius.circular(12),
           boxShadow: isActive
               ? [
@@ -85,7 +84,7 @@ class EditModeButtons extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: isActive ? Colors.white : Colors.grey.shade600,
+              color: isActive ? Colors.white : context.palette.textSecondary,
               size: 24,
             ),
             const SizedBox(height: 6),
@@ -95,7 +94,7 @@ class EditModeButtons extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                color: isActive ? Colors.white : Colors.grey.shade700,
+                color: isActive ? Colors.white : context.palette.textSecondary,
               ),
             ),
           ],

@@ -38,13 +38,35 @@ class MyApp extends StatelessWidget {
         builder: (context, child) {
           final appCtrl = Get.find<AppController>();
           if (child == null) return const SizedBox.shrink();
-          
+
+          // Edge-to-edge (Android 15+/targetSdk 36) draws the app under the
+          // system nav buttons. Reserve that strip once here, for every route
+          // (rider + driver, dialogs, sheets), and hand the screens a zero
+          // bottom inset so nothing is counted twice. It collapses to 0 while
+          // the keyboard is open.
+          final navBg = Theme.of(context).appBarTheme.backgroundColor ??
+              AppColors.primaryDark;
+          final navInset = MediaQuery.paddingOf(context).bottom;
+
           return Directionality(
             textDirection: appCtrl.currentLanguage.value == 'ar'
                 ? TextDirection.rtl
                 : TextDirection.ltr,
-            // تمرير child الأصلي للتطبيق إلى الـ NoInternetOverlay ليعمل كـ غطاء فوقه
-            child: NoInternetOverlay(child: child), 
+            child: ColoredBox(
+              color: navBg,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: true,
+                      child: NoInternetOverlay(child: child),
+                    ),
+                  ),
+                  SizedBox(height: navInset),
+                ],
+              ),
+            ),
           );
         },
       ),

@@ -29,7 +29,7 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "com.ns21arb"
     compileSdk = 36  // ✅ تحديث لتوافق الـ plugins
-    ndkVersion = "27.0.12077973"
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         coreLibraryDesugaringEnabled true

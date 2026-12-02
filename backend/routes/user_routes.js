@@ -5,6 +5,12 @@ const logger = require('../lib/logger');
 const DELETE_BLOCKING_TRIP_STATUSES = ['pending', 'accepted', 'driver_arrived', 'picked_up', 'in_progress'];
 const DELETE_BLOCK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+// The role is only pinned once the user presses "Save" (rider: phone saved; driver: profile
+// submitted) or an admin approved the account. Until then a Google account may still pick the other role.
+const hasText = (v) => typeof v === 'string' && v.trim() !== '';
+const isRoleLocked = (u) => !!u && (u.isApproved === true || u.isProfileComplete === true
+  || (u.userType === 'rider' && hasText(u.phone)));
+
 module.exports = function register(ctx) {
   const { redisManager, app, requireUser, str, isSafeId, blocked,
     models, sanitizeUserWrite, auditClientBalanceWrite, publicUser, requireSelfOrAdmin, limiters,
@@ -41,7 +47,7 @@ app.post('/api/users', requireUser, async (req, res) => {
     let userData;
     if (existing && !isAdminCaller) {
       // a completed/approved account never changes role through a sync call
-      const lockedRole = existing.isApproved === true || existing.isProfileComplete === true;
+      const lockedRole = isRoleLocked(existing);
       const roleChange = !!clean.userType && clean.userType !== existing.userType && !lockedRole;
       userData = {
         _id: uid, uid,
@@ -105,10 +111,16 @@ app.patch('/api/users/:uid', requireSelfOrAdmin('uid'), async (req, res) => {
   try {
     const uid = str(req.params.uid);
     if (!isSafeId(uid)) return res.status(400).json({ error: 'invalid uid' });
-    const existing = await models.User.findOne({ uid }).select('balance').lean();
+    const existing = await models.User.findOne({ uid }).select('balance userType isApproved isProfileComplete phone').lean();
     if (!existing) return res.json({ success: true, user: null });
 
-    const { clean, stripped } = sanitizeUserWrite(req.body || {}, { isAdmin: !!(req.admin || req.adminCompat), existingBalance: existing && existing.balance });
+    const isAdminCaller = !!(req.admin || req.adminCompat);
+    const { clean, stripped } = sanitizeUserWrite(req.body || {}, { isAdmin: isAdminCaller, existingBalance: existing && existing.balance });
+    // A saved/approved account never changes role through a PATCH (role switch is POST-sync only, drafts only)
+    if (!isAdminCaller && clean.userType !== undefined && clean.userType !== existing.userType && isRoleLocked(existing)) {
+      logger.warn(`[USER-PATCH] role change ignored uid=${uid} ${existing.userType}->${clean.userType}`);
+      delete clean.userType;
+    }
     if (stripped.length) logger.warn(`[USER-PATCH] stripped [${stripped}] uid=${uid} ip=${req.ip}`);
     if (clean.balance !== undefined && Number(clean.balance) !== Number(existing.balance)) {
       await auditClientBalanceWrite(models, { uid, actor: req.user && req.user.uid, oldBalance: existing.balance, newBalance: clean.balance, route: 'PATCH /api/users' });

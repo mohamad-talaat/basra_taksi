@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class AdaptiveMapContainer extends StatelessWidget {
   final Widget mapWidget;
@@ -43,7 +44,7 @@ class AdaptiveMapContainer extends StatelessWidget {
             bottom: 5,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.palette.surface,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(25),
                 ),

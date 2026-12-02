@@ -120,7 +120,10 @@ class ZainCashService extends GetxService {
         final errorData = jsonDecode(response.body);
         return {
           'success': false,
-          'message': errorData['message'] ?? 'فشل العملية',
+          'message': (errorData['details'] == 'ZainCash request failed' &&
+                  (errorData['providerStatus'] is! num || (errorData['providerStatus'] as num) >= 500))
+              ? 'خدمة زين كاش غير متاحة حالياً، حاول بعد قليل'
+              : (errorData['message'] ?? 'فشل العملية'),
           'code': errorData['code'],
           'details': errorData['details'],
         };
@@ -392,13 +395,16 @@ class _ZainCashWebViewState extends State<_ZainCashWebView> {
       appBar: AppBar(
         title: const Text('زين كاش'),
       ),
-      body: Stack(
-        children: [
-          WebViewWidget(controller: _controller),
-          Obx(() => isLoading.value
-              ? const Center(child: CircularProgressIndicator())
-              : const SizedBox()),
-        ],
+      body: SafeArea(
+        top: false,
+        child: Stack(
+          children: [
+            WebViewWidget(controller: _controller),
+            Obx(() => isLoading.value
+                ? const Center(child: CircularProgressIndicator())
+                : const SizedBox()),
+          ],
+        ),
       ),
     );
   }

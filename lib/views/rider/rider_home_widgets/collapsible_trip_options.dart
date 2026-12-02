@@ -7,6 +7,7 @@ import 'package:basra_taksi/views/rider/rider_home_widgets/payment_method_sectio
 import 'package:basra_taksi/views/rider/rider_home_widgets/trip_class_section.dart';
 import 'package:basra_taksi/views/rider/rider_home_widgets/trip_type_section.dart';
 import 'package:basra_taksi/views/rider/rider_home_widgets/waiting_time_section.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class CollapsibleTripOptions extends StatelessWidget {
   final MyMapController mapController;
@@ -41,9 +42,9 @@ class CollapsibleTripOptions extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: context.palette.surfaceVariant,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.palette.border),
       ),
       child: ExpansionTile(
         tilePadding: EdgeInsets.zero,
@@ -61,19 +62,19 @@ class CollapsibleTripOptions extends StatelessWidget {
             size: 25,
           ),
         ),
-        title: const Text(
+        title: Text(
           'خيارات الرحلة',
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
-            color: Colors.black87,
+            color: context.palette.textPrimary,
           ),
         ),
-        subtitle: const Text(
+        subtitle: Text(
           'اضغط لعرض المزيد من الخيارات',
           style: TextStyle(
             fontSize: 12,
-            color: Colors.grey,
+            color: context.palette.textSecondary,
           ),
         ),
         children: [

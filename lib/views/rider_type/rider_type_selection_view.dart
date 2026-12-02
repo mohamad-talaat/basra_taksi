@@ -123,7 +123,7 @@ class _RiderTypeSelectionViewState extends State<RiderTypeSelectionView>
             'تنبيه',
             'اضغط مرة أخرى للخروج من التطبيق',
             snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.black87,
+            backgroundColor: context.palette.textPrimary,
             colorText: Colors.white,
             duration: const Duration(seconds: 2),
             margin: const EdgeInsets.all(20),

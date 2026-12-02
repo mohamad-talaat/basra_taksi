@@ -3,6 +3,7 @@ import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/services/backend_adapter.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 enum TripStatus {
   pending,
@@ -32,11 +33,15 @@ class AdditionalStop {
   final String address;
   final int stopNumber;
 
+  /// Road km from the previous point of the route (destination → this stop); null until measured.
+  final double? segmentDistanceKm;
+
   AdditionalStop({
     required this.id,
     required this.location,
     required this.address,
     required this.stopNumber,
+    this.segmentDistanceKm,
   });
 
   AdditionalStop copyWith({
@@ -44,12 +49,14 @@ class AdditionalStop {
     LatLng? location,
     String? address,
     int? stopNumber,
+    double? segmentDistanceKm,
   }) {
     return AdditionalStop(
       id: id ?? this.id,
       location: location ?? this.location,
       address: address ?? this.address,
       stopNumber: stopNumber ?? this.stopNumber,
+      segmentDistanceKm: segmentDistanceKm ?? this.segmentDistanceKm,
     );
   }
 
@@ -62,6 +69,7 @@ class AdditionalStop {
       ),
       address: map['address'] ?? '',
       stopNumber: (map['stopNumber'] as num?)?.toInt() ?? 0,
+      segmentDistanceKm: (map['segmentDistanceKm'] as num?)?.toDouble(),
     );
   }
 
@@ -70,6 +78,7 @@ class AdditionalStop {
         'location': {'lat': location.latitude, 'lng': location.longitude},
         'address': address,
         'stopNumber': stopNumber,
+        if (segmentDistanceKm != null) 'segmentDistanceKm': segmentDistanceKm,
       };
 }
 
@@ -131,6 +140,9 @@ class TripModel {
   final String? discountCode;
   final double? discountAmount;
   final double? originalFare;
+  /// App commission on this trip. Only the backend sends it, and only to the trip's driver.
+  final double? commission;
+  final double? driverEarning;
   final TripStatus status;
   final double fare;
   final double distance;
@@ -147,6 +159,7 @@ class TripModel {
   final bool isRoundTrip;
 
   final int waitingTime;
+  final bool waitingTimeEdited;
   final bool isRush;
   final String? paymentMethod;
   final bool destinationChanged;
@@ -185,6 +198,8 @@ class TripModel {
     required this.createdAt,
     this.discountAmount,
     this.originalFare,
+    this.commission,
+    this.driverEarning,
     this.acceptedAt,
     this.startedAt,
     this.completedAt,
@@ -193,6 +208,7 @@ class TripModel {
     this.additionalStops = const [],
     this.isRoundTrip = false,
     this.waitingTime = 0,
+    this.waitingTimeEdited = false,
     this.isRush = false,
     this.paymentMethod,
     this.destinationChanged = false,
@@ -274,7 +290,7 @@ class TripModel {
         parsedDriver =
             UserModel.fromMap(Map<String, dynamic>.from(map['driver']));
       }
-    } catch (_) {}
+    } catch (err) { logSwallowed('trip_model.snakeToCamel', err); }
 
     return TripModel(
       id: (map['_id'] ?? map['id'] ?? map['tripId'] ?? map['tripCode'] ?? '')
@@ -292,6 +308,9 @@ class TripModel {
           : map['original_fare'] != null
               ? d(map['original_fare'])
               : null,
+      commission: map['commission'] != null ? d(map['commission']) : null,
+      driverEarning:
+          map['driverEarning'] != null ? d(map['driverEarning']) : null,
       driverId: map['driverId']?.toString(),
       isPlusTrip: map['isPlusTrip'] ?? false,
       riderName: map['riderName']?.toString(),
@@ -331,6 +350,7 @@ class TripModel {
       additionalStops: _parseAdditionalStops(map['additionalStops']),
       isRoundTrip: b(map['isRoundTrip']),
       waitingTime: i(map['waitingTime']),
+      waitingTimeEdited: b(map['waitingTimeEdited']),
       isRush: b(map['isRush']),
       paymentMethod: map['paymentMethod']?.toString(),
       destinationChanged: b(map['destinationChanged']),
@@ -425,6 +445,7 @@ class TripModel {
       'notes': notes,
       'isRoundTrip': isRoundTrip,
       'waitingTime': waitingTime,
+      'waitingTimeEdited': waitingTimeEdited,
       'isRush': isRush,
       'paymentMethod': paymentMethod,
       'destinationChanged': destinationChanged,
@@ -496,6 +517,7 @@ class TripModel {
     RiderType? riderType,
     bool? isRoundTrip,
     int? waitingTime,
+    bool? waitingTimeEdited,
     bool? isRush,
     String? paymentMethod,
     bool? destinationChanged,
@@ -508,6 +530,8 @@ class TripModel {
     bool? isPlusTrip,
     double? discountAmount,
     double? originalFare,
+    double? commission,
+    double? driverEarning,
     int? driverRating,
     String? driverComment,
     int? riderRating,
@@ -539,6 +563,7 @@ class TripModel {
       additionalStops: additionalStops ?? this.additionalStops,
       isRoundTrip: isRoundTrip ?? this.isRoundTrip,
       waitingTime: waitingTime ?? this.waitingTime,
+      waitingTimeEdited: waitingTimeEdited ?? this.waitingTimeEdited,
       isRush: isRush ?? this.isRush,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       destinationChanged: destinationChanged ?? this.destinationChanged,
@@ -553,6 +578,8 @@ class TripModel {
       isPlusTrip: isPlusTrip ?? this.isPlusTrip,
       discountAmount: discountAmount ?? this.discountAmount,
       originalFare: originalFare ?? this.originalFare,
+      commission: commission ?? this.commission,
+      driverEarning: driverEarning ?? this.driverEarning,
       driverRating: driverRating ?? this.driverRating,
       driverComment: driverComment ?? this.driverComment,
       riderRating: riderRating ?? this.riderRating,

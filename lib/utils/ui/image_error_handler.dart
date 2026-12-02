@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class ImageErrorHandler {
   static Widget buildUserImage({
@@ -43,7 +44,7 @@ class ImageErrorHandler {
     );
   }
 
-  static Widget _buildDefaultAvatar(double size, bool isDriver) {
+  static Widget _buildDefaultAvatar(double size, bool isDriver) => Builder(builder: (context) {
     if (!isDriver) {
       return Container(
         width: size,
@@ -51,12 +52,12 @@ class ImageErrorHandler {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: LinearGradient(
-            colors: [Colors.white, Colors.grey.shade50],
+            colors: [Colors.white, context.palette.surfaceVariant],
             begin: AlignmentDirectional.topEnd,
             end: AlignmentDirectional.bottomStart,
           ),
           border: Border.all(
-            color: Colors.grey.shade300,
+            color: context.palette.border,
             width: 2.5,
           ),
           boxShadow: [
@@ -123,15 +124,15 @@ class ImageErrorHandler {
         size: size * 0.5,
       ),
     );
-  }
+  });
 
-  static Widget _buildLoadingIndicator(double size) {
+  static Widget _buildLoadingIndicator(double size) => Builder(builder: (context) {
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.grey.shade200,
+        color: context.palette.border,
       ),
       child: Center(
         child: SizedBox(
@@ -139,12 +140,12 @@ class ImageErrorHandler {
           height: size * 0.4,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(Colors.grey.shade400),
+            valueColor: AlwaysStoppedAnimation<Color>(context.palette.textDisabled),
           ),
         ),
       ),
     );
-  }
+  });
 
   static Widget buildImage({
     required String? imageUrl,
@@ -176,19 +177,19 @@ class ImageErrorHandler {
     double width,
     double height,
     BorderRadius? borderRadius,
-  ) {
+  ) => Builder(builder: (context) {
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: Colors.grey.shade200,
+        color: context.palette.border,
         borderRadius: borderRadius,
       ),
       child: Icon(
         Icons.image_outlined,
-        color: Colors.grey.shade400,
+        color: context.palette.textDisabled,
         size: width * 0.3,
       ),
     );
-  }
+  });
 }

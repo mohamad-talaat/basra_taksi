@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/controllers/shared_rating_controller.dart';
 import 'package:basra_taksi/views/common/rating_tags_section.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 /// "تقييماتي" — Captain's ratings with breakdown and recent comments.
 class CaptainRatingsScreen extends StatefulWidget {
@@ -46,6 +47,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
 
     try {
       final res = await SharedRatingController.to.load(driverId);
+      if (!mounted) return;
       if (res['success'] == true) {
         setState(() {
           _average = (res['average'] as num?)?.toDouble() ?? 0;
@@ -61,6 +63,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _loading = false;
         _error = 'تعذر تحميل التقييمات، تحقق من الاتصال بالإنترنت';
@@ -71,7 +74,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('تقييماتي'),
       ),
@@ -86,9 +89,9 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
       return ListView(
         children: [
           const SizedBox(height: 120),
-          Icon(Icons.error_outline, size: 56, color: Colors.grey.shade400),
+          Icon(Icons.error_outline, size: 56, color: context.palette.textDisabled),
           const SizedBox(height: 12),
-          Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
+          Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: context.palette.textSecondary, fontSize: 14)),
           const SizedBox(height: 16),
           Center(child: OutlinedButton(onPressed: _load, child: const Text('إعادة المحاولة'))),
         ],
@@ -99,19 +102,20 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
       return ListView(
         children: [
           const SizedBox(height: 100),
-          Icon(Icons.star_border_rounded, size: 64, color: Colors.grey.shade300),
+          Icon(Icons.star_border_rounded, size: 64, color: context.palette.border),
           const SizedBox(height: 12),
-          Text('لا يوجد تقييمات خلال آخر 3 أشهر بعد', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600, fontSize: 15)),
+          Text('لا يوجد تقييمات خلال آخر 3 أشهر بعد', textAlign: TextAlign.center, style: TextStyle(color: context.palette.textSecondary, fontSize: 15)),
         ],
       );
     }
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
         _buildSummaryCard(),
         const SizedBox(height: 20),
-        Text('تفاصيل التقييمات', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.grey.shade800)),
+        Text('تفاصيل التقييمات', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.palette.textPrimary)),
         const SizedBox(height: 10),
         _buildBreakdownCard(),
         const SizedBox(height: 20),
@@ -126,7 +130,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
           );
         }),
         const SizedBox(height: 12),
-        Text('إحصائيات آخر 3 أشهر تتحدّث تلقائيًا', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade500, fontSize: 11.5)),
+        Text('إحصائيات آخر 3 أشهر تتحدّث تلقائيًا', textAlign: TextAlign.center, style: TextStyle(color: context.palette.textDisabled, fontSize: 11.5)),
       ],
     );
   }
@@ -173,7 +177,7 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3))],
       ),
@@ -216,9 +220,9 @@ class _CaptainRatingsScreenState extends State<CaptainRatingsScreen> {
       child: Row(
         children: [
           SizedBox(width: 78, child: Row(children: [Text('$star', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)), const SizedBox(width: 2), const Icon(Icons.star_rounded, size: 14, color: Colors.amber)])),
-          Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: ratio, minHeight: 10, backgroundColor: Colors.grey.shade200, valueColor: AlwaysStoppedAnimation<Color>(_colorForStar(star))))),
+          Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: ratio, minHeight: 10, backgroundColor: context.palette.border, valueColor: AlwaysStoppedAnimation<Color>(_colorForStar(star))))),
           const SizedBox(width: 10),
-          SizedBox(width: 78, child: Text('$label ($count)', textAlign: TextAlign.end, style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          SizedBox(width: 78, child: Text('$label ($count)', textAlign: TextAlign.end, style: TextStyle(fontSize: 11.5, color: context.palette.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );

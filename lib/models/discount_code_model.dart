@@ -1,4 +1,5 @@
 import 'package:basra_taksi/services/backend_adapter.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class DiscountCodeModel {
   final String id;
@@ -37,7 +38,7 @@ class DiscountCodeModel {
       if (value.runtimeType.toString().contains('Timestamp')) {
         return (value as dynamic).toDate();
       }
-    } catch (_) {}
+    } catch (err) { logSwallowed('discount_code_model._parseDate', err); }
 
     if (value is String) {
       return DateTime.tryParse(value) ?? fallback;

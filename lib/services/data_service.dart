@@ -17,7 +17,7 @@ class DataService {
     data.forEach((k, v) {
       if (v == null) return;
       if (v is DateTime) {
-        result[k] = v.toIso8601String();
+        result[k] = v.toUtc().toIso8601String();
       } else if (v is Map) {
         result[k] = _clean(Map<String, dynamic>.from(v));
       } else if (v is List) {

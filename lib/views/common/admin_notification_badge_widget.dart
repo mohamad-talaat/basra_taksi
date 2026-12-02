@@ -2,6 +2,7 @@ import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/services/backend_adapter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class AdminNotificationBadgeWidget extends StatelessWidget {
   final VoidCallback onTap;
@@ -45,14 +46,14 @@ class AdminNotificationBadgeWidget extends StatelessWidget {
                 Container(
                   width: size,
                   height: size,
-                  decoration: const BoxDecoration(
-                      color: Colors.white,
+                  decoration: BoxDecoration(
+                      color: context.palette.surface,
                       shape: BoxShape.circle,
                       boxShadow: [
-                        BoxShadow(color: Colors.black26, blurRadius: 8)
+                        const BoxShadow(color: Colors.black26, blurRadius: 8)
                       ]),
                   child: Icon(Icons.notifications,
-                      color: unreadCount > 0 ? Colors.orange : Colors.grey),
+                      color: unreadCount > 0 ? Colors.orange : context.palette.textSecondary),
                 ),
                 if (unreadCount > 0)
                   PositionedDirectional(

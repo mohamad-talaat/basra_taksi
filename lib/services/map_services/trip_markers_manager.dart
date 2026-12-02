@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:basra_taksi/models/trip_model.dart';
 import 'package:basra_taksi/services/map_services/map_marker_service.dart';
 import 'package:basra_taksi/utils/ui/pin_colors.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 void _logDebug(String message) {
   if (kDebugMode) {}
@@ -107,7 +108,7 @@ class TripMarkersManager {
       try {
         markers.clear();
         markers.addAll(newMarkers);
-      } catch (_) {}
+      } catch (err) { logSwallowed('trip_markers_manager.setupTripMarkers', err); }
     }
   }
 
@@ -133,7 +134,7 @@ class TripMarkersManager {
               toRemove.add(m);
             }
           }
-        } catch (_) {}
+        } catch (err) { logSwallowed('trip_markers_manager._completeCleanup', err); }
       }
 
       for (final m in toRemove) {
@@ -245,7 +246,7 @@ class TripMarkersManager {
           }
           return false;
         });
-      } catch (_) {}
+      } catch (err) { logSwallowed('trip_markers_manager.clearAllTripMarkers', err); }
 
       _completeCleanup(markers);
 

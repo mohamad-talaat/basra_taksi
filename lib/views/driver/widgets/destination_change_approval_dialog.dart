@@ -2,6 +2,7 @@ import 'package:basra_taksi/services/unified_api_service.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class DestinationChangeApprovalDialog extends StatelessWidget {
   final String tripId;
@@ -40,7 +41,7 @@ class DestinationChangeApprovalDialog extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.blue.shade50,
+              color: context.tintOf(Colors.blue),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
@@ -65,19 +66,19 @@ class DestinationChangeApprovalDialog extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('الأجرة القديمة:',
-                      style: TextStyle(color: Colors.grey[600])),
+                      style: TextStyle(color: context.palette.textSecondary)),
                   Text(
                     '${oldFare.toInt()} د.ع',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
-              const Icon(Icons.arrow_forward, color: Colors.grey),
+              Icon(Icons.arrow_forward, color: context.palette.textSecondary),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text('الأجرة الجديدة:',
-                      style: TextStyle(color: Colors.grey[600])),
+                      style: TextStyle(color: context.palette.textSecondary)),
                   Text(
                     '${newFare.toInt()} د.ع',
                     style: TextStyle(

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class BookTripButton extends StatelessWidget {
   final MyMapController mapController;
@@ -67,8 +68,8 @@ class BookTripButton extends StatelessWidget {
                 },
           style: ElevatedButton.styleFrom(
             backgroundColor:
-                isDisabled ? Colors.grey.shade400 : Colors.orange.shade400,
-            disabledBackgroundColor: Colors.grey.shade400,
+                isDisabled ? context.palette.textDisabled : Colors.orange.shade400,
+            disabledBackgroundColor: context.palette.textDisabled,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -80,13 +81,15 @@ class BookTripButton extends StatelessWidget {
               ? const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(Colors.white),
+                    Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
                       ),
                     ),
                     SizedBox(width: 12),

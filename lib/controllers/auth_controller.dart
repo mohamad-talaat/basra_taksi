@@ -157,14 +157,18 @@ class AuthController extends GetxController {
 
         if (selectedUserType.value != null &&
             currentUser.value!.userType != selectedUserType.value) {
-          final existingType =
-              currentUser.value!.userType == UserType.rider ? 'راكب' : 'سائق';
-          await signOut();
-          Future.delayed(const Duration(milliseconds: 500), () {
-            if (Get.context != null)
-              UnifiedToast.error('هذا البريد مسجل مسبقاً كـ $existingType');
-          });
-          return;
+          // A draft (never pressed "Save") may still pick the other role; a saved/approved one may not.
+          final switched = await _switchDraftRole(firebaseUser.uid, selectedUserType.value!);
+          if (!switched) {
+            final existingType =
+                currentUser.value!.userType == UserType.rider ? 'راكب' : 'سائق';
+            await signOut();
+            Future.delayed(const Duration(milliseconds: 500), () {
+              if (Get.context != null)
+                UnifiedToast.error('هذا البريد مسجل مسبقاً كـ $existingType');
+            });
+            return;
+          }
         }
 
         Future.delayed(const Duration(milliseconds: 500), () {
@@ -192,7 +196,44 @@ class AuthController extends GetxController {
     }
   }
 
-  
+  /// Mirrors the backend rule (routes/user_routes.js `isRoleLocked`): the role is pinned only after
+  /// the user pressed "Save" (rider: phone saved, driver: profile submitted) or an admin approved them.
+  bool _isRoleLocked(UserModel u) =>
+      u.isApproved ||
+      u.isProfileComplete ||
+      (u.userType == UserType.rider && u.phone.trim().isNotEmpty);
+
+  Future<bool> _switchDraftRole(String uid, UserType target) async {
+    final existing = currentUser.value;
+    if (existing == null || _isRoleLocked(existing)) return false;
+    try {
+      final saved = await _backend.saveUser({
+        'uid': uid,
+        'userType': target.name,
+        if (target == UserType.driver) ...{
+          'status': 'pending',
+          'isEditing': false,
+          'isVehicleOwned': false,
+        },
+      });
+      if (!saved) return false;
+      final lookup = await _backend.lookupUser(uid);
+      final data = lookup.data;
+      if (lookup.status != UserLookupStatus.found || data == null) return false;
+      final refreshed = UserModel.fromMap(data);
+      if (refreshed.userType != target) return false; // the server kept the old role
+      currentUser.value = refreshed;
+      return true;
+    } catch (e) {
+      logger.w('draft role switch failed: $e');
+      return false;
+    }
+  }
+
+  /// First-time profile step abandoned before "Save": drop the temporary session so the user can
+  /// pick a role and account again.
+  Future<void> cancelOnboarding() => signOut();
+
   /// Secondary session work, run in PARALLEL after navigation. Each task is isolated, so one
   /// failure never delays or breaks the others.
   Future<void> _hydrateSession(User firebaseUser) async {

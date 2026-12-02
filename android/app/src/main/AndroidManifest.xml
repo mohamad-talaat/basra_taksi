@@ -108,17 +108,13 @@
                 <data android:scheme="basrataksi" android:host="zaincash" />
             </intent-filter>
 
-            <!-- ✅ Google Maps Links (كل الأشكال) -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
+            <!-- Google Maps links arrive via the Share sheet (ACTION_SEND text/plain);
+                 MainActivity rewrites them to ACTION_VIEW for app_links.
+                 No https/BROWSABLE filter => no unverifiable App Links in Play Console. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <!-- جميع روابط Google Maps -->
-                <data android:scheme="https" android:host="www.google.com" android:pathPrefix="/maps" />
-                <data android:scheme="https" android:host="maps.google.com" />
-                <data android:scheme="https" android:host="maps.app.goo.gl" />
-                <data android:scheme="https" android:host="goo.gl" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
 
             <!-- ✅ Geo Links -->
@@ -139,7 +135,7 @@
                 <data android:scheme="taksi" android:host="location" />
             </intent-filter>
 
-            <!-- ✅ App Universal Links -->
+<!-- ✅ App Universal Links (معطّل لعدم استخدام دومين taksi-elbasra.app)
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -147,6 +143,7 @@
 
                 <data android:scheme="https" android:host="taksi-elbasra.app" />
             </intent-filter>
+            -->
         </activity>
 
         <!-- ✅ أيقونة الإشعار -->

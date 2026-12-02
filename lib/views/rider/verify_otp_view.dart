@@ -5,6 +5,7 @@ import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'dart:async';
 
 import 'package:basra_taksi/models/user_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class VerifyOtpView extends StatefulWidget {
   const VerifyOtpView({super.key});
@@ -68,7 +69,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
             end: Alignment.bottomCenter,
             colors: [
               Colors.blue.shade600,
-              Colors.blue.shade800,
+              context.inkOf(Colors.blue, 800),
             ],
           ),
         ),
@@ -168,7 +169,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -181,12 +182,12 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const Text(
+          Text(
             'رمز التحقق',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Colors.black87,
+              color: context.palette.textPrimary,
             ),
           ),
           const SizedBox(height: 24),
@@ -209,7 +210,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.blue.shade50,
+              color: context.tintOf(Colors.blue),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: Colors.blue.shade200,
@@ -229,7 +230,7 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
                     'أدخل الرمز المكون من 6 أرقام المرسل عبر الرسائل النصية',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.blue.shade800,
+                      color: context.inkOf(Colors.blue, 800),
                     ),
                   ),
                 ),
@@ -245,12 +246,12 @@ class _VerifyOtpViewState extends State<VerifyOtpView> {
     return Container(
       height: 56,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: context.palette.surfaceVariant,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: otpFocusNodes[index].hasFocus
               ? _getUserTypeColor()
-              : Colors.grey.shade300,
+              : context.palette.border,
           width: 2,
         ),
       ),

@@ -1,4 +1,4 @@
-﻿import 'package:basra_taksi/controllers/driver_controller.dart';
+import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/services/notification/websocket_notification_service.dart';
 import 'package:basra_taksi/services/chat_service/sound_service.dart';
@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 final fcmLocalNotifications = FlutterLocalNotificationsPlugin();
 
@@ -90,26 +91,34 @@ void _showForegroundBanner({
   required Color backgroundColor,
   required IconData icon,
 }) {
+  // One banner at a time: replace any visible one instead of stacking.
+  if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
   Get.rawSnackbar(
     titleText: Text(
       title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: const TextStyle(
         color: Colors.white,
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: FontWeight.bold,
       ),
     ),
     messageText: Text(
       body,
-      style: const TextStyle(color: Colors.white, fontSize: 13),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: Colors.white, fontSize: 12.5),
     ),
-    icon: Icon(icon, color: Colors.white, size: 24),
+    icon: Icon(icon, color: Colors.white, size: 20),
     backgroundColor: backgroundColor,
     snackPosition: SnackPosition.TOP,
     borderRadius: 12,
-    margin: const EdgeInsets.all(12),
-    duration: const Duration(seconds: 4),
+    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    duration: const Duration(milliseconds: 2500),
     isDismissible: true,
+    dismissDirection: DismissDirection.horizontal,
   );
 }
 
@@ -239,7 +248,7 @@ Future<void> handleForegroundMessage(RemoteMessage message) async {
         final driver = Get.find<DriverController>();
         driver.clearActiveTrip();
       }
-    } catch (_) {}
+    } catch (err) { logSwallowed('fcm_setup.handleForegroundMessage', err); }
 
     // Foreground rule: never push a system-tray card while the app is active.
     // Play the alert sound + show a clean in-app banner instead (WhatsApp model).

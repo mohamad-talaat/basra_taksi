@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class HoldToStartButton extends StatefulWidget {
   final VoidCallback onCompleted;
@@ -130,13 +131,13 @@ class _HoldToStartButtonState extends State<HoldToStartButton> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.black87,
+                  color: context.palette.textPrimary,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Text(
                   'يرجى الضغط باستمرار',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: Color.fromARGB(255, 129, 120, 120),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),

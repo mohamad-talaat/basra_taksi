@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class AppLoading {
   AppLoading._();
@@ -52,7 +53,7 @@ class AppLoading {
 
     _overlayEntry = OverlayEntry(
       builder: (context) => Material(
-        color: Colors.black54,
+        color: context.palette.textSecondary,
         child: Center(
           child: Card(
             child: Padding(
@@ -106,7 +107,7 @@ class AppLoading {
             const SizedBox(height: 16),
             Text(
               message,
-              style: TextStyle(fontSize: 14, color: color ?? Colors.grey[700]),
+              style: TextStyle(fontSize: 14, color: color),
               textAlign: TextAlign.center,
             ),
           ],

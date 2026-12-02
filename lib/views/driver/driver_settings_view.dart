@@ -7,6 +7,7 @@ import 'package:basra_taksi/services/notification/notification_service.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class DriverSettingsView extends StatefulWidget {
   const DriverSettingsView({super.key});
@@ -30,6 +31,8 @@ class _DriverSettingsViewState extends State<DriverSettingsView> {
         title: const Text('الإعدادات'),
       ),
       body: ListView(
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.viewPaddingOf(context).bottom + 16),
         children: [
           _buildSection(
             'الإشعارات',
@@ -113,10 +116,10 @@ class _DriverSettingsViewState extends State<DriverSettingsView> {
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 onTap: () => Get.toNamed('/driver-about'),
               ),
-              const ListTile(
-                leading: Icon(Icons.verified, color: Colors.grey),
-                title: Text('الإصدار'),
-                subtitle: Text('1.0.0 - نسخة السائقين'),
+              ListTile(
+                leading: Icon(Icons.verified, color: context.palette.textSecondary),
+                title: const Text('الإصدار'),
+                subtitle: const Text('1.0.0 - نسخة السائقين'),
               ),
             ],
           ),
@@ -210,7 +213,7 @@ class _DriverSettingsViewState extends State<DriverSettingsView> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: Colors.grey[700],
+              color: context.palette.textSecondary,
             ),
           ),
         ),
@@ -222,11 +225,11 @@ class _DriverSettingsViewState extends State<DriverSettingsView> {
 
   Widget _buildDisabledTile(String title, IconData icon) {
     return ListTile(
-      leading: Icon(icon, color: Colors.grey[400]),
-      title: Text(title, style: TextStyle(color: Colors.grey[500])),
+      leading: Icon(icon, color: context.palette.textDisabled),
+      title: Text(title, style: TextStyle(color: context.palette.textDisabled)),
       trailing: Chip(
         label: const Text('قريباً', style: TextStyle(fontSize: 10)),
-        backgroundColor: Colors.grey[200],
+        backgroundColor: context.palette.border,
         padding: EdgeInsets.zero,
       ),
       enabled: false,

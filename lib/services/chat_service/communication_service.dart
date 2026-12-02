@@ -439,7 +439,7 @@ class CommunicationService extends GetxService {
         ),
         payload: 'chat:$chatId:$tripId',
       );
-    } catch (_) {}
+    } catch (err) { logSwallowed('communication_service._showChatLocalNotif', err); }
   }
 
   @override

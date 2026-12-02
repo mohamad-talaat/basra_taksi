@@ -38,6 +38,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
       if (userId == null) return;
 
       final data = await UnifiedApiService.to.getUser(userId);
+      if (!mounted) return;
       if (data != null) {
         setState(() {
           banReason = data['banReason'];
@@ -56,7 +57,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
         }
       }
     } catch (e) {
-      setState(() => isLoadingData = false);
+      if (mounted) setState(() => isLoadingData = false);
       logger.e('❌ خطأ في تحميل بيانات الحظر: $e');
     }
   }
@@ -114,7 +115,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
         } else {
           Get.offAllNamed(AppRoutes.RIDER_HOME);
         }
-      } else {
+      } else if (mounted) {
         setState(() {
           bannedUntil = bannedUntilDate;
           banReason = data['banReason'];
@@ -156,7 +157,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('حساب محظور مؤقتاً'),
         backgroundColor: AppColors.dangerDark,
@@ -203,7 +204,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
                         'تم حظر حسابك مؤقتاً بسبب الإلغاءات المتكررة',
                         style: TextStyle(
                           fontSize: 16,
-                          color: Colors.grey.shade700,
+                          color: context.palette.textSecondary,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -212,7 +213,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: context.palette.surface,
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
@@ -251,10 +252,10 @@ class _AccountBannedViewState extends State<AccountBannedView> {
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.orange.shade50,
+                                color: context.tintOf(Colors.orange),
                                 borderRadius: BorderRadius.circular(8),
                                 border:
-                                    Border.all(color: Colors.orange.shade200),
+                                    Border.all(color: context.edgeOf(Colors.orange)),
                               ),
                               child: Row(
                                 children: [
@@ -270,7 +271,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
                                           'الوقت المتبقي',
                                           style: TextStyle(
                                             fontWeight: FontWeight.bold,
-                                            color: Colors.orange.shade900,
+                                            color: context.inkOf(Colors.orange, 900),
                                           ),
                                         ),
                                         Text(
@@ -295,9 +296,9 @@ class _AccountBannedViewState extends State<AccountBannedView> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
+                          color: context.tintOf(Colors.blue),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.blue.shade200),
+                          border: Border.all(color: context.edgeOf(Colors.blue)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +313,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
                                   style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.blue.shade900,
+                                    color: context.inkOf(Colors.blue, 900),
                                   ),
                                 ),
                               ],
@@ -397,7 +398,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
               label,
               style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade700,
+                color: context.palette.textSecondary,
               ),
             ),
           ),
@@ -427,7 +428,7 @@ class _AccountBannedViewState extends State<AccountBannedView> {
               text,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.blue.shade800,
+                color: context.inkOf(Colors.blue, 800),
               ),
             ),
           ),

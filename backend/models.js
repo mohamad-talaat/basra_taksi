@@ -121,11 +121,16 @@ const TripSchema = new mongoose.Schema({
   isPlusTrip: { type: Boolean, default: false },
   isRoundTrip: { type: Boolean, default: false },
   waitingTime: { type: Number, default: 0 },
+  // Set when the driver approves a route change that altered the waiting time: the rider gets exactly one such edit.
+  waitingTimeEdited: { type: Boolean, default: false },
+  // Live-share token (routes/trip_share_routes.js): hidden from every normal query, read only with .select('+shareToken').
+  shareToken: { type: String, select: false, index: true, sparse: true },
   additionalStops: [{
     id: String,
     location: { lat: Number, lng: Number },
     address: String,
-    stopNumber: Number
+    stopNumber: Number,
+    segmentDistanceKm: Number // destination → stop road km; later route edits price the removed / moved stop from it
   }],
   isRush: { type: Boolean, default: false },
   riderName: String,
@@ -618,6 +623,7 @@ const ReportSchema = new mongoose.Schema({
 const BG = { background: true };
 TripSchema.index({ riderId: 1, createdAt: -1 }, BG);                    // GET /trips/history + 24h abuse check (rider side)
 TripSchema.index({ driverId: 1, createdAt: -1 }, BG);                   // GET /trips/history + driver stats (driver side)
+TripSchema.index({ driverId: 1, status: 1, completedAt: -1 }, BG);      // GET /trips/earnings/:driverId (completed trips since Baghdad month/week start)
 TripSchema.index({ status: 1, nearbyDriverIds: 1, createdAt: -1 }, BG); // driver_pending_routes: pending trips offered to a driver
 TripSchema.index({ paymentState: 1 }, { ...BG, sparse: true });          // lib/payment_sweeper.js (runs every minute)
 MessageSchema.index({ chatId: 1, timestamp: 1 }, BG);                   // chat history sorted by time

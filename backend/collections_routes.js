@@ -7,6 +7,7 @@ const { limiters } = require('./middleware/http_hardening');
 const { sanitizeUserWrite, sanitizeTripWrite, auditClientBalanceWrite, balanceMode } = require('./middleware/field_guards');
 const { toIqd } = require('./lib/payment_ledger');
 const { keyedSettingUpsert, retryOnDupKey } = require('./lib/app_pricing');
+const { parseIraqDate } = require('./lib/iraq_time');
 
 /**
  * /api/collections/*  — طبقة CRUD عامة.
@@ -104,7 +105,7 @@ const ratingOwnedBy = (doc, uid) => RATING_RATER_FIELDS.some((f) => doc && doc[f
 function convertDates(obj) {
   Object.keys(obj).forEach((k) => {
     const v = obj[k];
-    if (typeof v === 'string' && ISO_RE.test(v)) obj[k] = new Date(v);
+    if (typeof v === 'string' && ISO_RE.test(v)) obj[k] = parseIraqDate(v) || new Date(v);
   });
   return obj;
 }

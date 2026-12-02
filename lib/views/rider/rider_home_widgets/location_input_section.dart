@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
-import 'package:basra_taksi/views/rider/rider_home_widgets/location_input_field.dart';
+import 'package:basra_taksi/views/rider/rider_home_widgets/location_input_field.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class LocationInputSection extends StatelessWidget {
   final MyMapController mapController;
@@ -38,7 +39,7 @@ class LocationInputSection extends StatelessWidget {
           margin: const EdgeInsets.symmetric(vertical: 0),
           child: Column(
             children: [
-              Container(width: 220, height: 2, color: Colors.grey.shade300),
+              Container(width: 220, height: 2, color: context.palette.border),
             ],
           ),
         ),

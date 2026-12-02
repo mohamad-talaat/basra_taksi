@@ -8,6 +8,7 @@ import '../services/app_settings_service.dart';
 import '../services/unified_api_service.dart';
 import '../services/socket_location_service.dart';
 import '../routes/app_routes.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 mixin AccountStatusMixin<T extends StatefulWidget> on State<T> {
   Timer? _statusPollTimer;
@@ -166,7 +167,7 @@ mixin AccountStatusMixin<T extends StatefulWidget> on State<T> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: context.tintOf(Colors.red),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Column(
@@ -298,7 +299,7 @@ class _BanDialogState extends State<BanDialog> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
+                color: context.tintOf(Colors.red),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -316,7 +317,7 @@ class _BanDialogState extends State<BanDialog> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.orange.shade50,
+                color: context.tintOf(Colors.orange),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(

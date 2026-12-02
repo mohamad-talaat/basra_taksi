@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:basra_taksi/widgets/state_views.dart';
 import 'package:basra_taksi/config/backend_config.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/services/auth/session_auth.dart';
@@ -24,6 +25,17 @@ class _DriverStickerViewState extends State<DriverStickerView> {
 
   bool _isLoadingStatus = true;
   Map<String, dynamic>? _stickerData;
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+
+  /// Card background: light pastel in light mode, translucent tint in dark mode.
+  Color _tint(MaterialColor c) => _isDark ? c.withValues(alpha: 0.16) : c.shade50;
+
+  /// Text / icon color readable on [_tint] in both themes.
+  Color _accent(MaterialColor c) => _isDark ? c.shade200 : c.shade700;
+
+  Color _edge(MaterialColor c, {int light = 200}) =>
+      _isDark ? c.withValues(alpha: 0.45) : c[light]!;
 
   @override
   void initState() {
@@ -104,11 +116,11 @@ class _DriverStickerViewState extends State<DriverStickerView> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
+                  color: _tint(Colors.blue),
                   borderRadius: BorderRadius.circular(6)),
-              child: const Text(
+              child: Text(
                 '💡 الرفع سيستمر في الخلفية\nيمكنك مغادرة الصفحة بأمان',
-                style: TextStyle(fontSize: 12, color: Colors.blue),
+                style: TextStyle(fontSize: 12, color: _accent(Colors.blue)),
               ),
             ),
           ]),
@@ -167,7 +179,8 @@ class _DriverStickerViewState extends State<DriverStickerView> {
                   onRefresh: _fetchStatus,
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.fromLTRB(
+                        16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
                     child: Column(children: [
                       _buildInfoCard(),
                       const SizedBox(height: 16),
@@ -193,12 +206,16 @@ class _DriverStickerViewState extends State<DriverStickerView> {
               height: 90,
               width: double.infinity,
               decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
+                  color: _isDark
+                      ? context.palette.surfaceVariant
+                      : context.palette.surfaceVariant,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: canChange
-                        ? Colors.green.shade300
-                        : Colors.grey.shade300,
+                        ? _edge(Colors.green, light: 300)
+                        : (_isDark
+                            ? context.palette.border
+                            : context.palette.border),
                     style: canChange ? BorderStyle.solid : BorderStyle.solid,
                     width: canChange ? 1.5 : 1,
                   )),
@@ -211,11 +228,11 @@ class _DriverStickerViewState extends State<DriverStickerView> {
                       Icon(Icons.check_circle,
                           size: 40, color: Colors.green.shade700),
                       if (canChange)
-                        const CircleAvatar(
+                        CircleAvatar(
                           radius: 8,
-                          backgroundColor: Colors.white,
-                          child:
-                              Icon(Icons.sync, size: 12, color: Colors.green),
+                          backgroundColor: context.palette.surface,
+                          child: const Icon(Icons.sync,
+                              size: 12, color: Colors.green),
                         )
                     ],
                   ),
@@ -232,12 +249,12 @@ class _DriverStickerViewState extends State<DriverStickerView> {
                             Text('اضغط هنا لإعادة التصوير وتحديث الفيديو',
                                 style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.green.shade700,
+                                    color: _accent(Colors.green),
                                     fontWeight: FontWeight.w500))
                           else
-                            const Text('  ',
+                            Text('  ',
                                 style: TextStyle(
-                                    fontSize: 12, color: Colors.grey)),
+                                    fontSize: 12, color: context.palette.textSecondary)),
                         ]),
                   ),
                   if (canChange)
@@ -248,23 +265,25 @@ class _DriverStickerViewState extends State<DriverStickerView> {
         ),
       );
   Widget _buildInfoCard() => Card(
-        color: Colors.green.shade50,
+        color: _tint(Colors.green),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.green.shade300)),
+            side: BorderSide(color: _edge(Colors.green, light: 300))),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(Icons.campaign, color: Colors.green.shade700, size: 28),
+              Icon(Icons.campaign, color: _accent(Colors.green), size: 28),
               const SizedBox(width: 10),
               Expanded(
                   child: Text('برنامج ملصق تاكسي البصرة',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Colors.green.shade800))),
+                          color: _isDark
+                              ? Colors.green.shade200
+                              : context.inkOf(Colors.green, 800)))),
             ]),
             const SizedBox(height: 10),
             const Text('ضع ملصق تاكسي البصرة على سيارتك وافرح بـ:',
@@ -280,7 +299,7 @@ class _DriverStickerViewState extends State<DriverStickerView> {
   Widget _row(IconData icon, String text) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
-          Icon(icon, size: 16, color: Colors.green.shade600),
+          Icon(icon, size: 16, color: _accent(Colors.green)),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
         ]),
@@ -297,7 +316,7 @@ class _DriverStickerViewState extends State<DriverStickerView> {
     String title, sub;
     switch (status) {
       case 'approved':
-        bg = Colors.green.shade50;
+        bg = _tint(Colors.green);
         icon = Icons.check_circle;
         title = '✅ تم قبول الملصق';
         sub = isExempt && exemptUntil != null
@@ -305,19 +324,19 @@ class _DriverStickerViewState extends State<DriverStickerView> {
             : 'انتهى الإعفاء — صوّر فيديو جديد لتجديده';
         break;
       case 'pending':
-        bg = Colors.orange.shade50;
+        bg = _tint(Colors.orange);
         icon = Icons.hourglass_top;
         title = '⏳ قيد المراجعة';
         sub = 'سيتم مراجعة الفيديو خلال 24 ساعة';
         break;
       case 'rejected':
-        bg = Colors.red.shade50;
+        bg = _tint(Colors.red);
         icon = Icons.cancel;
         title = '❌ تم رفض الطلب';
         sub = rejection ?? 'يرجى إعادة التقديم بفيديو أوضح';
         break;
       default:
-        bg = Colors.grey.shade100;
+        bg = _isDark ? context.palette.surfaceVariant : context.palette.surfaceVariant;
         icon = Icons.info_outline;
         title = 'لم تشارك بعد';
         sub = 'انضم لبرنامج الملصق وافرح بصفر عمولة!';
@@ -339,13 +358,13 @@ class _DriverStickerViewState extends State<DriverStickerView> {
   Color _statusColor(String s) {
     switch (s) {
       case 'approved':
-        return Colors.green.shade700;
+        return _accent(Colors.green);
       case 'pending':
-        return Colors.orange.shade700;
+        return _accent(Colors.orange);
       case 'rejected':
-        return Colors.red.shade700;
+        return _accent(Colors.red);
       default:
-        return Colors.grey.shade700;
+        return _isDark ? context.palette.textDisabled : context.palette.textSecondary;
     }
   }
 
@@ -432,16 +451,17 @@ class _DriverStickerViewState extends State<DriverStickerView> {
       height: 80,
       width: double.infinity,
       decoration: BoxDecoration(
-          color: Colors.grey.shade100,
+          color: _isDark ? context.palette.surfaceVariant : context.palette.surfaceVariant,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.grey.shade300)),
-      child: const Center(
+          border: Border.all(
+              color: _isDark ? context.palette.border : context.palette.border)),
+      child: Center(
           child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.videocam_off, color: Colors.grey),
-          SizedBox(width: 8),
-          Text('لم يتم رفع فيديو بعد', style: TextStyle(color: Colors.grey)),
+          Icon(Icons.videocam_off, color: context.palette.textSecondary),
+          const SizedBox(width: 8),
+          Text('لم يتم رفع فيديو بعد', style: TextStyle(color: context.palette.textSecondary)),
         ],
       )));
 
@@ -449,9 +469,9 @@ class _DriverStickerViewState extends State<DriverStickerView> {
       height: 80,
       width: double.infinity,
       decoration: BoxDecoration(
-          color: Colors.blue.shade50,
+          color: _tint(Colors.blue),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.blue.shade200)),
+          border: Border.all(color: _edge(Colors.blue))),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         const SizedBox(
             width: 22,
@@ -459,34 +479,36 @@ class _DriverStickerViewState extends State<DriverStickerView> {
             child: CircularProgressIndicator(strokeWidth: 2)),
         const SizedBox(width: 12),
         Obx(() => Text(_uploader.statusText.value,
-            style: TextStyle(color: Colors.blue.shade700))),
+            style: TextStyle(color: _accent(Colors.blue)))),
       ]));
 
   Widget _msgBox(MaterialColor color, String msg) => Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-          color: color.shade50, borderRadius: BorderRadius.circular(8)),
+          color: _tint(color), borderRadius: BorderRadius.circular(8)),
       child: Text(msg,
           textAlign: TextAlign.center,
-          style: TextStyle(color: color.shade700)));
+          style: TextStyle(color: _accent(color))));
 
   Widget _buildInstructions() => Card(
-        color: Colors.blue.shade50,
+        color: _tint(Colors.blue),
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.blue.shade200)),
+            side: BorderSide(color: _edge(Colors.blue))),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(Icons.tips_and_updates, color: Colors.blue.shade700),
+              Icon(Icons.tips_and_updates, color: _accent(Colors.blue)),
               const SizedBox(width: 8),
               Text('تعليمات تصوير الفيديو',
                   style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: Colors.blue.shade800)),
+                      color: _isDark
+                          ? Colors.blue.shade200
+                          : context.inkOf(Colors.blue, 800))),
             ]),
             const SizedBox(height: 10),
             _step('1', 'صوّر من داخل التطبيق مباشرة (المعرض مرفوض)'),

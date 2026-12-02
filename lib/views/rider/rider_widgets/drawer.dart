@@ -5,6 +5,7 @@ import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/widgets/theme_mode_tile.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class _DrawerHeader extends StatelessWidget {
   final AuthController authController;
@@ -31,7 +32,7 @@ class _DrawerHeader extends StatelessWidget {
               ),
               Text(
                 user?.phone ?? '',
-                style: TextStyle(color: Colors.grey.shade600),
+                style: TextStyle(color: context.palette.textSecondary),
               ),
             ],
           ),
@@ -151,7 +152,7 @@ class RiderDrawer extends StatelessWidget {
             ListTile(
               leading: Icon(
                 Icons.share,
-                color: Colors.grey.shade600,
+                color: context.palette.textSecondary,
               ),
               title: const Text(
                 'مشاركة التطبيق',
@@ -163,7 +164,7 @@ class RiderDrawer extends StatelessWidget {
               trailing: Icon(
                 Icons.arrow_forward_ios,
                 size: 16,
-                color: Colors.grey.shade600,
+                color: context.palette.textSecondary,
               ),
               onTap: () async {
                 _closeDrawer(context);
@@ -280,7 +281,7 @@ class _buildDrawerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: Colors.grey.shade600),
+      leading: Icon(icon, color: context.palette.textSecondary),
       title: Text(
         title,
         style: const TextStyle(

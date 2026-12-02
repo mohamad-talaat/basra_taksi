@@ -58,7 +58,7 @@ class TripRepository {
   Future<List<TripModel>> loadDriverHistory(String driverId,
       {int limit = 50}) async {
     try {
-      final trips = await _api.getUserTrips(driverId, limit: limit);
+      final trips = await _api.getUserTrips(driverId, limit: limit, days: 7);
       return trips.map((trip) => TripModel.fromMap(trip)).toList();
     } catch (_) {
       return [];
@@ -68,7 +68,7 @@ class TripRepository {
   Future<List<TripModel>> loadRiderHistory(String riderId,
       {int limit = 50}) async {
     try {
-      final trips = await _api.getUserTrips(riderId, limit: limit);
+      final trips = await _api.getUserTrips(riderId, limit: limit, days: 7);
       return trips.map((trip) => TripModel.fromMap(trip)).toList();
     } catch (_) {
       return [];
@@ -77,7 +77,7 @@ class TripRepository {
 
   Future<Map<String, dynamic>> getDriverStats(String driverId) async {
     try {
-      return {};
+      return await _api.getDriverEarnings(driverId) ?? {};
     } catch (_) {
       return {};
     }

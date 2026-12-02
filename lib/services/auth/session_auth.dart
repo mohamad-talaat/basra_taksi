@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:basra_taksi/services/shared_http_client.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 /// Outcome of a silent session renewal.
 enum SessionRenewal {
@@ -72,12 +73,27 @@ class SessionAuth {
 
   /// Headers for any backend call. Pass `json: false` for GET/DELETE/multipart requests.
   static Future<Map<String, String>> headers({bool json = true}) async {
-    final jwt = await validJwt();
+    // No usable Node JWT yet (first sign-in: lookup/save of the user happens BEFORE the JWT
+    // handshake, which must not run earlier or firebase-login would upsert a `rider` record):
+    // the backend's identifyToken() also accepts the Firebase ID token, so AUTH_MODE=enforce
+    // never rejects those first calls.
+    final jwt = await validJwt() ?? await _firebaseBearer();
     return {
       if (json) 'Content-Type': 'application/json',
       'x-api-key': BackendConfig.apiSecret.trim(),
       if (jwt != null) 'Authorization': 'Bearer $jwt',
     };
+  }
+
+  static Future<String?> _firebaseBearer() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    try {
+      return await _idToken(user, false);
+    } catch (e) {
+      if (kDebugMode) logger.w('Firebase bearer unavailable: $e');
+      return null;
+    }
   }
 
   /// A JWT that is safe to send right now, or null (the request then goes out as a legacy one).
@@ -306,7 +322,7 @@ class SessionAuth {
       try {
         final parsed = jsonDecode(response.body);
         if (parsed is Map<String, dynamic>) decoded = parsed;
-      } catch (_) {}
+      } catch (err) { logSwallowed('session_auth._idToken', err); }
       return (status: response.statusCode, body: decoded);
     } catch (e) {
       if (kDebugMode) logger.w('SessionAuth $path failed: $e');

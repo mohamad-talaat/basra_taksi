@@ -270,7 +270,7 @@ class _StatCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       decoration: BoxDecoration(
         color: c.surfaceVariant,
         borderRadius: BorderRadius.circular(14),
@@ -279,16 +279,27 @@ class _StatCell extends StatelessWidget {
       child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 18, color: iconColor),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: valueBold ? FontWeight.w900 : FontWeight.bold,
-            color: valueColor ?? context.palette.textPrimary,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: iconColor),
+            const SizedBox(width: 3),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: valueBold ? FontWeight.w900 : FontWeight.bold,
+                    color: valueColor ?? context.palette.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 1),
         Text(
@@ -470,7 +481,7 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                       decoration: BoxDecoration(
                         color: AppColors.brandSoft,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.orange.shade200),
+                        border: Border.all(color: context.edgeOf(Colors.orange)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -486,7 +497,7 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: Colors.orange.shade800,
+                              color: context.inkOf(Colors.orange, 800),
                             ),
                           ),
                         ],
@@ -545,7 +556,7 @@ class _TripRequestCardState extends State<_TripRequestCard> {
                     child: Text(
                       '$displayIndex',
                       style: TextStyle(
-                        color: Colors.orange.shade800,
+                        color: context.inkOf(Colors.orange, 800),
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
@@ -794,7 +805,7 @@ class _HoldToAcceptButtonState extends State<HoldToAcceptButton>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                    color: Colors.black87,
+                    color: context.palette.textPrimary,
                     borderRadius: BorderRadius.circular(8)),
                 child: const Text('يرجى الضغط باستمرار',
                     style: TextStyle(

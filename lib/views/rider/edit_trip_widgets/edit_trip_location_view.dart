@@ -1,7 +1,7 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 import 'package:basra_taksi/services/app_settings_service.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
-import 'package:basra_taksi/utils/ui/iraqi_currency_helper.dart';
 import 'package:basra_taksi/views/rider/edit_trip_widgets/bottom_edit_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -18,6 +18,7 @@ import 'package:basra_taksi/views/rider/edit_trip_widgets/map_center_pin.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/go_to_my_current_location.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/pin_color.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/pin_painter.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class EditTripLocationView extends StatefulWidget {
   const EditTripLocationView({super.key});
@@ -365,19 +366,30 @@ class _EditTripLocationViewState extends State<EditTripLocationView> {
       final appSettings = Get.find<AppSettingsService>();
       final from     = originalTrip.pickupLocation.latLng;
       final to       = _destination.value!.latLng;
-      final stopLocs = _additionalStops.map((s) => s.location).toList();
 
-      double totalDistanceKm;
-      if (stopLocs.isNotEmpty) {
-        final segs = await LocationService.to.calculateSegmentDistances(
-          pickup: from, destination: to, additionalStops: stopLocs,
-        );
-        totalDistanceKm = segs.fold(0.0, (a, b) => a + b);
-      } else {
-        totalDistanceKm = await LocationService.to.calculateTotalDistanceWithStops(
-          pickup: from, destination: to,
-        );
+      // Same route model as the booking screen: pickup → destination is the main leg and every extra
+      // stop is its own segment that starts at the previous point (destination → stop 1 → stop 2).
+      final loc = LocationService.to;
+      Future<double> roadKm(LatLng a, LatLng b) async {
+        try {
+          final km = await loc
+              .calculateTotalDistanceWithStops(pickup: a, destination: b)
+              .timeout(const Duration(seconds: 8));
+          if (!km.isNaN && !km.isInfinite && km > 0) return km;
+        } catch (err) {
+          logger.w('[EDIT TRIP] road distance fallback: $err');
+        }
+        return loc.calculateDistance(a, b) * 1.35;
       }
+
+      final mainDistanceKm = await roadKm(from, to);
+      final segmentKms = <double>[];
+      var previousPoint = to;
+      for (final stop in _additionalStops) {
+        segmentKms.add(await roadKm(previousPoint, stop.location));
+        previousPoint = stop.location;
+      }
+      final totalDistanceKm = mainDistanceKm;
 
       
       if (appSettings.currentSettings.value == null) {
@@ -385,33 +397,44 @@ class _EditTripLocationViewState extends State<EditTripLocationView> {
             backgroundColor: Colors.red, colorText: Colors.white);
         return;
       }
-      final settings  = appSettings.currentSettings.value!;
-      final perKmRate = settings.perKmRate;
-      final waitCost  = settings.waitingMinuteCost;
+      final settings = appSettings.currentSettings.value!;
 
-      
-      final extraDistKm   = (totalDistanceKm - originalTrip.distance).clamp(0.0, double.infinity);
-      final extraDistFare = IraqiCurrencyHelper.roundUpTo250(extraDistKm * perKmRate);
+      // Hint only (the server re-prices and wins): current fare + (new route price - old route price).
+      double gross({
+        required double mainKm,
+        required List<double> segKms,
+        required int waiting,
+      }) =>
+          appSettings.calculateTotalFare(
+            distanceKm: mainKm,
+            isPlusTrip: originalTrip.isPlusTrip,
+            isRoundTrip: originalTrip.isRoundTrip,
+            waitingTimeMinutes: waiting,
+            additionalStopsCount: segKms.length,
+            stopDistancesKm: segKms,
+          );
 
-      
-      final origWait      = originalTrip.waitingTime;
-      final waitDiff      = (tripWaitingTime.value - origWait).clamp(0, 999);
-      final extraWaitFare = waitDiff > 0
-          ? IraqiCurrencyHelper.roundUpTo250(waitDiff * waitCost)
-          : 0.0;
+      var oldPoint = originalTrip.destinationLocation.latLng;
+      final oldSegKms = <double>[];
+      for (final s in originalTrip.additionalStops.take(1)) {
+        oldSegKms.add(s.segmentDistanceKm ?? loc.calculateDistance(oldPoint, s.location) * 1.35);
+        oldPoint = s.location;
+      }
+      final newGross = gross(mainKm: mainDistanceKm, segKms: segmentKms, waiting: tripWaitingTime.value);
+      final oldGross = gross(mainKm: originalTrip.distance, segKms: oldSegKms, waiting: originalTrip.waitingTime);
+      final safeFare = (originalTrip.fare + (newGross - oldGross))
+          .clamp(settings.minimumFare, double.infinity)
+          .toDouble();
 
-      
-      final safeFare = originalTrip.fare + extraDistFare + extraWaitFare;
+      if (kDebugMode) {
+        debugPrint('[EDIT TRIP] main=${mainDistanceKm.toStringAsFixed(2)}km stops=$segmentKms '
+            'orig=${originalTrip.fare.toStringAsFixed(0)} -> hint=${safeFare.toStringAsFixed(0)} IQD');
+      }
 
-      logger.i('💰 [EDIT TRIP] '
-          'origDist=${originalTrip.distance.toStringAsFixed(2)}km '
-          'newDist=${totalDistanceKm.toStringAsFixed(2)}km '
-          'extra=${extraDistKm.toStringAsFixed(2)}km (+${extraDistFare.toStringAsFixed(0)}) '
-          'waitExtra=${extraWaitFare.toStringAsFixed(0)} '
-          'origFare=${originalTrip.fare.toStringAsFixed(0)} '
-          '→ newFare=${safeFare.toStringAsFixed(0)} IQD');
-
-      final newAdditionalStops = _additionalStops.map((stop) => stop.toMap()).toList();
+      final newAdditionalStops = <Map<String, dynamic>>[
+        for (var i = 0; i < _additionalStops.length; i++)
+          _additionalStops[i].copyWith(segmentDistanceKm: segmentKms[i]).toMap(),
+      ];
 
       final success = await tripController.updateTripDestination(
         tripId:            originalTrip.id,
@@ -420,6 +443,7 @@ class _EditTripLocationViewState extends State<EditTripLocationView> {
         newWaitingTime:    tripWaitingTime.value,
         estimatedFare:     safeFare,
         estimatedDistance: totalDistanceKm,
+        mainDistanceKm:    mainDistanceKm,
       );
 
       if (success && mounted) {
@@ -501,7 +525,7 @@ class _EditTripLocationViewState extends State<EditTripLocationView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: context.palette.surfaceVariant,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -606,6 +630,7 @@ class _EditTripLocationViewState extends State<EditTripLocationView> {
                   onConfirmLocation: _confirmCurrentLocation,
                   additionalStops: _additionalStops,
                   tripWaitingTime: tripWaitingTime,
+                  waitingTimeLocked: originalTrip.waitingTimeEdited,
                   isSubmitting: isSubmitting,
                   onConfirmChanges: _confirmChanges,
                   onEditStop: (index) {

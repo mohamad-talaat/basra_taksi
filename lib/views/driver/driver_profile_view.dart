@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:basra_taksi/widgets/state_views.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/services/backend_service.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -13,6 +14,7 @@ import 'package:basra_taksi/services/image_service.dart';
 import 'package:basra_taksi/services/auth/user_management_service.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
+import 'package:basra_taksi/widgets/onboarding_back_guard.dart';
 
 class DriverProfileCompletionView extends StatefulWidget {
   const DriverProfileCompletionView({super.key});
@@ -59,6 +61,12 @@ class _DriverProfileCompletionViewEnhancedState
   String? _ownershipDocumentImage;
 
   bool _isVehicleOwned = true;
+
+  /// First-time completion (never submitted, never approved): nothing is saved yet, so back = sign out.
+  bool get _isOnboarding {
+    final u = Get.find<AuthController>().currentUser.value;
+    return u != null && u.isDriver && !u.isApproved && !u.isProfileComplete;
+  }
 
   @override
   void initState() {
@@ -342,7 +350,7 @@ class _DriverProfileCompletionViewEnhancedState
         'plateLetter': _vehicleLetterController.text.trim(),
         'provinceName': _vehicleGovernorateController.text.trim(),
         'vehicleYear': int.tryParse(_vehicleYearController.text.trim()) ?? 0,
-       'vehicleType': (driver?.vehicleType?.name == 'plus')
+        'vehicleType': (driver?.vehicleType?.name == 'plus')
             ? 'plus'
             : _selectedVehicleType.name,
         'emergencyContact': _emergencyContactController.text.trim(),
@@ -419,7 +427,7 @@ class _DriverProfileCompletionViewEnhancedState
             if (subtitle != null) ...[
               const SizedBox(height: 4),
               Text(subtitle,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  style: TextStyle(fontSize: 12, color: context.palette.textSecondary)),
             ],
             const SizedBox(height: 8),
             if (currentImage != null)
@@ -428,7 +436,7 @@ class _DriverProfileCompletionViewEnhancedState
                 width: double.infinity,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade300),
+                  border: Border.all(color: context.palette.border),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
@@ -437,7 +445,7 @@ class _DriverProfileCompletionViewEnhancedState
                           imageUrl: currentImage,
                           fit: BoxFit.cover,
                           placeholder: (context, url) =>
-                              Container(color: Colors.grey.shade200),
+                              Container(color: context.palette.skeletonBase),
                           errorWidget: (context, url, error) =>
                               const Icon(Icons.error),
                         )
@@ -451,10 +459,12 @@ class _DriverProfileCompletionViewEnhancedState
               Container(
                 height: 120,
                 width: double.infinity,
-                color: Colors.grey.shade100,
+                color: context.isDarkTheme
+                    ? context.palette.surfaceVariant
+                    : context.palette.surfaceVariant,
                 child: Center(
                   child: Text('لا توجد صورة لـ $title',
-                      style: const TextStyle(color: Colors.grey)),
+                      style: TextStyle(color: context.palette.textSecondary)),
                 ),
               ),
             const SizedBox(height: 8),
@@ -573,577 +583,617 @@ class _DriverProfileCompletionViewEnhancedState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('إكمال الملف الشخصي - العراق'),
-      ),
-      body: _isInitializing
-          ? const SingleChildScrollView(child: SkeletonList(itemCount: 5))
-          : Obx(() {
-              final driver = _userService.currentDriver.value;
-              if (driver == null) {
-                return const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.error, size: 64, color: Colors.red),
-                      SizedBox(height: 16),
-                      Text('فشل في تحميل بيانات السائق'),
-                    ],
-                  ),
-                );
-              }
-
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Card(
-                        color: driver.isDriverProfileComplete
-                            ? Colors.green.shade50
-                            : Colors.orange.shade50,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    driver.isDriverProfileComplete
-                                        ? Icons.check_circle
-                                        : Icons.warning,
-                                    color: driver.isDriverProfileComplete
-                                        ? Colors.green
-                                        : Colors.orange,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      driver.isDriverProfileComplete
-                                          ? 'ملفك الشخصي مكتمل'
-                                          : 'يرجى إكمال جميع البيانات المطلوبة',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: driver.isDriverProfileComplete
-                                            ? Colors.green
-                                            : Colors.orange,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (!driver.isDriverProfileComplete) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  'الحقول الناقصة: ${_getMissingFields().join(', ')}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.orange.shade700,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Card(
-                        color: Colors.blue.shade50,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: Colors.blue.shade200),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.badge,
-                                    color: Colors.blue.shade700,
-                                    size: 24,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'معرّف السائق',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.blue.shade700,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        SelectableText(
-                                          driver.id,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
-                                            fontFamily: 'Courier',
-                                            letterSpacing: 0.5,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: () {
-                                      Clipboard.setData(
-                                        ClipboardData(text: driver.id),
-                                      );
-                                      final messenger =
-                                          ScaffoldMessenger.of(context);
-                                      messenger.showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            '✅ تم نسخ معرّف السائق بنجاح',
-                                            style:
-                                                TextStyle(color: Colors.white),
-                                          ),
-                                          backgroundColor: Colors.green,
-                                          duration: Duration(seconds: 2),
-                                        ),
-                                      );
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: Colors.blue.shade100,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        Icons.copy,
-                                        color: Colors.blue.shade700,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'استخدم هذا الرقم عند التواصل مع الإدارة أو تقديم شكوى',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.blue.shade600,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'البيانات الأساسية',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'الاسم الكامل',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.person),
-                        ),
-                        validator: (value) {
-                          if (value?.isEmpty ?? true) return 'يرجى إدخال الاسم';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(11),
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'رقم الهاتف',
-                          hintText: '07xxxxxxxx',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.phone),
-                        ),
-                        validator: (value) {
-                          final phone = value?.trim() ?? '';
-                          if (phone.isEmpty) return 'يرجى إدخال رقم الهاتف';
-                          if (phone.length != 11) return 'يجب أن يكون 11 رقم';
-                          if (!phone.startsWith('07')) {
-                            return 'يجب أن يبدأ بـ 07';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _emailController,
-                        decoration: const InputDecoration(
-                          labelText: 'البريد الإلكتروني',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.email),
-                        ),
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (value) {
-                          if (value?.isEmpty ?? true) {
-                            return 'يرجى إدخال البريد الإلكتروني';
-                          }
-                          if (!GetUtils.isEmail(value!)) {
-                            return 'يرجى إدخال بريد إلكتروني صحيح';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      _buildImagePicker(
-                        'الصورة الشخصية',
-                        'profile',
-                        _profileImage,
-                        subtitle: 'صورة واضحة لوجهك بدون نظارة شمسية',
-                      ),
-                      const SizedBox(height: 24),
-                      const SizedBox(height: 8),
-                      _buildImagePicker(
-                        'صورة الهوية الوطنية (الوجه الأمامي)',
-                        'nationalIdFront',
-                        _nationalIdImageFront,
-                        subtitle: 'صورة واضحة للوجه الأمامي للهوية',
-                      ),
-                      _buildImagePicker(
-                        'صورة الهوية الوطنية (الوجه الخلفي)',
-                        'nationalIdBack',
-                        _nationalIdImageBack,
-                        subtitle: 'صورة واضحة للوجه الخلفي للهوية',
-                      ),
-                      const SizedBox(height: 24),
-                      const SizedBox(height: 8),
-                      _buildImagePicker(
-                        'صورة اجازة السائق (الوجه الأمامي)',
-                        'drivingLicenseFront',
-                        _drivingLicenseImageFront,
-                        subtitle: 'صورة واضحة للوجه الأمامي للاجازة ',
-                      ),
-                      _buildImagePicker(
-                        'صورة اجازة السائق (الوجه الخلفي)',
-                        'drivingLicenseBack',
-                        _drivingLicenseImageBack,
-                        subtitle: 'صورة واضحة للوجه الخلفي للاجازة ',
-                      ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'بيانات المركبة',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(12.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 8),
-                              _buildImagePicker(
-                                'صورة لوحة السيارة',
-                                'vehicle',
-                                _vehicleImage,
-                                subtitle: 'صورة واضحة للسيارة من الخارج',
-                              ),
-                              const SizedBox(height: 16),
-                              const Text(
-                                'ملكية المركبة',
-                                style: TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.bold),
-                              ),
-                              RadioListTile<bool>(
-                                title: const Text('المركبة مملوكة لي'),
-                                value: true,
-                                groupValue: _isVehicleOwned,
-                                onChanged: (value) {
-                                  setState(() {
-                                    _isVehicleOwned = value ?? true;
-                                  });
-                                },
-                              ),
-                              RadioListTile<bool>(
-                                title: const Text('المركبة مستأجرة/غير مملوكة'),
-                                subtitle: const Text('سيتطلب رفع المكاتبة'),
-                                value: false,
-                                groupValue: _isVehicleOwned,
-                                onChanged: (value) {
-                                  setState(() {
-                                    _isVehicleOwned = value ?? true;
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildImagePicker(
-                        'صورة سنوية السيارة (الوجه الأمامي)',
-                        'vehicleRegFront',
-                        _vehicleRegistrationImageFront,
-                        subtitle: 'صورة واضحة للوجه الأمامي لسنوية السيارة',
-                      ),
-                      const SizedBox(height: 8),
-                      _buildImagePicker(
-                        'صورة سنوية السيارة (الوجه الخلفي)',
-                        'vehicleRegBack',
-                        _vehicleRegistrationImageBack,
-                        subtitle: 'صورة واضحة للوجه الخلفي لسنوية السيارة',
-                      ),
-                      const SizedBox(height: 8),
-                      if (!_isVehicleOwned) ...[
-                        _buildImagePicker(
-                          'صورة المكاتبة',
-                          'ownershipDocument',
-                          _ownershipDocumentImage,
-                          subtitle:
-                              'مكاتبة من مالك السيارة تسمح لك بالعمل عليها',
-                        ),
+    final onboarding = _isOnboarding;
+    return OnboardingBackGuard(
+      enabled: onboarding,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: OnboardingBackGuard.leading(onboarding),
+          title: const Text('إكمال الملف الشخصي - العراق'),
+        ),
+        body: _isInitializing
+            ? const SingleChildScrollView(child: SkeletonList(itemCount: 5))
+            : Obx(() {
+                final driver = _userService.currentDriver.value;
+                if (driver == null) {
+                  return const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.error, size: 64, color: Colors.red),
+                        SizedBox(height: 16),
+                        Text('فشل في تحميل بيانات السائق'),
                       ],
-                      const SizedBox(height: 16),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _vehicleModelController,
-                        decoration: const InputDecoration(
-                          labelText: 'نوع السيارة',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.car_rental),
-                          hintText: 'مثال: تويوتا كورولا ',
-                        ),
-                        validator: (value) {
-                          if (value?.isEmpty ?? true) {
-                            return 'يرجى إدخال نوع السيارة';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _vehicleYearController,
-                        decoration: const InputDecoration(
-                          labelText: 'سنة الاصدار',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.car_rental),
-                          hintText: 'مثال:2020',
-                        ),
-                        keyboardType: TextInputType.phone,
-                        validator: (value) {
-                          if (value?.isEmpty ?? true) {
-                            return 'يرجى إدخال سنةأصدار السيارة';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _vehicleColorController,
-                        decoration: const InputDecoration(
-                          labelText: 'لون السيارة',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.color_lens),
-                          hintText: 'مثال: أبيض، أسود، رمادي',
-                        ),
-                        validator: (value) {
-                          if (value?.isEmpty ?? true) {
-                            return 'يرجى إدخال لون السيارة';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          border: Border.all(color: Colors.black87, width: 2),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.08),
-                              blurRadius: 4,
-                              offset: const Offset(1, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: TextFormField(
-                                controller: _vehicleNumberController,
-                                keyboardType: TextInputType.number,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 16),
-                                decoration: InputDecoration(
-                                  labelText: 'أرقام اللوحة',
-                                  labelStyle: const TextStyle(fontSize: 13),
-                                  filled: true,
-                                  fillColor: Colors.grey[100],
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide:
-                                        const BorderSide(color: Colors.black54),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide: const BorderSide(
-                                        color: Colors.blueAccent, width: 2),
-                                  ),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      vertical: 10, horizontal: 8),
+                    ),
+                  );
+                }
+
+                return SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16,
+                      16 + MediaQuery.viewPaddingOf(context).bottom),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Card(
+                          color: context.tintOf(driver.isDriverProfileComplete
+                              ? Colors.green
+                              : Colors.orange),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      driver.isDriverProfileComplete
+                                          ? Icons.check_circle
+                                          : Icons.warning,
+                                      color: driver.isDriverProfileComplete
+                                          ? Colors.green
+                                          : Colors.orange,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        driver.isDriverProfileComplete
+                                            ? 'ملفك الشخصي مكتمل'
+                                            : 'يرجى إكمال جميع البيانات المطلوبة',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: driver.isDriverProfileComplete
+                                              ? Colors.green
+                                              : Colors.orange,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                validator: (value) =>
-                                    value == null || value.isEmpty
-                                        ? 'أدخل الأرقام'
-                                        : null,
-                              ),
+                                if (!driver.isDriverProfileComplete) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'الحقول الناقصة: ${_getMissingFields().join(', ')}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: context.accentOf(Colors.orange),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              flex: 2,
-                              child: TextFormField(
-                                controller: _vehicleLetterController,
-                                maxLength: 1,
-                                textAlign: TextAlign.center,
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 16),
-                                decoration: InputDecoration(
-                                  labelText: 'حرف',
-                                  counterText: '',
-                                  filled: true,
-                                  fillColor: Colors.grey[100],
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide:
-                                        const BorderSide(color: Colors.black54),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide: const BorderSide(
-                                        color: Colors.blueAccent, width: 2),
-                                  ),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      vertical: 10, horizontal: 8),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              flex: 3,
-                              child: TextFormField(
-                                controller: _vehicleGovernorateController,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 16),
-                                decoration: InputDecoration(
-                                  labelText: 'المحافظة',
-                                  labelStyle: const TextStyle(fontSize: 13),
-                                  filled: true,
-                                  fillColor: Colors.grey[100],
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide:
-                                        const BorderSide(color: Colors.black54),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide: const BorderSide(
-                                        color: Colors.blueAccent, width: 2),
-                                  ),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      vertical: 10, horizontal: 8),
-                                ),
-                                validator: (value) =>
-                                    value == null || value.isEmpty
-                                        ? 'أدخل المحافظة'
-                                        : null,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 32),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green.shade700,
-                            foregroundColor: Colors.white,
+                        const SizedBox(height: 16),
+                        if (!onboarding) ...[
+                          Card(
+                            color: context.tintOf(Colors.blue),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(
+                                  color: context.edgeOf(Colors.blue)),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.badge,
+                                        color: context.accentOf(Colors.blue),
+                                        size: 24,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'معرّف السائق',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: context
+                                                    .accentOf(Colors.blue),
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            SelectableText(
+                                              driver.id,
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.blue,
+                                                fontFamily: 'Courier',
+                                                letterSpacing: 0.5,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: () {
+                                          Clipboard.setData(
+                                            ClipboardData(text: driver.id),
+                                          );
+                                          final messenger =
+                                              ScaffoldMessenger.of(context);
+                                          messenger.showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                '✅ تم نسخ معرّف السائق بنجاح',
+                                                style: TextStyle(
+                                                    color: Colors.white),
+                                              ),
+                                              backgroundColor: Colors.green,
+                                              duration: Duration(seconds: 2),
+                                            ),
+                                          );
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: context.isDarkTheme
+                                                ? context.tintOf(Colors.blue)
+                                                : Colors.blue.shade100,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            Icons.copy,
+                                            color:
+                                                context.accentOf(Colors.blue),
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'استخدم هذا الرقم عند التواصل مع الإدارة أو تقديم شكوى',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: context.accentOf(Colors.blue),
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          onPressed: _isLoading ? null : _saveProfile,
-                          child: _isLoading
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white)
-                              : const Text(
-                                  'حفظ البيانات',
+                          const SizedBox(height: 24),
+                        ],
+                        const Text(
+                          'البيانات الأساسية',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _nameController,
+                          decoration: const InputDecoration(
+                            labelText: 'الاسم الكامل',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.person),
+                          ),
+                          validator: (value) {
+                            if (value?.isEmpty ?? true)
+                              return 'يرجى إدخال الاسم';
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(11),
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'رقم الهاتف',
+                            hintText: '07xxxxxxxx',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.phone),
+                          ),
+                          validator: (value) {
+                            final phone = value?.trim() ?? '';
+                            if (phone.isEmpty) return 'يرجى إدخال رقم الهاتف';
+                            if (phone.length != 11) return 'يجب أن يكون 11 رقم';
+                            if (!phone.startsWith('07')) {
+                              return 'يجب أن يبدأ بـ 07';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _emailController,
+                          decoration: const InputDecoration(
+                            labelText: 'البريد الإلكتروني',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.email),
+                          ),
+                          keyboardType: TextInputType.emailAddress,
+                          validator: (value) {
+                            if (value?.isEmpty ?? true) {
+                              return 'يرجى إدخال البريد الإلكتروني';
+                            }
+                            if (!GetUtils.isEmail(value!)) {
+                              return 'يرجى إدخال بريد إلكتروني صحيح';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        _buildImagePicker(
+                          'الصورة الشخصية',
+                          'profile',
+                          _profileImage,
+                          subtitle: 'صورة واضحة لوجهك بدون نظارة شمسية',
+                        ),
+                        const SizedBox(height: 24),
+                        const SizedBox(height: 8),
+                        _buildImagePicker(
+                          'صورة الهوية الوطنية (الوجه الأمامي)',
+                          'nationalIdFront',
+                          _nationalIdImageFront,
+                          subtitle: 'صورة واضحة للوجه الأمامي للهوية',
+                        ),
+                        _buildImagePicker(
+                          'صورة الهوية الوطنية (الوجه الخلفي)',
+                          'nationalIdBack',
+                          _nationalIdImageBack,
+                          subtitle: 'صورة واضحة للوجه الخلفي للهوية',
+                        ),
+                        const SizedBox(height: 24),
+                        const SizedBox(height: 8),
+                        _buildImagePicker(
+                          'صورة اجازة السائق (الوجه الأمامي)',
+                          'drivingLicenseFront',
+                          _drivingLicenseImageFront,
+                          subtitle: 'صورة واضحة للوجه الأمامي للاجازة ',
+                        ),
+                        _buildImagePicker(
+                          'صورة اجازة السائق (الوجه الخلفي)',
+                          'drivingLicenseBack',
+                          _drivingLicenseImageBack,
+                          subtitle: 'صورة واضحة للوجه الخلفي للاجازة ',
+                        ),
+                        const SizedBox(height: 24),
+                        const Text(
+                          'بيانات المركبة',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 8),
+                                _buildImagePicker(
+                                  'صورة لوحة السيارة',
+                                  'vehicle',
+                                  _vehicleImage,
+                                  subtitle: 'صورة واضحة للسيارة من الخارج',
+                                ),
+                                const SizedBox(height: 16),
+                                const Text(
+                                  'ملكية المركبة',
                                   style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold),
                                 ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.green.shade50,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.green.shade200),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.info, color: Colors.green.shade700),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  'ملاحظة مهمة:',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.green),
+                                RadioListTile<bool>(
+                                  title: const Text('المركبة مملوكة لي'),
+                                  value: true,
+                                  groupValue: _isVehicleOwned,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _isVehicleOwned = value ?? true;
+                                    });
+                                  },
+                                ),
+                                RadioListTile<bool>(
+                                  title:
+                                      const Text('المركبة مستأجرة/غير مملوكة'),
+                                  subtitle: const Text('سيتطلب رفع المكاتبة'),
+                                  value: false,
+                                  groupValue: _isVehicleOwned,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _isVehicleOwned = value ?? true;
+                                    });
+                                  },
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              '• يجب إكمال جميع البيانات المطلوبة\n'
-                              '• سيتم مراجعة ملفك من قبل الإدارة خلال 24-48 ساعة\n'
-                              '• لن تتمكن من استقبال الطلبات حتى تتم الموافقة\n'
-                              '• يمكنك تحديث البيانات في أي وقت\n'
-                              '• جميع الصور يجب أن تكون واضحة وحديثة\n'
-                              '• المستندات يجب أن تكون صالحة وغير منتهية الصلاحية',
-                              style: TextStyle(color: Colors.green),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        _buildImagePicker(
+                          'صورة سنوية السيارة (الوجه الأمامي)',
+                          'vehicleRegFront',
+                          _vehicleRegistrationImageFront,
+                          subtitle: 'صورة واضحة للوجه الأمامي لسنوية السيارة',
+                        ),
+                        const SizedBox(height: 8),
+                        _buildImagePicker(
+                          'صورة سنوية السيارة (الوجه الخلفي)',
+                          'vehicleRegBack',
+                          _vehicleRegistrationImageBack,
+                          subtitle: 'صورة واضحة للوجه الخلفي لسنوية السيارة',
+                        ),
+                        const SizedBox(height: 8),
+                        if (!_isVehicleOwned) ...[
+                          _buildImagePicker(
+                            'صورة المكاتبة',
+                            'ownershipDocument',
+                            _ownershipDocumentImage,
+                            subtitle:
+                                'مكاتبة من مالك السيارة تسمح لك بالعمل عليها',
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _vehicleModelController,
+                          decoration: const InputDecoration(
+                            labelText: 'نوع السيارة',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.car_rental),
+                            hintText: 'مثال: تويوتا كورولا ',
+                          ),
+                          validator: (value) {
+                            if (value?.isEmpty ?? true) {
+                              return 'يرجى إدخال نوع السيارة';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _vehicleYearController,
+                          decoration: const InputDecoration(
+                            labelText: 'سنة الاصدار',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.car_rental),
+                            hintText: 'مثال:2020',
+                          ),
+                          keyboardType: TextInputType.phone,
+                          validator: (value) {
+                            if (value?.isEmpty ?? true) {
+                              return 'يرجى إدخال سنةأصدار السيارة';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _vehicleColorController,
+                          decoration: const InputDecoration(
+                            labelText: 'لون السيارة',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.color_lens),
+                            hintText: 'مثال: أبيض، أسود، رمادي',
+                          ),
+                          validator: (value) {
+                            if (value?.isEmpty ?? true) {
+                              return 'يرجى إدخال لون السيارة';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: context.isDarkTheme
+                                ? context.palette.surfaceVariant
+                                : context.palette.surfaceVariant,
+                            border: Border.all(
+                                color: context.isDarkTheme
+                                    ? Colors.white54
+                                    : context.palette.textPrimary,
+                                width: 2),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.08),
+                                blurRadius: 4,
+                                offset: const Offset(1, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: TextFormField(
+                                  controller: _vehicleNumberController,
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16),
+                                  decoration: InputDecoration(
+                                    labelText: 'أرقام اللوحة',
+                                    labelStyle: const TextStyle(fontSize: 13),
+                                    filled: true,
+                                    fillColor: context.isDarkTheme
+                                        ? context.palette.surfaceVariant
+                                        : context.palette.surfaceVariant,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide(
+                                          color: context.isDarkTheme
+                                              ? Colors.white38
+                                              : context.palette.textSecondary),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: const BorderSide(
+                                          color: Colors.blueAccent, width: 2),
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        vertical: 10, horizontal: 8),
+                                  ),
+                                  validator: (value) =>
+                                      value == null || value.isEmpty
+                                          ? 'أدخل الأرقام'
+                                          : null,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _vehicleLetterController,
+                                  maxLength: 1,
+                                  textAlign: TextAlign.center,
+                                  textCapitalization:
+                                      TextCapitalization.characters,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16),
+                                  decoration: InputDecoration(
+                                    labelText: 'حرف',
+                                    counterText: '',
+                                    filled: true,
+                                    fillColor: context.isDarkTheme
+                                        ? context.palette.surfaceVariant
+                                        : context.palette.surfaceVariant,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide(
+                                          color: context.isDarkTheme
+                                              ? Colors.white38
+                                              : context.palette.textSecondary),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: const BorderSide(
+                                          color: Colors.blueAccent, width: 2),
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        vertical: 10, horizontal: 8),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                flex: 3,
+                                child: TextFormField(
+                                  controller: _vehicleGovernorateController,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16),
+                                  decoration: InputDecoration(
+                                    labelText: 'المحافظة',
+                                    labelStyle: const TextStyle(fontSize: 13),
+                                    filled: true,
+                                    fillColor: context.isDarkTheme
+                                        ? context.palette.surfaceVariant
+                                        : context.palette.surfaceVariant,
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide(
+                                          color: context.isDarkTheme
+                                              ? Colors.white38
+                                              : context.palette.textSecondary),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: const BorderSide(
+                                          color: Colors.blueAccent, width: 2),
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        vertical: 10, horizontal: 8),
+                                  ),
+                                  validator: (value) =>
+                                      value == null || value.isEmpty
+                                          ? 'أدخل المحافظة'
+                                          : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.green.shade700,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: _isLoading ? null : _saveProfile,
+                            child: _isLoading
+                                ? const CircularProgressIndicator(
+                                    color: Colors.white)
+                                : const Text(
+                                    'حفظ البيانات',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: context.tintOf(Colors.green),
+                            borderRadius: BorderRadius.circular(8),
+                            border:
+                                Border.all(color: context.edgeOf(Colors.green)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.info,
+                                      color: context.accentOf(Colors.green)),
+                                  const SizedBox(width: 8),
+                                  const Text(
+                                    'ملاحظة مهمة:',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.green),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                '• يجب إكمال جميع البيانات المطلوبة\n'
+                                '• سيتم مراجعة ملفك من قبل الإدارة خلال 24-48 ساعة\n'
+                                '• لن تتمكن من استقبال الطلبات حتى تتم الموافقة\n'
+                                '• يمكنك تحديث البيانات في أي وقت\n'
+                                '• جميع الصور يجب أن تكون واضحة وحديثة\n'
+                                '• المستندات يجب أن تكون صالحة وغير منتهية الصلاحية',
+                                style: TextStyle(color: Colors.green),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+      ),
     );
   }
 

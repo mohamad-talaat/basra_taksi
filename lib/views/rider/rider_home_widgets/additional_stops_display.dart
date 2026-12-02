@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
 import 'package:basra_taksi/models/trip_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class AdditionalStopsDisplaySection extends StatelessWidget {
   final MyMapController mapController;
@@ -20,12 +21,12 @@ class AdditionalStopsDisplaySection extends StatelessWidget {
             Icon(Icons.add_location_alt,
                 color: Colors.orange.shade600, size: 18),
             const SizedBox(width: 8),
-            const Text(
+            Text(
               'وجهات إضافية',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                color: context.palette.textPrimary,
               ),
             ),
           ],
@@ -39,9 +40,9 @@ class AdditionalStopsDisplaySection extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.orange.shade50,
+                color: context.tintOf(Colors.orange),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange.shade200),
+                border: Border.all(color: context.edgeOf(Colors.orange)),
               ),
               child: Row(
                 children: [
@@ -79,9 +80,9 @@ class AdditionalStopsDisplaySection extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           stop.address,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: Colors.black87,
+                            color: context.palette.textPrimary,
                             fontWeight: FontWeight.w500,
                           ),
                           maxLines: 2,

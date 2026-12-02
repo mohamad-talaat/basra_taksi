@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
@@ -37,13 +38,35 @@ class MainActivity: FlutterActivity() {
     // notification tap).
     override fun onResume() {
         super.onResume()
+        MyFirebaseMessagingService.isAppForeground = true
         // stopRingtoneWithGrace (not stopRingtone) — guarantees the ringtone
         // was actually audible for a moment even when the app opens almost
         // instantly (see MyFirebaseMessagingService.MIN_RING_MS).
         MyFirebaseMessagingService.stopRingtoneWithGrace()
     }
 
-    override fun onNewIntent(intent: Intent) {
+    override fun onPause() {
+        MyFirebaseMessagingService.isAppForeground = false
+        super.onPause()
+    }
+
+    // Maps "Share" -> ACTION_SEND text/plain; re-shape into ACTION_VIEW so app_links picks it up.
+    private fun Intent.asSharedLinkOrSelf(): Intent {
+        if (action != Intent.ACTION_SEND || type != "text/plain") return this
+        val url = Regex("https?://\\S+").find(getStringExtra(Intent.EXTRA_TEXT) ?: return this)?.value ?: return this
+        return Intent(this).apply {
+            action = Intent.ACTION_VIEW
+            data = Uri.parse(url)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        intent = intent.asSharedLinkOrSelf()
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(newIntent: Intent) {
+        val intent = newIntent.asSharedLinkOrSelf()
         super.onNewIntent(intent)
         setIntent(intent)
 

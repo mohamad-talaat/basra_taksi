@@ -42,7 +42,9 @@ class _TripHistoryListState extends State<TripHistoryList> {
         all.where((t) => t.status == TripStatus.completed).toList();
     final cancelled =
         all.where((t) => t.status == TripStatus.cancelled).toList();
-    final money = completed.fold<double>(0, (s, t) => s + t.fare);
+    // Driver: net earnings (same rule as the wallet cards); rider: what was paid.
+    final money = completed.fold<double>(
+        0, (s, t) => s + (_isDriver ? (t.driverEarning ?? t.fare) : t.fare));
 
     final shown = _filter == 'completed'
         ? completed
@@ -52,7 +54,8 @@ class _TripHistoryListState extends State<TripHistoryList> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 28 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
         _banner(all.length, completed.length, money),
         const SizedBox(height: 16),
@@ -177,6 +180,44 @@ class TripHistoryCard extends StatelessWidget {
 
   bool get _isDriver => role == UserType.driver.name;
 
+  Widget _commissionRow(BuildContext context) {
+    final commission = trip.commission ?? 0;
+    Widget cell(String label, double value, Color c) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 11.5, color: context.palette.textSecondary)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text('${_money(value)} د.ع',
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w800, color: c)),
+            ),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: context.palette.surfaceVariant,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.palette.border),
+      ),
+      child: Row(children: [
+        cell('عمولة التطبيق', commission, const Color(0xFFEF4444)),
+        const SizedBox(width: 12),
+        Container(width: 1, height: 32, color: context.palette.border),
+        const SizedBox(width: 12),
+        cell('صافي أرباحك', trip.driverEarning ?? (trip.fare - commission),
+            const Color(0xFF10B981)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final color = _statusColor(trip.status);
@@ -261,6 +302,12 @@ class TripHistoryCard extends StatelessWidget {
                                   color: context.palette.textSecondary)),
                         ]),
                   ]),
+                  if (_isDriver &&
+                      trip.status == TripStatus.completed &&
+                      trip.commission != null) ...[
+                    const SizedBox(height: 12),
+                    _commissionRow(context),
+                  ],
                   const SizedBox(height: 14),
 
                   // info pills

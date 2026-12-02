@@ -35,6 +35,17 @@ var logger = Logger(
 );
 
 bool _fcmListenersRegistered = false;
+
+/// Startup guard: a non-critical init that never completes must not keep the
+/// app on the native splash forever. Other errors still propagate as before.
+Future<void> _safeInit(String name, Future<dynamic> task,
+    {int seconds = 10}) async {
+  try {
+    await task.timeout(Duration(seconds: seconds));
+  } on TimeoutException {
+    logger.w('[Init] $name timed out after ${seconds}s - continuing');
+  }
+}
 StreamSubscription<RemoteMessage>? _fcmOnMessageSub;
 StreamSubscription<RemoteMessage>? _fcmOnOpenedAppSub;
 
@@ -139,6 +150,7 @@ void main() async {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
     systemNavigationBarContrastEnforced: false,
   ));
 
@@ -146,7 +158,7 @@ void main() async {
 
   await Firebase.initializeApp();
   await GetStorage.init();
-  await initNotificationChannels();
+  await _safeInit('notification channels', initNotificationChannels());
 
   if (!_fcmListenersRegistered) {
     _fcmListenersRegistered = true;
@@ -192,8 +204,8 @@ void main() async {
     permanent: true,
   );
 
-  await FMTCObjectBoxBackend().initialise();
-  await WakelockPlus.enable();
+  await _safeInit('FMTC', FMTCObjectBoxBackend().initialise());
+  await _safeInit('wakelock', WakelockPlus.enable());
   logger.i('✅ Wakelock مفعّل');
 
   _registerServices();

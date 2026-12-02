@@ -40,6 +40,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
       final userDoc =
           await BackendAdapter.instance.collection('users').doc(user.id).get();
 
+      if (!mounted) return;
       if (userDoc.exists) {
         final additionalData =
             userDoc.data()?['additionalData'] as Map<String, dynamic>?;
@@ -61,9 +62,11 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
 
       await _checkExistingAppeal();
     } catch (e) {
-      setState(() {
-        isLoadingSuspensionData = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoadingSuspensionData = false;
+        });
+      }
       logger.w('خطأ في تحميل بيانات التعليق: $e');
     }
   }
@@ -79,6 +82,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
           .where('status', isEqualTo: 'pending')
           .get();
 
+      if (!mounted) return;
       setState(() {
         hasSubmittedAppeal = appealQuery.docs.isNotEmpty;
       });
@@ -152,6 +156,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
         'createdAt': FieldValue.serverTimestamp(),
       });
 
+      if (!mounted) return;
       setState(() {
         hasSubmittedAppeal = true;
         isSubmittingAppeal = false;
@@ -204,7 +209,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('حساب معلق'),
         backgroundColor: AppColors.dangerDark,
@@ -248,7 +253,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
                       'نأسف لإبلاغك بأنه تم تعليق حسابك مؤقتاً',
                       style: TextStyle(
                         fontSize: 16,
-                        color: Colors.grey.shade700,
+                        color: context.palette.textSecondary,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -257,7 +262,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.palette.surface,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
@@ -294,7 +299,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: context.palette.surface,
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
@@ -319,7 +324,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
                               'إذا كنت تعتقد أن التعليق غير عادل، يمكنك تقديم طلب مراجعة',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: Colors.grey.shade600,
+                                color: context.palette.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -332,7 +337,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide:
-                                      BorderSide(color: Colors.grey.shade300),
+                                      BorderSide(color: context.palette.border),
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
@@ -340,7 +345,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
                                       BorderSide(color: Colors.blue.shade400),
                                 ),
                                 filled: true,
-                                fillColor: Colors.grey.shade50,
+                                fillColor: context.palette.surfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -377,9 +382,9 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
+                          color: context.tintOf(Colors.blue),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.blue.shade200),
+                          border: Border.all(color: context.edgeOf(Colors.blue)),
                         ),
                         child: Column(
                           children: [
@@ -394,7 +399,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.blue.shade800,
+                                color: context.inkOf(Colors.blue, 800),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -446,7 +451,7 @@ class _AccountSuspendedViewState extends State<AccountSuspendedView> {
               label,
               style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade700,
+                color: context.palette.textSecondary,
               ),
             ),
           ),

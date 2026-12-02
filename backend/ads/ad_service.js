@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const fsp = require('fs').promises;
 const mongoose = require('mongoose');
 const G = require('../middleware/upload_guard');
-const { Ad, AD_LIFETIME_MS } = require('./ad_model');
+const { Ad, AD_LIFETIME_MS, parseAudience, audienceSpellings } = require('./ad_model');
 const { adImageFileName } = require('./ad_validation');
 
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
@@ -20,7 +20,7 @@ const toDto = (ad, nowMs = Date.now()) => ({
   id: ad._id,
   image_url: ad.image_url,
   link_url: ad.link_url || null,
-  target_audience: ad.target_audience || 'both',
+  target_audience: parseAudience(ad.target_audience) || 'both',
   created_at: ad.created_at,
   expires_at: ad.expires_at,
   remaining_seconds: Math.max(0, Math.floor((new Date(ad.expires_at).getTime() - nowMs) / 1000)),
@@ -94,29 +94,30 @@ function schedulePurgeOnRead() {
   purgeExpiredAds();
 }
 
-/** Active ads only (expires_at > now). Optionally filtered by audience ('rider' | 'driver'). */
+/**
+ * Active ads only (expires_at > now), oldest first.
+ * audience 'rider' | 'driver' -> that audience + 'both'; audience 'both' -> 'both' only;
+ * audience undefined -> every ad (admin listing only; the public route always passes an audience).
+ * Legacy spellings (e.g. 'all', 'drivers') and missing values are matched too.
+ */
 async function listActiveAds({ audience } = {}) {
   schedulePurgeOnRead();
   const nowMs = Date.now();
   const query = { expires_at: { $gt: new Date(nowMs) } };
 
-  if (audience === 'rider' || audience === 'driver') {
-    query.$or = [
-      { target_audience: audience },
-      { target_audience: 'both' },
+  if (audience === 'rider' || audience === 'driver' || audience === 'both') {
+    const bothOrUnset = [
+      { target_audience: { $in: audienceSpellings('both') } },
       { target_audience: { $exists: false } },
       { target_audience: null },
     ];
-  } else if (audience === 'both') {
-    query.$or = [
-      { target_audience: 'both' },
-      { target_audience: { $exists: false } },
-      { target_audience: null },
-    ];
+    query.$or = audience === 'both'
+      ? bothOrUnset
+      : [{ target_audience: { $in: audienceSpellings(audience) } }, ...bothOrUnset];
   }
 
   const ads = await Ad.find(query)
-    .sort({ created_at: -1 })
+    .sort({ created_at: 1, _id: 1 }) // oldest published first: the apps show ads in publish order
     .limit(MAX_ACTIVE_LISTED)
     .lean();
   return ads.map((ad) => toDto(ad, nowMs));

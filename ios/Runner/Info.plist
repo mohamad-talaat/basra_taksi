@@ -61,12 +61,6 @@
 		</dict>
 	</array>
 	
-	<!-- 🌐 Universal Links -->
-	<key>com.apple.developer.associated-domains</key>
-	<array>
-		<string>applinks:taksi-elbasra.app</string>
-	</array>
-	
 	<!-- 🔍 Query Schemes -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
@@ -86,10 +80,12 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
-		<string>fetch</string>
 		<string>remote-notification</string>
-		<string>processing</string>
 	</array>
+	
+	<!-- Export compliance: HTTPS/standard encryption only -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	
 	<!-- 📱 UI Settings -->
 	<key>LSRequiresIPhoneOS</key>

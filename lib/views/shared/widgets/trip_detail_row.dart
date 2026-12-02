@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 /// Compact tinted info row used inside the trip details panel.
 class TripDetailRow extends StatelessWidget {
@@ -31,7 +32,7 @@ class TripDetailRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+              style: TextStyle(fontSize: 13, color: context.palette.textSecondary),
             ),
           ),
           Text(

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/services/backend_service.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 mixin UnifiedAccountRestrictionMixin {
   Timer? _restrictionCheckTimer;
@@ -145,9 +146,9 @@ mixin UnifiedAccountRestrictionMixin {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: context.tintOf(Colors.red),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red.shade200),
+                    border: Border.all(color: context.edgeOf(Colors.red)),
                   ),
                   child: Column(
                     children: [
@@ -301,9 +302,9 @@ class _BanDialogWithTimerState extends State<_BanDialogWithTimer> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: context.tintOf(Colors.red),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.shade200),
+                  border: Border.all(color: context.edgeOf(Colors.red)),
                 ),
                 child: Column(
                   children: [
@@ -318,9 +319,9 @@ class _BanDialogWithTimerState extends State<_BanDialogWithTimer> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
+                  color: context.tintOf(Colors.orange),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange.shade200),
+                  border: Border.all(color: context.edgeOf(Colors.orange)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,

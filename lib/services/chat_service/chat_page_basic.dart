@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/services/chat_service/communication_service.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:basra_taksi/controllers/auth_controller.dart';
 
 import 'package:basra_taksi/models/chat_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 enum UserType { driver, rider }
 
@@ -71,8 +73,9 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     _chatService.loadMessages(chatId).then((_) {
+      if (!mounted) return;
       _messageSubscription = _chatService.messageStream.listen((newMsg) {
-        logger.w('🔔 Chat Page: رسالة جديدة ${newMsg.message}');
+        if (kDebugMode) logger.w('🔔 Chat Page: new message received');
         if (mounted) {
           setState(() {});
           // Scroll after the frame is fully rebuilt with the new message
@@ -218,22 +221,25 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: context.palette.surface,
               boxShadow: [
-                BoxShadow(
+                const BoxShadow(
                     color: Colors.black12, blurRadius: 4, offset: Offset(0, -2))
               ],
             ),
-            child: Row(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _msgController,
                     decoration: InputDecoration(
                       hintText: 'اكتب رسالتك...',
-                      fillColor: Colors.grey.shade100,
+                      fillColor: context.palette.surfaceVariant,
                       filled: true,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(25),
@@ -257,6 +263,8 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ],
             ),
+              ),
+            ),
           ),
         ],
       ),
@@ -279,7 +287,7 @@ class _ChatPageState extends State<ChatPage> {
               size: 64, color: color.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
           Text('ابدأ المحادثة الآن',
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
+              style: TextStyle(color: context.palette.textDisabled, fontSize: 16)),
         ],
       ),
     );
@@ -297,7 +305,7 @@ class _ChatPageState extends State<ChatPage> {
               maxWidth: MediaQuery.of(context).size.width * 0.75),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: isMe ? color : Colors.grey.shade200,
+            color: isMe ? color : context.palette.border,
             borderRadius: BorderRadiusDirectional.only(
               topStart: const Radius.circular(16),
               topEnd: const Radius.circular(16),
@@ -310,7 +318,7 @@ class _ChatPageState extends State<ChatPage> {
             children: [
               Text(msg.message,
                   style: TextStyle(
-                      color: isMe ? Colors.white : Colors.black87,
+                      color: isMe ? Colors.white : context.palette.textPrimary,
                       fontSize: 15)),
               const SizedBox(height: 4),
               Row(
@@ -319,7 +327,7 @@ class _ChatPageState extends State<ChatPage> {
                 children: [
                   Text(timeStr,
                       style: TextStyle(
-                          color: isMe ? Colors.white70 : Colors.black54,
+                          color: isMe ? Colors.white70 : context.palette.textSecondary,
                           fontSize: 10)),
                   if (isMe) ...[
                     const SizedBox(width: 4),
@@ -346,10 +354,10 @@ class _ChatPageState extends State<ChatPage> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-              color: Colors.grey.shade100,
+              color: context.palette.surfaceVariant,
               borderRadius: BorderRadius.circular(8)),
           child: Text(intl.DateFormat('dd/MM/yyyy').format(date),
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+              style: TextStyle(color: context.palette.textSecondary, fontSize: 11)),
         ),
       ),
     );

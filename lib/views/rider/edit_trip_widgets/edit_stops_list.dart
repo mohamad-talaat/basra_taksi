@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/models/trip_model.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class EditStopsList extends StatelessWidget {
   final RxList<AdditionalStop> additionalStops;
@@ -23,20 +24,20 @@ class EditStopsList extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.blue.shade50,
+            color: context.tintOf(Colors.blue),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.blue.shade200),
+            border: Border.all(color: context.edgeOf(Colors.blue)),
           ),
           child: Row(
             children: [
               Icon(Icons.info_outline, color: Colors.blue.shade700, size: 20),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'لا توجد نقاط توقف. اضغط "إضافة توقف" لإضافة نقطة جديدة',
+                  'لا توجد نقاط توقف. اضغط "إضافة وصول" لإضافة نقطة جديدة',
                   style: TextStyle(
                     fontSize: 13,
-                    color: Color.fromARGB(255, 2, 50, 90),
+                    color: context.palette.textPrimary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -51,10 +52,10 @@ class EditStopsList extends StatelessWidget {
         children: [
           Text(
             'نقاط الوصول (${additionalStops.length}/2)',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: Colors.black87,
+              color: context.palette.textPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -66,8 +67,7 @@ class EditStopsList extends StatelessWidget {
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
-                color:
-                    isEditingg ? Colors.green.shade100 : Colors.green.shade50,
+                color: context.tintOf(Colors.green),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isEditingg
@@ -103,9 +103,10 @@ class EditStopsList extends StatelessWidget {
                   stop.address,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
+                    color: context.palette.textPrimary,
                   ),
                 ),
                 trailing: Row(

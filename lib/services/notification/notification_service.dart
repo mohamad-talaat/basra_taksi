@@ -105,7 +105,7 @@ class NotificationService extends GetxService {
   void showInAppNotification({
     required String title,
     required String body,
-    Duration duration = const Duration(seconds: 4),
+    Duration duration = const Duration(milliseconds: 2500),
     VoidCallback? onTap,
     Color? backgroundColor,
     IconData icon = Icons.notifications_active,
@@ -133,6 +133,7 @@ class NotificationService extends GetxService {
           margin: const EdgeInsets.all(12),
           duration: duration,
           isDismissible: true,
+          dismissDirection: DismissDirection.horizontal,
           onTap: onTap != null ? (_) => onTap() : null,
         );
       } catch (e) {
@@ -216,6 +217,12 @@ class NotificationService extends GetxService {
     Map<String, dynamic>? data,
   }) async {
     if (!notifEnabled.value) return;
+
+    // Foreground: never raise a system notification; show the light banner.
+    if (isAppInForeground.value) {
+      showInAppNotification(title: title, body: body);
+      return;
+    }
 
     await _playSound('notification');
 

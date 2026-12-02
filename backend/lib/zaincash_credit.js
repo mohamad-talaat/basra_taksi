@@ -59,8 +59,10 @@ async function verifyAndCredit({ User, AdminAction, fetchTransaction, Transactio
     const remoteId = remote.id || remote._id;
     const remoteOrder = remote.orderid || remote.orderId;
     const expOrder = expected.newState.orderId;
+    // v2 inquiry may omit the amount: the session was created server-side with the expected amount, so only compare when reported
+    const remoteAmount = remote.amount === undefined || remote.amount === null ? null : toIqd(remote.amount);
     if ((remoteId && String(remoteId) !== txId) ||
-        toIqd(remote.amount) !== amount ||
+        (remoteAmount !== null && remoteAmount !== amount) ||
         (remoteOrder && expOrder && String(remoteOrder) !== String(expOrder))) {
         console.warn(`[ZAINCASH-VERIFY-MISMATCH] id=${txId} got=${remote.amount} expected=${amount}`);
         await AdminAction.create({

@@ -50,6 +50,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
     try {
       final res = await SharedRatingController.to.load(riderId);
       logger.w('[RiderRatings] riderId=$riderId total=${res['total']}');
+      if (!mounted) return;
       if (res['success'] == true) {
         setState(() {
           _average = (res['average'] as num?)?.toDouble() ?? 0;
@@ -68,6 +69,7 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
       }
     } catch (e) {
       logger.w('[RiderRatings] load failed: $e');
+      if (!mounted) return;
       setState(() {
         _loading = false;
         _error = 'تعذر تحميل التقييمات، تحقق من الاتصال بالإنترنت';
@@ -113,7 +115,8 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
         _buildSummaryCard(),
         const SizedBox(height: 20),
@@ -121,7 +124,8 @@ class _RiderRatingsScreenState extends State<RiderRatingsScreen> {
             style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: context.palette.textPrimary)),
+                color: context.palette.textPrimary 
+                )),
         const SizedBox(height: 10),
         _buildBreakdownCard(),
         const SizedBox(height: 20),

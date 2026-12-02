@@ -1,5 +1,6 @@
 ﻿import 'dart:async';
 import 'dart:convert';
+import 'package:basra_taksi/services/map_services/geocoding/basra_bounds.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:geolocator/geolocator.dart';
@@ -462,6 +463,7 @@ class LocationService extends GetxService {
                   name: result.displayName,
                   locality: 'البصرة',
                   country: 'العراق',
+                  startsFarther: result.startsFarther,
                 ))
             .toList();
       }
@@ -475,6 +477,7 @@ class LocationService extends GetxService {
       }
 
       results = results
+          .where((r) => BasraBounds.containsPoint(r.latLng))
           .where((r) =>
               !r.address.contains('+') ||
               !r.address.contains(RegExp(r'[A-Z0-9]{4}\+[A-Z0-9]{2,}')))
@@ -517,8 +520,8 @@ class LocationService extends GetxService {
           'addressdetails=1&'
           'limit=10&'
           'countrycodes=iq&'
-          'viewbox=47.5,30.0,48.5,31.0&'
-          'bounded=0&'
+          'viewbox=46.95,31.15,48.65,29.95&'
+          'bounded=1&'
           'accept-language=ar');
 
       final response = await http.get(
@@ -768,12 +771,16 @@ class LocationSearchResult {
   final String locality;
   final String country;
 
+  /// First row of the "farther results" group (the list shows a divider above it).
+  final bool startsFarther;
+
   LocationSearchResult({
     required this.latLng,
     required this.address,
     required this.name,
     required this.locality,
     required this.country,
+    this.startsFarther = false,
   });
 
   @override

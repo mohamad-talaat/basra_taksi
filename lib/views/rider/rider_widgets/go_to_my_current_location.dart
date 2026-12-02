@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
 import 'package:basra_taksi/services/unified_location_tracker.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class GoToMyLocationButton extends StatelessWidget {
   final VoidCallback? onPressed;
@@ -23,7 +24,7 @@ class GoToMyLocationButton extends StatelessWidget {
 
         return FloatingActionButton.small(
           heroTag: "location_fab",
-          backgroundColor: Colors.white,
+          backgroundColor: context.palette.surface,
           onPressed: () {
             if (currentLoc != null) {
               mapController.mapController.move(currentLoc, 16.0);
@@ -32,7 +33,7 @@ class GoToMyLocationButton extends StatelessWidget {
           },
           child: Icon(
             Icons.my_location,
-            color: currentLoc != null ? Colors.blue.shade700 : Colors.grey,
+            color: currentLoc != null ? Colors.blue.shade700 : context.palette.textSecondary,
           ),
         );
       }),

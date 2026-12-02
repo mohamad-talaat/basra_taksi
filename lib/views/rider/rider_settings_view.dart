@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/services/notification/notification_service.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class RiderSettingsView extends StatefulWidget {
   const RiderSettingsView({super.key});
@@ -21,6 +22,8 @@ class _RiderSettingsViewState extends State<RiderSettingsView> {
         title: const Text('الإعدادات'),
       ),
       body: ListView(
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.viewPaddingOf(context).bottom + 16),
         children: [
           _buildSection(
             'الإشعارات',
@@ -75,10 +78,10 @@ class _RiderSettingsViewState extends State<RiderSettingsView> {
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 onTap: () => Get.toNamed('/rider-about'),
               ),
-              const ListTile(
-                leading: Icon(Icons.verified, color: Colors.grey),
-                title: Text('الإصدار'),
-                subtitle: Text('1.0.0'),
+              ListTile(
+                leading: Icon(Icons.verified, color: context.palette.textSecondary),
+                title: const Text('الإصدار'),
+                subtitle: const Text('1.0.0'),
               ),
             ],
           ),
@@ -116,7 +119,7 @@ class _RiderSettingsViewState extends State<RiderSettingsView> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: Colors.grey[700],
+              color: context.palette.textSecondary,
             ),
           ),
         ),
@@ -128,11 +131,11 @@ class _RiderSettingsViewState extends State<RiderSettingsView> {
 
   Widget _buildDisabledTile(String title, IconData icon) {
     return ListTile(
-      leading: Icon(icon, color: Colors.grey[400]),
-      title: Text(title, style: TextStyle(color: Colors.grey[500])),
+      leading: Icon(icon, color: context.palette.textDisabled),
+      title: Text(title, style: TextStyle(color: context.palette.textDisabled)),
       trailing: Chip(
         label: const Text('قريباً', style: TextStyle(fontSize: 10)),
-        backgroundColor: Colors.grey[200],
+        backgroundColor: context.palette.border,
         padding: EdgeInsets.zero,
       ),
       enabled: false,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/controllers/trip_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class DestinationChangeAlert extends StatelessWidget {
   const DestinationChangeAlert({
@@ -29,7 +30,7 @@ class DestinationChangeAlert extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 400),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.palette.surface,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -65,7 +66,7 @@ class DestinationChangeAlert extends StatelessWidget {
                         Text(
                           "تم اجراء تعديل علي رحلتك",
                           style: TextStyle(
-                            color: Colors.orange.shade900,
+                            color: context.inkOf(Colors.orange, 900),
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
@@ -74,7 +75,7 @@ class DestinationChangeAlert extends StatelessWidget {
                         Text(
                           'قام الراكب بتعديل الرحلة',
                           style: TextStyle(
-                            color: Colors.grey.shade600,
+                            color: context.palette.textSecondary,
                             fontSize: 12,
                           ),
                         ),

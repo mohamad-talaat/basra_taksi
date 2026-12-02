@@ -13,6 +13,7 @@ import 'package:basra_taksi/core/theme/app_spacing.dart';
 import 'package:basra_taksi/core/theme/app_text.dart';
 import 'package:basra_taksi/widgets/app_card.dart';
 import 'package:basra_taksi/widgets/state_views.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class DriverPaymentConfirmationView extends StatefulWidget {
   const DriverPaymentConfirmationView({super.key});
@@ -261,7 +262,7 @@ class _DriverPaymentConfirmationViewState
         _applyRecoveredTrip(currentTrip);
         return;
       }
-    } catch (_) {}
+    } catch (err) { logSwallowed('driver_payment_confirmation_view._recoverTripOrRedirect', err); }
 
     _fetchTripAndRecover(tripId);
   }

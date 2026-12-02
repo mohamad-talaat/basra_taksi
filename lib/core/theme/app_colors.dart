@@ -168,3 +168,23 @@ extension AppPaletteContext on BuildContext {
             : AppPalette.light);
   }
 }
+
+/// Theme-aware helpers for pastel "status" cards (green / orange / blue ...).
+/// Light: the classic `shade50` card with `shade700` ink (unchanged look).
+/// Dark: a translucent tint over the dark surface with a light `shade200` ink,
+/// so default (light) text and the tinted ink both stay readable.
+extension AppTintContext on BuildContext {
+  bool get isDarkTheme => Theme.of(this).brightness == Brightness.dark;
+
+  Color tintOf(MaterialColor c) =>
+      isDarkTheme ? c.withValues(alpha: 0.16) : c.shade50;
+
+  Color accentOf(MaterialColor c) => isDarkTheme ? c.shade200 : c.shade700;
+
+  /// Strong ink (text/icon) over a pastel tint: shade[light] in light, shade200 in dark.
+  Color inkOf(MaterialColor c, [int light = 800]) =>
+      isDarkTheme ? c.shade200 : c[light]!;
+
+  Color edgeOf(MaterialColor c, {int light = 200}) =>
+      isDarkTheme ? c.withValues(alpha: 0.45) : c[light]!;
+}

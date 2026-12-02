@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 import 'package:basra_taksi/services/network_service.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class NoInternetOverlay extends StatefulWidget {
   final Widget child;
@@ -36,7 +37,7 @@ class _NoInternetOverlayState extends State<NoInternetOverlay> {
                 // Keep the widget always in the tree so AnimatedOpacity
                 // can smoothly transition — just hidden when online.
                 child: Material(
-                  color: Colors.white,
+                  color: context.palette.surface,
                   child: _buildNoInternetScreen(),
                 ),
               ),
@@ -70,24 +71,24 @@ class _NoInternetOverlayState extends State<NoInternetOverlay> {
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
+          Text(
             'أوه! انقطع الاتصال',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF1A1A2E),
+              color: context.palette.textPrimary,
               fontFamily: 'Cairo',
             ),
           ),
           const SizedBox(height: 12),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 45),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 45),
             child: Text(
               'تأكد من تفعيل بيانات الهاتف وصلاحية الرصيد أو الاتصال بشبكة واي فاي نشطة لمتابعة رحلتك.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 15,
-                color: Colors.grey,
+                color: context.palette.textSecondary,
                 height: 1.6,
                 fontFamily: 'Cairo',
               ),
@@ -137,10 +138,10 @@ class _NoInternetOverlayState extends State<NoInternetOverlay> {
                 Icon(Icons.auto_awesome_rounded,
                     size: 16, color: Colors.orange.shade700),
                 const SizedBox(width: 8),
-                const Text(
+                Text(
                   'سنعود للعمل تلقائياً فور توفر الشبكة',
                   style: TextStyle(
-                    color: Colors.grey,
+                    color: context.palette.textSecondary,
                     fontSize: 13,
                     fontFamily: 'Cairo',
                   ),

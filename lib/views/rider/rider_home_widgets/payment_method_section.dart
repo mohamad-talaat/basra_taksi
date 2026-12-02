@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class PaymentMethodSection extends StatelessWidget {
   final RxString paymentMethod;
@@ -16,20 +17,20 @@ class PaymentMethodSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'طريقة الدفع',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: context.palette.textPrimary,
           ),
         ),
         const SizedBox(height: 2),
         Container(
           decoration: BoxDecoration(
-            color: Colors.grey.shade50,
+            color: context.palette.surfaceVariant,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade200),
+            border: Border.all(color: context.palette.border),
           ),
           child: Obx(() => Row(
                 children: [
@@ -55,7 +56,7 @@ class PaymentMethodSection extends StatelessWidget {
                               size: 16,
                               color: paymentMethod.value == 'cash'
                                   ? Colors.white
-                                  : Colors.grey.shade600,
+                                  : context.palette.textSecondary,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -63,7 +64,7 @@ class PaymentMethodSection extends StatelessWidget {
                               style: TextStyle(
                                 color: paymentMethod.value == 'cash'
                                     ? Colors.white
-                                    : Colors.grey.shade600,
+                                    : context.palette.textSecondary,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13,
                               ),
@@ -95,7 +96,7 @@ class PaymentMethodSection extends StatelessWidget {
                               size: 16,
                               color: paymentMethod.value == 'app'
                                   ? Colors.white
-                                  : Colors.grey.shade600,
+                                  : context.palette.textSecondary,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -103,7 +104,7 @@ class PaymentMethodSection extends StatelessWidget {
                               style: TextStyle(
                                 color: paymentMethod.value == 'app'
                                     ? Colors.white
-                                    : Colors.grey.shade600,
+                                    : context.palette.textSecondary,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13,
                               ),

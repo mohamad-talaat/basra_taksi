@@ -50,6 +50,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         private const val MIN_RING_MS = 1800L
         @Volatile private var ringStartedAt: Long = 0L
 
+        // true only while MainActivity is resumed (app visible & interactive).
+        // Used to skip the native heads-up/accept-decline notification: in the
+        // foreground, Flutter shows a light in-app banner instead.
+        @Volatile var isAppForeground: Boolean = false
+
         fun stopRingtone() {
             try {
                 stopRunnable?.let { stopHandler.removeCallbacks(it) }
@@ -114,6 +119,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         // new_trip_request (see main.dart) so we don't reintroduce the old
         // double-notification bug — everything else (chat, trip_updates,
         // trip_cancelled) still goes through Flutter exactly as before.
+        if (isTripRequest && isAppForeground) {
+            Log.d(TAG, "[Native] app in foreground -> skipping system notification, Flutter shows in-app banner")
+            return
+        }
+
         if (isTripRequest) {
             val offOrLocked = TripNotificationBuilder.isScreenOffOrLocked(this)
             if (offOrLocked) wakeScreen()

@@ -21,6 +21,7 @@ const ctx = { ...deps, ...helpers, rootDir: __dirname, app, server, security, io
   './routes/user_routes',
   './routes/driver_routes',
   './routes/trip_location_routes',
+  './routes/trip_share_routes',
   './routes/trip_chat_mounts',
   './routes/driver_pending_routes',
   './routes/transaction_voucher_routes',

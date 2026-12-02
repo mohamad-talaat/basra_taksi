@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:basra_taksi/core/theme/app_colors.dart';
+
 /// Shared by the rider and driver rating screens.
 /// Most-chosen tags as chips + comment list filtered by tag (local) and by stars (`starFilter`, owned by
 /// SharedRatingController and set by tapping a star row on the screen).
@@ -72,7 +74,7 @@ class _RatingTagsSectionState extends State<RatingTagsSection> {
               style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade800)),
+                  color: context.palette.textPrimary)),
           const SizedBox(height: 12),
           Wrap(
               spacing: 10,
@@ -92,15 +94,15 @@ class _RatingTagsSectionState extends State<RatingTagsSection> {
                   style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey.shade800)),
+                      color: context.palette.textPrimary)),
               const Spacer(),
               if (_hasFilter)
                 ActionChip(
                   avatar: const Icon(Icons.close_rounded, size: 16),
                   label: const Text('مسح الفلتر'),
                   labelStyle: const TextStyle(fontSize: 12),
-                  backgroundColor: Colors.red.shade50,
-                  side: BorderSide(color: Colors.red.shade200),
+                  backgroundColor: context.tintOf(Colors.red),
+                  side: BorderSide(color: context.edgeOf(Colors.red)),
                   onPressed: _clearAll,
                 ),
             ],
@@ -121,7 +123,7 @@ class _RatingTagsSectionState extends State<RatingTagsSection> {
               child: Center(
                 child: Text('لا توجد تعليقات مطابقة',
                     style:
-                        TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+                        TextStyle(color: context.palette.textDisabled, fontSize: 13)),
               ),
             )
           else
@@ -134,8 +136,8 @@ class _RatingTagsSectionState extends State<RatingTagsSection> {
   Widget _activeChip(String text, VoidCallback onRemove) => InputChip(
         label: Text(text, style: const TextStyle(fontSize: 12)),
         onDeleted: onRemove,
-        deleteIconColor: Colors.grey.shade600,
-        backgroundColor: Colors.blue.shade50,
+        deleteIconColor: context.palette.textSecondary,
+        backgroundColor: context.tintOf(Colors.blue),
         side: BorderSide(color: Colors.blue.shade100),
       );
 
@@ -152,7 +154,7 @@ class _RatingTagsSectionState extends State<RatingTagsSection> {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? color.withOpacity(0.14) : Colors.white,
+          color: selected ? color.withOpacity(0.14) : const Color.fromARGB(255, 214, 204, 4),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: color, width: selected ? 2 : 1.3),
         ),
@@ -161,7 +163,7 @@ class _RatingTagsSectionState extends State<RatingTagsSection> {
               style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                  color: Colors.grey.shade900)),
+                  color: context.palette.textPrimary)),
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -190,7 +192,7 @@ class _RatingTagsSectionState extends State<RatingTagsSection> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
@@ -209,11 +211,11 @@ class _RatingTagsSectionState extends State<RatingTagsSection> {
                     size: 16,
                     color: i < stars
                         ? Colors.amber.shade500
-                        : Colors.grey.shade300)),
+                        : context.palette.border)),
             const Spacer(),
             if (d != null)
               Text('${d.day}/${d.month}/${d.year}',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                  style: TextStyle(fontSize: 11, color: context.palette.textDisabled)),
           ]),
           if (tags.isNotEmpty) ...[
             const SizedBox(height: 8),

@@ -8,6 +8,7 @@ import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
 import 'package:basra_taksi/services/socket_location_service.dart';
 import 'package:timeago/timeago.dart' as timeago;
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class RiderNotificationsView extends StatefulWidget {
   const RiderNotificationsView({super.key});
@@ -119,14 +120,14 @@ class _RiderNotificationsViewState extends State<RiderNotificationsView> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.notifications_off,
-                    size: 80, color: Colors.grey[400]),
+                    size: 80, color: context.palette.textDisabled),
                 const SizedBox(height: 16),
                 const Text('الإشعارات متوقفة 🔕',
                     style:
                         TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 8),
                 Text('قم بتفعيل الإشعارات من الإعدادات',
-                    style: TextStyle(color: Colors.grey[600])),
+                    style: TextStyle(color: context.palette.textSecondary)),
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
                   onPressed: () => Get.toNamed(AppRoutes.RIDER_SETTINGS),
@@ -153,20 +154,21 @@ class _RiderNotificationsViewState extends State<RiderNotificationsView> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.notifications_none,
-                          size: 80, color: Colors.grey[400]),
+                          size: 80, color: context.palette.textDisabled),
                       const SizedBox(height: 16),
                       const Text('لا توجد إشعارات',
                           style: TextStyle(
                               fontSize: 18, fontWeight: FontWeight.w500)),
                       const SizedBox(height: 8),
                       Text('ستظهر إشعاراتك هنا',
-                          style: TextStyle(color: Colors.grey[600])),
+                          style: TextStyle(color: context.palette.textSecondary)),
                     ],
                   ),
                 );
               }
               return ListView.separated(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: EdgeInsets.only(
+                    top: 8, bottom: 8 + MediaQuery.viewPaddingOf(context).bottom),
                 itemCount: notifications.length,
                 separatorBuilder: (_, __) =>
                     const Divider(height: 1, indent: 72),
@@ -297,7 +299,7 @@ class _NotificationTile extends StatelessWidget {
               timestamp != null
                   ? timeago.format(timestamp.toDate(), locale: 'ar')
                   : 'توقيت غير محدد',
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              style: TextStyle(fontSize: 12, color: context.palette.textSecondary),
             ),
           ],
         ),

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/controllers/trip_controller.dart';
@@ -178,7 +178,7 @@ class _TripRatingViewState extends State<TripRatingView> {
           if (hasDiscount) ...[
             _infoRow('السعر الأصلي:', '${trip.fare.toStringAsFixed(0)} د.ع',
                 valueStyle: TextStyle(
-                    color: Colors.grey.shade500,
+                    color: context.palette.textDisabled,
                     fontSize: 14,
                     decoration: TextDecoration.lineThrough)),
             const SizedBox(height: 8),
@@ -376,7 +376,7 @@ class _TripRatingViewState extends State<TripRatingView> {
           onPressed: rating == 0 || isSubmitting ? null : _submitRating,
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.orange.shade700,
-            disabledBackgroundColor: Colors.grey.shade400,
+            disabledBackgroundColor: context.palette.textDisabled,
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

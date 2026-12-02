@@ -24,7 +24,7 @@ class MapApiConfiguration {
               ?.map((e) => e.toString())
               .where((e) => e.isNotEmpty)
               .toList() ??
-          ['93xnqwSvFL5bjYVx8oL2'], 
+          <String>[], 
       
       mapTilerUrl: json['mapTilerUrl'] ?? 'https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png',
       osmUrl: json['osmUrl'] ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -36,7 +36,7 @@ class MapApiConfiguration {
 
   factory MapApiConfiguration.defaultConfig() {
     return MapApiConfiguration(
-      apiKeys: ['93xnqwSvFL5bjYVx8oL2'],
+      apiKeys: <String>[],
       mapTilerUrl: 'https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png',
       osmUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       maxFailsBeforeSwitch: 3,

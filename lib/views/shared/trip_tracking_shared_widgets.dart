@@ -20,6 +20,7 @@ import 'package:basra_taksi/utils/ui/province_helper.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:basra_taksi/services/notification/notification_service.dart';
+import 'package:basra_taksi/services/backend_service.dart';
 import 'package:basra_taksi/services/unified_location_tracker.dart';
 import 'package:basra_taksi/views/common/chat_badge_button.dart';
 import 'package:basra_taksi/views/shared/widgets/rush_fare_indicator.dart';
@@ -173,6 +174,7 @@ class TripTrackingSharedWidgets {
   }
 
   static void _showDestinationOptions(TripModel trip, NavigationApp app) {
+    final context = Get.context!;
     Get.bottomSheet(
       SafeArea(
         child: _SheetShell(
@@ -194,7 +196,7 @@ class TripTrackingSharedWidgets {
                   trip.pickupLocation.address,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: context.palette.textSecondary),
                 ),
                 onTap: () {
                   Get.back();
@@ -213,7 +215,7 @@ class TripTrackingSharedWidgets {
                   trip.destinationLocation.address,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: context.palette.textSecondary),
                 ),
                 onTap: () {
                   Get.back();
@@ -294,7 +296,7 @@ class TripTrackingSharedWidgets {
           leading:
               Icon(Icons.directions_car_filled, color: Colors.blue.shade700),
           title: const Text(
-            'معلومات السيارة',
+            'معلومات السيارة',   
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
           childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
@@ -302,14 +304,12 @@ class TripTrackingSharedWidgets {
             Column(
               children: [
                 const SizedBox(height: 4),
-                buildInfoRow(
-                  icon: Icons.directions_car,
+                buildInfoRow(context: context, icon: Icons.directions_car,
                   label: 'نوع السيارة',
                   value: driver?.vehicleModel ?? 'غير محدد',
                 ),
                 const SizedBox(height: 8),
-                buildInfoRow(
-                  icon: Icons.palette,
+                buildInfoRow(context: context, icon: Icons.palette,
                   label: 'اللون',
                   value: driver?.vehicleColor ?? 'غير محدد',
                 ),
@@ -322,11 +322,10 @@ class TripTrackingSharedWidgets {
                     Text(
                       'رقم اللوحة:',
                       style:
-                          TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                          TextStyle(color: context.palette.textSecondary, fontSize: 13),
                     ),
                     const Spacer(),
-                    buildVehiclePlate(
-                      (driver!.plateNumber != null &&
+                    buildVehiclePlate(context, (driver!.plateNumber != null &&
                               driver.plateNumber!.isNotEmpty)
                           ? driver.plateNumber!
                           : (driver.provinceCode ?? ''),
@@ -345,7 +344,7 @@ class TripTrackingSharedWidgets {
     );
   }
 
-  static Widget _buildCompactVehicleInfo(UserModel driver) {
+  static Widget _buildCompactVehicleInfo(BuildContext context, UserModel driver) {
     final plateDigits =
         (driver.plateNumber != null && driver.plateNumber!.isNotEmpty)
             ? driver.plateNumber!
@@ -373,8 +372,7 @@ class TripTrackingSharedWidgets {
                 const SizedBox(height: 4),
                 const SizedBox(height: 4),
                 if (plateDigits.isNotEmpty)
-                  buildVehiclePlate(
-                    plateDigits,
+                  buildVehiclePlate(context, plateDigits,
                     driver.provinceName ?? "",
                     letter: plateChar,
                     provinceCode: driver.provinceCode,
@@ -387,10 +385,11 @@ class TripTrackingSharedWidgets {
     );
   }
 
-  static Widget buildVehiclePlate(String plateNumber, String provinceName,
+  static Widget buildVehiclePlate(BuildContext context, String plateNumber, String provinceName,
       {String? letter, String? provinceCode}) {
     return Container(
       decoration: BoxDecoration(
+        // Real-plate look: always white with black text/border (light & dark mode).
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Colors.black, width: 2),
@@ -674,14 +673,14 @@ class TripTrackingSharedWidgets {
     );
   }
 
-  Widget buildExpandableDetails({
+  Widget buildExpandableDetails({required BuildContext context, 
     required TripModel trip,
     required ValueNotifier<bool> isExpandedNotifier,
     bool showTripPaths = false,
     bool isDriver = false,
   }) {
     return Theme(
-      data: ThemeData().copyWith(dividerColor: Colors.transparent),
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(top: 8),
@@ -736,7 +735,7 @@ class TripTrackingSharedWidgets {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Colors.green.shade50, Colors.blue.shade50],
+                    colors: [context.tintOf(Colors.green), context.tintOf(Colors.blue)],
                     begin: AlignmentDirectional.centerStart,
                     end: AlignmentDirectional.centerEnd,
                   ),
@@ -753,7 +752,7 @@ class TripTrackingSharedWidgets {
                       Text(
                         'كود خصم: ${trip.discountCode ?? ""}',
                         style: TextStyle(
-                            fontSize: 11, color: Colors.grey.shade700),
+                            fontSize: 11, color: context.palette.textSecondary),
                       ),
                     ]),
                     const SizedBox(height: 6),
@@ -762,12 +761,12 @@ class TripTrackingSharedWidgets {
                       children: [
                         Text('الأجرة الكلية:',
                             style: TextStyle(
-                                fontSize: 12, color: Colors.grey.shade600)),
+                                fontSize: 12, color: context.palette.textSecondary)),
                         Text(
                           '$origRounded د.ع',
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey.shade500,
+                            color: context.palette.textDisabled,
                             decoration: TextDecoration.lineThrough,
                             decorationColor: Colors.red.shade400,
                             decorationThickness: 2,
@@ -786,14 +785,14 @@ class TripTrackingSharedWidgets {
                           Text('تحصيل نقدي من الراكب:',
                               style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.orange.shade800,
+                                  color: context.inkOf(Colors.orange, 800),
                                   fontWeight: FontWeight.w600)),
                         ]),
                         Text('$cashRounded د.ع',
                             style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.orange.shade800)),
+                                color: context.inkOf(Colors.orange, 800))),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -840,7 +839,7 @@ class TripTrackingSharedWidgets {
                     child: Text(
                       'خصم',
                       style:
-                          TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                          TextStyle(fontSize: 13, color: context.palette.textSecondary),
                     ),
                   ),
                   Text(
@@ -876,13 +875,13 @@ class TripTrackingSharedWidgets {
             ),
           ],
           const SizedBox(height: 10),
-          buildTripPathsDetails(trip),
+          buildTripPathsDetails(context, trip),
         ],
       ),
     );
   }
 
-  static Widget buildUserInfoSection({
+  static Widget buildUserInfoSection({required BuildContext context, 
     required UserModel? user,
     required String userType,
     required TripModel trip,
@@ -917,7 +916,7 @@ class TripTrackingSharedWidgets {
                       user!.phone,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade600,
+                        color: context.palette.textSecondary,
                       ),
                     ),
                 ],
@@ -939,13 +938,13 @@ class TripTrackingSharedWidgets {
         ),
         if (userType == UserType.driver.name && user != null) ...[
           const SizedBox(height: 12),
-          _buildCompactVehicleInfo(user),
+          _buildCompactVehicleInfo(context, user),
         ],
       ],
     );
   }
 
-  static Widget buildInfoRow({
+  static Widget buildInfoRow({required BuildContext context, 
     required IconData icon,
     required String label,
     required String value,
@@ -957,7 +956,7 @@ class TripTrackingSharedWidgets {
         const SizedBox(width: 8),
         Text(
           '$label: ',
-          style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+          style: TextStyle(color: context.palette.textSecondary, fontSize: 13),
         ),
         Expanded(
           child: Text(
@@ -965,7 +964,7 @@ class TripTrackingSharedWidgets {
             style: TextStyle(
               fontWeight: isHighlighted ? FontWeight.bold : FontWeight.normal,
               fontSize: isHighlighted ? 15 : 14,
-              color: isHighlighted ? Colors.blue.shade800 : null,
+              color: isHighlighted ? context.inkOf(Colors.blue, 800) : null,
             ),
           ),
         ),
@@ -1041,12 +1040,12 @@ class TripTrackingSharedWidgets {
     );
   }
 
-  static Widget buildTripPathsDetails(TripModel trip) {
+  static Widget buildTripPathsDetails(BuildContext context, TripModel trip) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 0),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color.fromARGB(255, 248, 237, 154),
+        color: const Color.fromARGB(255, 184, 164, 13),
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
@@ -1055,7 +1054,7 @@ class TripTrackingSharedWidgets {
             offset: const Offset(0, 3),
           ),
         ],
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1068,7 +1067,7 @@ class TripTrackingSharedWidgets {
               Expanded(
                 child: Text(
                   'انطلاق: ${trip.pickupLocation.address}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade800),
+                  style: TextStyle(fontSize: 12, color: context.palette.textPrimary),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1084,7 +1083,7 @@ class TripTrackingSharedWidgets {
               Expanded(
                 child: Text(
                   'وصول: ${trip.destinationLocation.address}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade800),
+                  style: TextStyle(fontSize: 12, color: context.palette.textPrimary),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1105,7 +1104,7 @@ class TripTrackingSharedWidgets {
                         child: Text(
                           'وصول ${stop.stopNumber}: ${stop.address}',
                           style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade800),
+                              fontSize: 12, color: context.palette.textPrimary),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1148,9 +1147,10 @@ class TripTrackingSharedWidgets {
     }
 
     Get.bottomSheet(
-      _SheetShell(
-        padding: const EdgeInsets.all(16),
-        child: Wrap(
+      SafeArea(
+        child: _SheetShell(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
           children: [
             ListTile(
               leading: const Icon(Icons.phone, color: Colors.blue),
@@ -1170,6 +1170,7 @@ class TripTrackingSharedWidgets {
               },
             ),
           ],
+        ),
         ),
       ),
     );
@@ -1312,6 +1313,22 @@ class TripTrackingSharedWidgets {
         barrierDismissible: false,
       );
 
+      // Preferred: a live-tracking link (anyone can follow the car on a map). Falls back to the map image.
+      final link = await BackendService().createTripShareLink(trip.id);
+      if (link != null) {
+        Get.back();
+        try {
+          await Share.share(_buildShareMessage(trip, link: link));
+        } catch (e) {
+          logger.e('❌ فشل مشاركة رابط الرحلة: $e');
+          Get.snackbar('خطأ', 'حدث خطأ أثناء مشاركة الرحلة',
+              backgroundColor: Colors.red, colorText: Colors.white);
+        }
+        return;
+      }
+
+      final prevCenter = mapController.camera.center;
+      final prevZoom = mapController.camera.zoom;
       await _fitMapBounds(trip, mapController);
 
       await Future.delayed(const Duration(milliseconds: 200));
@@ -1325,8 +1342,9 @@ class TripTrackingSharedWidgets {
       }
 
       final imageBytes = await screenshotController.capture(
-        delay: const Duration(milliseconds: 300),
+        delay: const Duration(milliseconds: 900),
       );
+      mapController.move(prevCenter, prevZoom);
 
       Get.back();
 
@@ -1345,23 +1363,7 @@ class TripTrackingSharedWidgets {
       final imageFile = File(imagePath);
       await imageFile.writeAsBytes(imageBytes);
 
-      final vehicleInfo = trip.driver != null
-          ? '\nالسيارة: ${trip.driver!.vehicleModel ?? ""} ${trip.driver!.vehicleColor ?? ""}'
-              '\nاللوحة: ${trip.driver!.plateNumber ?? ""} ${trip.driver!.plateLetter ?? ""} ${trip.driver!.provinceName ?? ""}'
-          : '';
-
-      final message = '''
-🚖 رحلة تاكسي البصرة
-
-من: ${trip.pickupLocation.address}
-إلى: ${trip.destinationLocation.address}
-
-السائق: ${trip.driver?.name ?? 'غير متوفر'}
-الهاتف: ${trip.driver?.phone ?? 'غير متوفر'}$vehicleInfo
-التكلفة: ${trip.fare.toStringAsFixed(0)} د.ع
-
-رقم الرحلة: #${trip.id}
-''';
+      final message = _buildShareMessage(trip);
 
       await Share.shareXFiles([XFile(imageFile.path)], text: message);
 
@@ -1378,13 +1380,47 @@ class TripTrackingSharedWidgets {
     }
   }
 
+  static String _buildShareMessage(TripModel trip, {String? link}) {
+    final d = trip.driver;
+    final vehicleInfo = d != null
+        ? '\nالسيارة: ${d.vehicleModel ?? ""} ${d.vehicleColor ?? ""}'
+            '\nاللوحة: ${d.plateNumber ?? ""} ${d.plateLetter ?? ""} ${d.provinceName ?? ""}'
+        : '';
+
+    // The live link page shows route + car position only, so the driver's phone is not put in the text.
+    if (link != null) {
+      return '🚖 تابع رحلتي مباشرة على الخريطة:\n$link\n\n'
+          'من: ${trip.pickupLocation.address}\n'
+          'إلى: ${trip.destinationLocation.address}\n\n'
+          'السائق: ${d?.name ?? 'غير متوفر'}$vehicleInfo';
+    }
+
+    return '''
+🚖 رحلة تاكسي البصرة
+
+من: ${trip.pickupLocation.address}
+إلى: ${trip.destinationLocation.address}
+
+السائق: ${d?.name ?? 'غير متوفر'}
+الهاتف: ${d?.phone ?? 'غير متوفر'}$vehicleInfo
+التكلفة: ${trip.fare.toStringAsFixed(0)} د.ع
+
+رقم الرحلة: #${trip.id}
+''';
+  }
+
   static Future<void> _fitMapBounds(
       TripModel trip, MapController mapController) async {
+    final liveDriver = Get.isRegistered<MyMapController>()
+        ? Get.find<MyMapController>().driverLocation.value
+        : null;
     final points = [
       trip.pickupLocation.latLng,
       trip.destinationLocation.latLng,
       ...trip.additionalStops.map((s) => s.location),
-      if (trip.driver?.currentLatitude != null &&
+      if (liveDriver != null)
+        liveDriver
+      else if (trip.driver?.currentLatitude != null &&
           trip.driver?.currentLongitude != null)
         LatLng(trip.driver!.currentLatitude!, trip.driver!.currentLongitude!),
     ];
@@ -1411,9 +1447,11 @@ class TripTrackingSharedWidgets {
       LatLng(maxLat + latPadding, maxLng + lngPadding),
     );
 
+    // Only the map is captured (no bottom panel / buttons), so plain symmetric padding keeps every pin inside the image.
     final camera = CameraFit.bounds(
       bounds: bounds,
-      padding: const EdgeInsets.all(80),
+      padding: const EdgeInsets.fromLTRB(70, 110, 70, 110),
+      maxZoom: 16,
     );
 
     mapController.fitCamera(camera);

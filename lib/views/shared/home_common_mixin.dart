@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/controllers/trip_controller.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 mixin HomeCommonMixin {
   final RxBool isAccountSuspended = false.obs;
@@ -186,9 +187,9 @@ mixin HomeCommonMixin {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: context.tintOf(Colors.red),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.shade200),
+                  border: Border.all(color: context.edgeOf(Colors.red)),
                 ),
                 child: Text(
                   reason,
@@ -200,9 +201,9 @@ mixin HomeCommonMixin {
               Text(
                 additionalInfo,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
-                  color: Colors.black54,
+                  color: context.palette.textSecondary,
                   height: 1.5,
                 ),
               ),
@@ -382,9 +383,9 @@ class _BanDialogWithTimerState extends State<_BanDialogWithTimer> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: context.tintOf(Colors.red),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.shade200),
+                  border: Border.all(color: context.edgeOf(Colors.red)),
                 ),
                 child: Text(
                   widget.banReason,
@@ -396,9 +397,9 @@ class _BanDialogWithTimerState extends State<_BanDialogWithTimer> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
+                  color: context.tintOf(Colors.orange),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange.shade200),
+                  border: Border.all(color: context.edgeOf(Colors.orange)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -429,11 +430,11 @@ class _BanDialogWithTimerState extends State<_BanDialogWithTimer> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'لا يمكنك إنشاء رحلات جديدة حالياً.\nسيتم رفع الحظر تلقائياً بعد انتهاء المدة.',
                 textAlign: TextAlign.center,
                 style:
-                    TextStyle(fontSize: 14, color: Colors.black54, height: 1.5),
+                    TextStyle(fontSize: 14, color: context.palette.textSecondary, height: 1.5),
               ),
             ],
           ),

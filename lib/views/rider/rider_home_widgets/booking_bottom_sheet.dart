@@ -9,6 +9,7 @@ import 'package:basra_taksi/views/rider/rider_home_widgets/book_trip_button.dart
 import 'package:basra_taksi/views/rider/rider_home_widgets/collapsible_trip_options.dart';
 import 'package:basra_taksi/views/rider/rider_home_widgets/enhanced_header_section.dart';
 import 'package:basra_taksi/views/rider/rider_home_widgets/location_input_section.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class BookingBottomSheet extends StatelessWidget {
   final MyMapController mapController;
@@ -60,7 +61,7 @@ class BookingBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         boxShadow: [
           BoxShadow(
@@ -80,7 +81,7 @@ class BookingBottomSheet extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: context.palette.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

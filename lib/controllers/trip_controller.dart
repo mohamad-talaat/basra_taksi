@@ -20,6 +20,7 @@ import '../repositories/trip_repository.dart';
 import '../routes/app_routes.dart';
 import '../utils/ui/unified_toast.dart';
 import '../main.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class TripController extends GetxController with TripLifecycleMixin {
   static TripController get to => Get.find();
@@ -263,7 +264,7 @@ class TripController extends GetxController with TripLifecycleMixin {
                 return;
               }
             }
-          } catch (_) {}
+          } catch (err) { logSwallowed('trip_controller.checkActiveTrip', err); }
           _storage.remove('lastActiveRiderTripId');
         }
       }
@@ -425,6 +426,7 @@ class TripController extends GetxController with TripLifecycleMixin {
     int? newWaitingTime,
     double? estimatedFare,      
     double? estimatedDistance,  
+    double? mainDistanceKm,
   }) async {
     try {
       final trip = currentTrip.value;
@@ -453,7 +455,7 @@ class TripController extends GetxController with TripLifecycleMixin {
       }
 
       
-      if (fare < trip.fare) fare = trip.fare;
+            // Fare may go down (stop / waiting removed): the server is the fare authority.
 
       final durationMinutes = LocationService.to.estimateDuration(distanceKm);
 
@@ -465,6 +467,7 @@ class TripController extends GetxController with TripLifecycleMixin {
         estimatedDistance: distanceKm,
         estimatedDuration: durationMinutes,
         newWaitingTime:    newWaitingTime,
+        mainDistanceKm:    mainDistanceKm,
       );
 
       if (result != null && result['success'] == true) {

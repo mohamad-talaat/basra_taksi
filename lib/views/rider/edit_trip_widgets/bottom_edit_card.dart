@@ -4,6 +4,7 @@ import 'package:basra_taksi/models/trip_model.dart';
 import 'package:basra_taksi/views/rider/edit_trip_widgets/edit_mode_buttons.dart';
 import 'package:basra_taksi/views/rider/edit_trip_widgets/edit_stops_list.dart';
 import 'package:basra_taksi/views/rider/edit_trip_widgets/edit_waiting_time_section.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class BottomEditCard extends StatelessWidget {
   final RxString currentStep;
@@ -14,6 +15,7 @@ class BottomEditCard extends StatelessWidget {
   final VoidCallback onConfirmLocation;
   final RxList<AdditionalStop> additionalStops;
   final RxInt tripWaitingTime;
+  final bool waitingTimeLocked;
   final RxBool isSubmitting;
   final VoidCallback onConfirmChanges;
   final Function(int) onEditStop;
@@ -31,6 +33,7 @@ class BottomEditCard extends StatelessWidget {
     required this.onConfirmLocation,
     required this.additionalStops,
     required this.tripWaitingTime,
+    required this.waitingTimeLocked,
     required this.isSubmitting,
     required this.onConfirmChanges,
     required this.onEditStop,
@@ -60,7 +63,7 @@ class BottomEditCard extends StatelessWidget {
         height: targetHeight,
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.palette.surface,
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(24),
               topRight: Radius.circular(24),
@@ -80,7 +83,7 @@ class BottomEditCard extends StatelessWidget {
                 height: 5,
                 margin: const EdgeInsets.only(top: 4, bottom: 4),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: context.palette.border,
                   borderRadius: BorderRadius.circular(2.5),
                 ),
               ),
@@ -91,9 +94,9 @@ class BottomEditCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (currentStep.value != 'none')
-                        _buildLocationConfirmationSection()
+                        _buildLocationConfirmationSection(context)
                       else
-                        _buildEditControls(),
+                        _buildEditControls(context),
                     ],
                   ),
                 ),
@@ -105,7 +108,7 @@ class BottomEditCard extends StatelessWidget {
     });
   }
 
-  Widget _buildEditControls() {
+  Widget _buildEditControls(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -123,12 +126,21 @@ class BottomEditCard extends StatelessWidget {
           onDelete: onDeleteStop,
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'وقت الانتظار الإضافي للرحلة',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.black87),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.palette.textPrimary),
         ),
         const SizedBox(height: 5),
-        EditWaitingTimeSection(tripWaitingTime: tripWaitingTime),
+        if (waitingTimeLocked)
+          _buildWaitingLockedNotice(context)
+        else ...[
+          EditWaitingTimeSection(tripWaitingTime: tripWaitingTime),
+          const SizedBox(height: 4),
+          Text(
+            'يمكنك تعديل وقت الانتظار مرة واحدة فقط',
+            style: TextStyle(fontSize: 11, color: context.palette.textSecondary),
+          ),
+        ],
         const SizedBox(height: 6),
         ElevatedButton.icon(
           onPressed: isSubmitting.value ? null : onConfirmChanges,
@@ -155,7 +167,31 @@ class BottomEditCard extends StatelessWidget {
     );
   }
 
-  Widget _buildLocationConfirmationSection() {
+  Widget _buildWaitingLockedNotice(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.palette.surfaceVariant,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: context.palette.border),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, size: 18, color: context.palette.textSecondary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'تم استخدام تعديل وقت الانتظار (${tripWaitingTime.value} د) ولا يمكن تغييره مرة أخرى',
+              style: TextStyle(fontSize: 12, color: context.palette.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationConfirmationSection(BuildContext context) {
     final (String title, IconData icon, Color color) = switch (currentStep.value) {
       'destination' => ('تأكيد الوجهة الجديدة', Icons.flag, Colors.green),
       'additional_stop' => ('تأكيد نقطة التوقف الجديدة', Icons.add_location_alt, Colors.orange),
@@ -174,7 +210,7 @@ class BottomEditCard extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: context.palette.textPrimary),
               ),
             ),
           ],
@@ -183,15 +219,15 @@ class BottomEditCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.grey.shade100,
+            color: context.palette.surfaceVariant,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade200),
+            border: Border.all(color: context.palette.border),
           ),
           child: Row(
             children: [
               Icon(
                 isFetchingAddress.value ? Icons.sync : Icons.location_on,
-                color: Colors.grey.shade600,
+                color: context.palette.textSecondary,
                 size: 20,
               ),
               const SizedBox(width: 10),
@@ -203,7 +239,7 @@ class BottomEditCard extends StatelessWidget {
                       )
                     : Text(
                         centerAddress.value,
-                        style: const TextStyle(fontSize: 14, color: Colors.black87),
+                        style: TextStyle(fontSize: 14, color: context.palette.textPrimary),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 2,
                       ),

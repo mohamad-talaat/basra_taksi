@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class SelectionCancelButton extends StatelessWidget {
   final MyMapController mapController;
@@ -24,7 +25,7 @@ class SelectionCancelButton extends StatelessWidget {
         end: 20,
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.palette.surface,
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
@@ -35,7 +36,7 @@ class SelectionCancelButton extends StatelessWidget {
             ],
           ),
           child: IconButton(
-            icon: const Icon(Icons.close, color: Colors.black87),
+            icon: Icon(Icons.close, color: context.palette.textPrimary),
             onPressed: () {
               mapController.currentStep.value = 'none';
               mapController.showConfirmButton.value = false;

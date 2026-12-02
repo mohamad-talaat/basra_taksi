@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
 import 'package:basra_taksi/models/trip_model.dart';
-import 'package:basra_taksi/views/shared/trip_tracking_shared_widgets.dart';
+import 'package:basra_taksi/views/shared/trip_tracking_shared_widgets.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class EnhancedHeaderSection extends StatelessWidget {
   final MyMapController mapController;
@@ -74,7 +75,7 @@ class EnhancedHeaderSection extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isPlusTrip.value
                       ? Colors.amber.shade100
-                      : Colors.blue.shade50,
+                      : context.tintOf(Colors.blue),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: isPlusTrip.value

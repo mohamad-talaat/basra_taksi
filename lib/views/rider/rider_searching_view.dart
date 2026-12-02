@@ -204,7 +204,7 @@ void _cancelSearch([String? reason]) async {
       Get.snackbar(
         'تنبيه',
         reason,
-        backgroundColor: Colors.grey[800],
+        backgroundColor: context.palette.textPrimary,
         colorText: Colors.white,
       );
     }
@@ -259,7 +259,7 @@ void _cancelSearch([String? reason]) async {
         'تم رفع الأجرة وإبلاغ السائقين القريبين للقبول الفوري',
         snackPosition: SnackPosition.TOP,
         backgroundColor: Colors.amber.shade600,
-        colorText: Colors.black87,
+        colorText: context.palette.textPrimary,
         duration: const Duration(seconds: 2),
       );
     }
@@ -421,7 +421,7 @@ void _cancelSearch([String? reason]) async {
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFFFFC107),
-                                  foregroundColor: Colors.black87,
+                                  foregroundColor: context.palette.textPrimary,
                                   disabledBackgroundColor: const Color(0xFFFFE082),
                                   elevation: 0,
                                   padding: const EdgeInsets.symmetric(vertical: 14),

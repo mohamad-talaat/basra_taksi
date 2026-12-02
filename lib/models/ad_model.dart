@@ -6,7 +6,9 @@ class AdModel {
     required this.id,
     required this.imageUrl,
     required this.expiresAt,
+    required this.createdAt,
     this.linkUrl,
+    this.targetAudience = 'both',
   });
 
   final String id;
@@ -14,8 +16,36 @@ class AdModel {
   final String? linkUrl;
   final DateTime expiresAt;
 
+  /// Canonical `both` | `rider` | `driver` (legacy spellings are normalised in [fromJson]).
+  final String targetAudience;
+
+  /// Publish time: ads are shown oldest-first.
+  final DateTime createdAt;
+
   bool get hasLink => linkUrl != null;
   bool get isExpired => !expiresAt.isAfter(DateTime.now());
+
+  /// Client-side guard behind the server filter: a role-specific ad never reaches the other role,
+  /// and an unknown/missing [audience] only ever sees ads meant for everyone.
+  bool isVisibleTo(String? audience) =>
+      targetAudience == 'both' || targetAudience == audience;
+
+  static String normalizeAudience(Object? raw) {
+    switch (raw?.toString().trim().toLowerCase()) {
+      case 'rider':
+      case 'riders':
+      case 'passenger':
+      case 'passengers':
+        return 'rider';
+      case 'driver':
+      case 'drivers':
+      case 'captain':
+      case 'captains':
+        return 'driver';
+      default:
+        return 'both'; // both / all / everyone / missing
+    }
+  }
 
   /// [receivedAt] anchors `remaining_seconds` to the moment the response arrived,
   /// so a wrong device clock cannot keep an expired ad alive (or hide a valid one).
@@ -31,7 +61,11 @@ class AdModel {
       id: json['id'].toString(),
       imageUrl: _resolveImageUrl(json['image_url'].toString()),
       linkUrl: _cleanLink(json['link_url']),
+      targetAudience: normalizeAudience(json['target_audience']),
       expiresAt: expiresAt,
+      createdAt:
+          DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ??
+              expiresAt.subtract(const Duration(hours: 24)),
     );
   }
 

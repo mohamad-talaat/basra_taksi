@@ -23,6 +23,7 @@ import 'package:basra_taksi/views/shared/adaptive_map_container.dart';
 import 'package:basra_taksi/widgets/smart_balance_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:latlong2/latlong.dart';
@@ -135,7 +136,14 @@ class _DriverHomeViewState extends State<DriverHomeView>
         AdPopupService.showIfAvailable(
           context,
           audience: 'driver',
-          canShow: () => driver.tripRequests.isEmpty,
+          // Never over a ride request, the approval/review screen, a ban/suspension or the debt lock.
+          canShow: () =>
+              driver.tripRequests.isEmpty &&
+              !isPendingApproval.value &&
+              !isEditingProfile.value &&
+              !isAccountBanned.value &&
+              !isAccountSuspended.value &&
+              !hasDebtLimit.value,
         ).ignore();
       });
     });
@@ -551,11 +559,15 @@ class _DriverHomeViewState extends State<DriverHomeView>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Opaque black behind the safe area keeps the status/navigation bar zones
+    // clean and identical to the rider home screen.
+    return ColoredBox(
+      color: Colors.black,
+      child: SafeArea(
+      child: Scaffold(
       key: _scaffoldKey,
       drawer: DriverDrawer(),
-      body: SafeArea(
-        child: Stack(
+      body: Stack(
           children: [
             Obx(() {
               final hasRequests = driver.tripRequests.isNotEmpty;
@@ -641,6 +653,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
             }),
           ],
         ),
+      ),
       ),
     );
   }
@@ -807,7 +820,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4),
       child: Obx(() {
-        if (driver.tripRequests.isEmpty) {
+        if (driver.tripRequests.length <= 1) {
           return const SizedBox.shrink();
         }
 
@@ -821,12 +834,12 @@ class _DriverHomeViewState extends State<DriverHomeView>
               )
             else
               const SizedBox(width: 30),
-            const Text(
+            Text(
               'طلبات الرحلات',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1F2937),
+                color: context.palette.textPrimary,
               ),
             ),
             if (driver.tripRequests.length > 1)
@@ -976,7 +989,7 @@ class _DriverHomeViewState extends State<DriverHomeView>
 
   Widget _buildEditingScreen() {
     return Container(
-      color: Colors.black54,
+      color: context.palette.textSecondary,
       child: Center(
         child: Card(
           margin: const EdgeInsets.all(20),
@@ -1086,9 +1099,9 @@ class _DriverHomeViewState extends State<DriverHomeView>
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: mainColor.shade50,
+                    color: context.tintOf(mainColor),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: mainColor.shade200, width: 2),
+                    border: Border.all(color: context.edgeOf(mainColor), width: 2),
                   ),
                   child: Column(
                     children: [
@@ -1097,7 +1110,9 @@ class _DriverHomeViewState extends State<DriverHomeView>
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: mainColor.shade900,
+                          color: context.isDarkTheme
+                              ? mainColor.shade200
+                              : mainColor.shade900,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -1115,6 +1130,8 @@ class _DriverHomeViewState extends State<DriverHomeView>
                   ),
                 ),
                 const SizedBox(height: 24),
+                _buildDriverIdCard(),
+                const SizedBox(height: 12),
                 if (isPendingEdit) ...[
                   _buildInfoItem(
                     Icons.access_time,
@@ -1260,6 +1277,58 @@ class _DriverHomeViewState extends State<DriverHomeView>
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Shown only after "Save" (pending / review screen), never during the first-time registration step.
+  Widget _buildDriverIdCard() {
+    final id = authController.currentUser.value?.id;
+    if (id == null || id.isEmpty) return const SizedBox.shrink();
+    final accent = context.accentOf(Colors.blue);
+    return Container(
+      padding: const EdgeInsetsDirectional.only(start: 16, top: 12, bottom: 12, end: 4),
+      decoration: BoxDecoration(
+        color: context.tintOf(Colors.blue),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.edgeOf(Colors.blue)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.badge, color: accent, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'معرّف السائق',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accent),
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  id,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.blue,
+                    fontFamily: 'Courier',
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'نسخ المعرّف',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(Icons.copy, color: accent),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: id));
+              UnifiedToast.success('تم نسخ معرّف السائق');
+            },
+          ),
+        ],
       ),
     );
   }

@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'package:basra_taksi/models/trip_model.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +8,7 @@ import 'package:http/http.dart' as client;
 import '../config/backend_config.dart';
 import '../main.dart';
 import 'auth/session_auth.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class UnifiedApiService extends GetxService {
   static UnifiedApiService get to => Get.find<UnifiedApiService>();
@@ -243,7 +244,7 @@ class UnifiedApiService extends GetxService {
             if (parsed['stack'] != null) {
               logger.e('❌   SERVER STACK TRACE:\n${parsed['stack']}');
             }
-          } catch (_) {}
+          } catch (err) { logSwallowed('unified_api_service.updateTrip', err); }
         }
       }
 
@@ -333,6 +334,17 @@ class UnifiedApiService extends GetxService {
     });
   }
 
+  Future<void> sendRiderTripLocation({
+    required String tripId,
+    required double lat,
+    required double lng,
+  }) async {
+    await _request('POST', '/api/trips/$tripId/rider-location', body: {
+      'lat': lat,
+      'lng': lng,
+    });
+  }
+
   dynamic _sanitizeData(dynamic data) {
     if (data == null) return null;
     if (data is Map) {
@@ -341,14 +353,14 @@ class UnifiedApiService extends GetxService {
     } else if (data is List) {
       return data.map((item) => _sanitizeData(item)).toList();
     } else if (data is DateTime) {
-      return data.toIso8601String();
+      return data.toUtc().toIso8601String();
     } else if (data is Enum) {
       return data.name;
     }
 
     if (data.runtimeType.toString().contains('Timestamp')) {
       try {
-        return (data as dynamic).toDate().toIso8601String();
+        return ((data as dynamic).toDate() as DateTime).toUtc().toIso8601String();
       } catch (e) {
         return data.toString();
       }
@@ -466,13 +478,20 @@ class UnifiedApiService extends GetxService {
         : [];
   }
 
+  /// [days] trims the window server-side (Baghdad days, today included); null = full history.
   Future<List<Map<String, dynamic>>> getUserTrips(String userId,
-      {int limit = 50}) async {
-    final res =
-        await _request('GET', '/api/trips/history/$userId?limit=$limit');
+      {int limit = 50, int? days}) async {
+    final res = await _request('GET',
+        '/api/trips/history/$userId?limit=$limit${days != null ? '&days=$days' : ''}');
     return res['success'] == true
         ? List<Map<String, dynamic>>.from(res['trips'] ?? [])
         : [];
+  }
+
+  /// Driver earnings (today / last 7 days / this month, Baghdad time). Null when the call failed.
+  Future<Map<String, dynamic>?> getDriverEarnings(String driverId) async {
+    final res = await _request('GET', '/api/trips/earnings/$driverId');
+    return res['success'] == true ? res : null;
   }
 
   Future<bool> updateDriverStatus(String driverId, bool isOnline,

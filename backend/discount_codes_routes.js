@@ -4,6 +4,7 @@ const { DiscountCode, DiscountCodeUsage, Trip } = require('./models');
 const { requireAdmin, requireUser, bindBodyIdentity } = require('./middleware/auth_middleware');
 const { limiters } = require('./middleware/http_hardening');
 const { toIqd, isDupKey } = require('./lib/payment_ledger');
+const { parseIraqDate } = require('./lib/iraq_time');
 
 /**
  * 🎫 Discount Codes Routes
@@ -18,9 +19,13 @@ router.post('/create', requireAdmin, limiters.adminWrite, async (req, res) => {
       return res.status(400).json({ success: false, message: 'بيانات ناقصة: code, discountAmount, maxUses, expiryDate مطلوبة' });
     }
 
+    const expiryAt = parseIraqDate(body.expiryDate);
+    if (!expiryAt) {
+      return res.status(400).json({ success: false, message: 'تاريخ الانتهاء غير صالح' });
+    }
+
     const cleanCode = body.code.toUpperCase().trim();
 
-    
     const existing = await DiscountCode.findOne({ code: cleanCode }).lean();
     if (existing) {
       return res.status(409).json({ success: false, message: 'هذا الكود موجود بالفعل' });
@@ -38,10 +43,10 @@ router.post('/create', requireAdmin, limiters.adminWrite, async (req, res) => {
       maxUses: Math.max(0, Math.round(Number(body.maxUses)) || 0),
       currentUses: 0,
       usagesPerUser: Number(body.usagesPerUser) || Number(body.usagePerUser) || 1,
-      expiryDate: new Date(body.expiryDate),
-      startDate: body.startDate ? new Date(body.startDate) : new Date(),
-      endDate: body.endDate ? new Date(body.endDate) : null,
-      requireAccountBefore: body.requireAccountBefore ? new Date(body.requireAccountBefore) : null,
+      expiryDate: expiryAt,
+      startDate: parseIraqDate(body.startDate) || new Date(),
+      endDate: parseIraqDate(body.endDate),
+      requireAccountBefore: parseIraqDate(body.requireAccountBefore),
       isActive: body.isActive !== false,
       serviceIdDiscount: body.serviceIdDiscount || 'All',
       applicableUserIds: body.applicableUserIds || [],

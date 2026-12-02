@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class DriverDocumentsView extends StatelessWidget {
   const DriverDocumentsView({super.key});
@@ -10,7 +11,8 @@ class DriverDocumentsView extends StatelessWidget {
         title: const Text('الوثائق'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
           _DocumentCard(
             title: 'اجازة السائق',
@@ -159,7 +161,7 @@ class _DocumentCard extends StatelessWidget {
                           'ينتهي: $expiryDate',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey[600],
+                            color: context.palette.textSecondary,
                           ),
                         ),
                       ],

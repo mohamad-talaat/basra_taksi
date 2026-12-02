@@ -3,6 +3,7 @@ import 'package:basra_taksi/services/discount_code_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class PromoCodeDialog {
   static void show({
@@ -11,6 +12,7 @@ class PromoCodeDialog {
         onApplied,
     required VoidCallback onSkipped,
   }) {
+    final context = Get.context!;
     final promoCodeController = TextEditingController();
     final RxBool isLoading = false.obs;
     final RxString errorMessage = ''.obs;
@@ -26,7 +28,7 @@ class PromoCodeDialog {
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: Colors.green.shade50,
+                      color: context.tintOf(Colors.green),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(Icons.discount,
@@ -51,7 +53,7 @@ class PromoCodeDialog {
                       'أدخل الكود للحصول على خصم على رحلتك',
                       style: TextStyle(
                         fontSize: 10,
-                        color: Colors.grey.shade600,
+                        color: context.palette.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -80,9 +82,9 @@ class PromoCodeDialog {
                     Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
+                        color: context.tintOf(Colors.blue),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.blue.shade200),
+                        border: Border.all(color: context.edgeOf(Colors.blue)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -91,7 +93,7 @@ class PromoCodeDialog {
                             'سعر الرحلة الحالي:',
                             style: TextStyle(
                               fontSize: 14,
-                              color: Colors.blue.shade900,
+                              color: context.inkOf(Colors.blue, 900),
                             ),
                           ),
                           Text(
@@ -99,7 +101,7 @@ class PromoCodeDialog {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Colors.blue.shade900,
+                              color: context.inkOf(Colors.blue, 900),
                             ),
                           ),
                         ],
@@ -119,7 +121,7 @@ class PromoCodeDialog {
                   child: Text(
                     'تخطي',
                     style: TextStyle(
-                      color: Colors.grey.shade600,
+                      color: context.palette.textSecondary,
                       fontSize: 12,
                     ),
                   ),

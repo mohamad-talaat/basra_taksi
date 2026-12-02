@@ -11,6 +11,8 @@ class RiderHelpView extends StatelessWidget {
         title: const Text('المساعدة والدعم'),
       ),
       body: ListView(
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.viewPaddingOf(context).bottom + 16),
         children: [
           _buildSection(
             'تواصل معنا',

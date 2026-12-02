@@ -7,31 +7,8 @@ import 'package:basra_taksi/services/backend_adapter.dart';
 import 'package:basra_taksi/controllers/driver_controller.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/main.dart';
-import 'package:basra_taksi/models/payment_model.dart';
-import 'package:basra_taksi/models/trip_model.dart';
 import 'package:basra_taksi/core/theme/app_colors.dart';
 import 'package:basra_taksi/core/theme/app_spacing.dart';
-import 'package:basra_taksi/widgets/state_views.dart';
-
-class PaymentModel {
-  final String id;
-  final String userId;
-  final double amount;
-  final PaymentMethod method;
-  final String status;
-  final String? description;
-  final DateTime createdAt;
-
-  PaymentModel({
-    required this.id,
-    required this.userId,
-    required this.amount,
-    required this.method,
-    required this.status,
-    this.description,
-    required this.createdAt,
-  });
-}
 
 class DriverWalletView extends StatefulWidget {
   const DriverWalletView({super.key});
@@ -44,16 +21,9 @@ class _DriverWalletViewState extends State<DriverWalletView> {
   final DriverController driverController = Get.find();
   final AuthController authController = AuthController.to;
 
-  final RxList<PaymentModel> recentTransactions = <PaymentModel>[].obs;
-  final RxList<TripModel> recentTrips = <TripModel>[].obs;
-  final RxBool isLoadingTransactions = false.obs;
-  final RxBool isLoadingTrips = false.obs;
-  final RxBool transactionsError = false.obs;
-
   @override
   void initState() {
     super.initState();
-    _loadDynamicData();
     driverController.fetchEarningsOverview();
     _ensureBalanceIsUpToDate();
   }
@@ -112,15 +82,6 @@ class _DriverWalletViewState extends State<DriverWalletView> {
             children: [
               Expanded(
                 child: _buildQuickActionButton(
-                  'تاريخ المعاملات',
-                  Icons.history,
-                  Colors.blue,
-                  () => _showTransactionHistory(),
-                ),
-              ),
-              const SizedBox(width: 15),
-              Expanded(
-                child: _buildQuickActionButton(
                   'إحصائيات مفصلة',
                   Icons.analytics,
                   Colors.deepPurple,
@@ -160,231 +121,10 @@ class _DriverWalletViewState extends State<DriverWalletView> {
     }
   }
 
-  Future<void> _loadDynamicData() async {
-    await _loadRecentTransactions();
-    await _loadRecentTrips();
-  }
-
-  Future<void> _loadRecentTransactions() async {
-    try {
-      isLoadingTransactions.value = true;
-      transactionsError.value = false;
-      final userId = authController.currentUser.value?.id;
-      if (userId == null) return;
-
-      final transactions = await _getRecentTransactions(userId);
-      recentTransactions.value = transactions;
-    } catch (e) {
-      transactionsError.value = true;
-      logger.w('خطأ في تحميل المعاملات: $e');
-    } finally {
-      isLoadingTransactions.value = false;
-    }
-  }
-
-  Future<void> _loadRecentTrips() async {
-    try {
-      isLoadingTrips.value = true;
-      final userId = authController.currentUser.value?.id;
-      if (userId == null) return;
-
-      final trips = await _getRecentTrips(userId);
-      recentTrips.value = trips;
-    } catch (e) {
-      logger.w('خطأ في تحميل الرحلات: $e');
-    } finally {
-      isLoadingTrips.value = false;
-    }
-  }
-
-  Future<List<PaymentModel>> _getRecentTransactions(String userId) async {
-    try {
-      List<PaymentModel> allTransactions = [];
-
-      final transactionsSnapshot = await BackendAdapter.instance
-          .collection('transactions')
-          .where('userId', isEqualTo: userId)
-          .orderBy('createdAt', descending: true)
-          .limit(20)
-          .get();
-
-      for (var doc in transactionsSnapshot.docs) {
-        final data = doc.data();
-        allTransactions.add(PaymentModel(
-          id: doc.id,
-          userId: userId,
-          amount: (data['amount'] ?? 0.0).toDouble(),
-          method: _mapTransactionTypeToPaymentMethod(data['type']),
-          status: data['status'] ?? 'completed',
-          description: data['description'],
-          createdAt:
-              (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        ));
-      }
-
-      final paymentSnapshot = await BackendAdapter.instance
-          .collection('payment_transactions')
-          .where('driverId', isEqualTo: userId)
-          .orderBy('timestamp', descending: true)
-          .limit(20)
-          .get();
-
-      for (var doc in paymentSnapshot.docs) {
-        final data = doc.data();
-        final driverEarnings = (data['driverEarnings'] ?? 0.0).toDouble();
-        final paymentMethod = data['paymentMethod'] ?? 'cash';
-
-        allTransactions.add(PaymentModel(
-          id: doc.id,
-          userId: userId,
-          amount: driverEarnings,
-          method: paymentMethod == 'cash'
-              ? PaymentMethod.cash
-              : PaymentMethod.wallet,
-          status: 'completed',
-          description:
-              'رحلة #${(data['tripId'] ?? '').substring(0, 8)} - صافي ربح ${driverEarnings.toStringAsFixed(0)} د.ع',
-          createdAt:
-              (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        ));
-      }
-
-      final debtsSnapshot = await BackendAdapter.instance
-          .collection('driver_debts')
-          .where('driverId', isEqualTo: userId)
-          .orderBy('createdAt', descending: true)
-          .limit(20)
-          .get();
-
-      for (var doc in debtsSnapshot.docs) {
-        final data = doc.data();
-        final amount = (data['amount'] ?? 0.0).toDouble();
-        final status = data['status'] ?? 'pending';
-
-        allTransactions.add(PaymentModel(
-          id: doc.id,
-          userId: userId,
-          amount: -amount,
-          method: PaymentMethod.cash,
-          status: status,
-          description: data['description'] ?? 'عمولة رحلة نقدية',
-          createdAt:
-              (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        ));
-      }
-
-      allTransactions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-      return allTransactions.take(10).toList();
-    } catch (e) {
-      logger.w('خطأ في جلب المعاملات: $e');
-      rethrow;
-    }
-  }
-
-  PaymentMethod _mapTransactionTypeToPaymentMethod(String? type) {
-    switch (type) {
-      case 'credit':
-        return PaymentMethod.wallet;
-      case 'debit':
-        return PaymentMethod.wallet;
-      case 'trip_payment':
-        return PaymentMethod.cash;
-      case 'refund':
-        return PaymentMethod.wallet;
-      default:
-        return PaymentMethod.cash;
-    }
-  }
-
-  Future<List<TripModel>> _getRecentTrips(String userId) async {
-    try {
-      final snapshot = await BackendAdapter.instance
-          .collection('trips')
-          .where('driverId', isEqualTo: userId)
-          .where('status', isEqualTo: 'completed')
-          .orderBy('completedAt', descending: true)
-          .limit(10)
-          .get();
-
-      return snapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return TripModel.fromMap(data);
-      }).toList();
-    } catch (e) {
-      logger.w('خطأ في جلب الرحلات: $e');
-      return [];
-    }
-  }
-
-  String _getTransactionTitle(PaymentModel transaction) {
-    if (transaction.amount < 0) {
-      return 'عمولة رحلة نقدية';
-    }
-
-    switch (transaction.method) {
-      case PaymentMethod.wallet:
-        return 'شحن محفظة';
-      case PaymentMethod.cash:
-        return 'ربح رحلة';
-      case PaymentMethod.card:
-        return 'دفع ببطاقة';
-      case PaymentMethod.discountCode:
-        return 'كود خصم';
-      default:
-        return transaction.description ?? 'معاملة مالية';
-    }
-  }
-
-  String _getTransactionAmount(PaymentModel transaction) {
-    final prefix = transaction.amount >= 0 ? '+ ' : '- ';
-    final amount = IraqiCurrencyHelper.roundDownTo250(transaction.amount.abs());
-    return '$prefix$amount د.ع';
-  }
-
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final difference = now.difference(date);
-
-    if (difference.inDays == 0) {
-      return 'اليوم ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-    } else if (difference.inDays == 1) {
-      return 'أمس ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-    } else if (difference.inDays < 7) {
-      return 'منذ ${difference.inDays} أيام';
-    } else {
-      return '${date.day}/${date.month}/${date.year}';
-    }
-  }
-
-  IconData _getTransactionIcon(PaymentModel transaction) {
-    switch (transaction.method) {
-      case PaymentMethod.wallet:
-        return Icons.account_balance_wallet;
-      case PaymentMethod.cash:
-        return Icons.money;
-      case PaymentMethod.card:
-        return Icons.credit_card;
-      case PaymentMethod.discountCode:
-        return Icons.discount;
-      default:
-        return Icons.payment;
-    }
-  }
-
-  Color _getTransactionColor(PaymentModel transaction) {
-    if (transaction.amount >= 0) {
-      return Colors.green;
-    } else {
-      return Colors.red;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('المحفظة'),
         actions: [
@@ -401,10 +141,10 @@ class _DriverWalletViewState extends State<DriverWalletView> {
           await driverController.loadEarningsData();
           await authController
               .loadUserData(authController.currentUser.value!.id);
-          await _loadDynamicData();
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
           child: Column(
             children: [
               _buildBalanceCard(),
@@ -413,7 +153,6 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               AppSpacing.vXl,
               _buildEarningsOverview(),
               AppSpacing.vXl,
-              _buildTransactionHistory(),
             ],
           ),
         ),
@@ -598,7 +337,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               const SizedBox(width: 15),
               Expanded(
                 child: _buildEarningsCard(
-                  'الرحلات',
+                  'رحلات اليوم',
                   Obx(() => Text(
                         '${driverController.completedTripsToday.value} رحلة',
                         style: const TextStyle(
@@ -677,221 +416,6 @@ class _DriverWalletViewState extends State<DriverWalletView> {
     );
   }
 
-  final RxBool showAllTransactions = false.obs;
-
-  Widget _buildTransactionHistory() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        color: context.palette.surface,
-        borderRadius: AppSpacing.borderXl,
-        border: Border.all(color: context.palette.border.withValues(alpha: 0.6)),
-        boxShadow: [
-          BoxShadow(
-            color: context.palette.shadow,
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.history_rounded,
-                  color: Colors.blueAccent, size: 22),
-              AppSpacing.hSm,
-              const Text(
-                'المعاملات الأخيرة',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-              ),
-              const Spacer(),
-              Obx(() {
-                return TextButton.icon(
-                  onPressed: () => showAllTransactions.toggle(),
-                  icon: Icon(
-                    showAllTransactions.value
-                        ? Icons.expand_less_rounded
-                        : Icons.arrow_back_ios_new_rounded,
-                    size: 14,
-                  ),
-                  label: Text(
-                    showAllTransactions.value ? 'عرض أقل' : 'عرض الكل',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.blueAccent,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  ),
-                );
-              }),
-            ],
-          ),
-          AppSpacing.vLg,
-          Obx(() {
-            if (isLoadingTransactions.value) {
-              return const SkeletonList(itemCount: 4, padding: EdgeInsets.zero);
-            }
-
-            if (transactionsError.value) {
-              return AppErrorState(
-                onRetry: _loadDynamicData,
-                message: 'تعذّر جلب المعاملات، تحقق من الاتصال ثم حاول مرة أخرى.',
-              );
-            }
-
-            final List<Map<String, dynamic>> combinedList = [
-              ...recentTransactions
-                  .map((t) => {'type': 'transaction', 'data': t}),
-              ...recentTrips.map((t) => {'type': 'trip', 'data': t}),
-            ];
-
-            if (combinedList.isEmpty) {
-              return AppEmptyState(
-                icon: Icons.receipt_long_rounded,
-                title: 'لا توجد معاملات حديثة',
-                message: 'ستظهر هنا آخر الحركات والرحلات الخاصة بك',
-                actionLabel: 'تحديث',
-                actionIcon: Icons.refresh_rounded,
-                onAction: _loadDynamicData,
-              );
-            }
-
-            final displayedList = showAllTransactions.value
-                ? combinedList
-                : combinedList.take(5).toList();
-
-            return Column(
-              children: displayedList.map((entry) {
-                final String type = entry['type'];
-                final dynamic data = entry['data'];
-
-                if (type == 'transaction') {
-                  final transaction = data;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeInOut,
-                    margin: const EdgeInsets.symmetric(vertical: 6),
-                    padding: const EdgeInsets.all(12),
-                    decoration: _transactionCardDecoration(),
-                    child: _buildTransactionItem(
-                      _getTransactionTitle(transaction),
-                      _getTransactionAmount(transaction),
-                      _formatDate(transaction.createdAt),
-                      _getTransactionIcon(transaction),
-                      _getTransactionColor(transaction),
-                    ),
-                  );
-                } else {
-                  final trip = data;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeInOut,
-                    margin: const EdgeInsets.symmetric(vertical: 6),
-                    padding: const EdgeInsets.all(12),
-                    decoration: _transactionCardDecoration(),
-                    child: _buildTransactionItem(
-                      'رحلة إلى ${cleanAddress(trip.destinationLocation.address)}',
-                      '+ ${IraqiCurrencyHelper.roundDownTo250(trip.fare * 0.8)} د.ع',
-                      _formatDate(trip.completedAt ?? trip.createdAt),
-                      Icons.directions_car_rounded,
-                      Colors.green,
-                    ),
-                  );
-                }
-              }).toList(),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  String cleanAddress(String address) {
-    if (address.isEmpty) return '';
-
-    List<String> parts = address.split(RegExp(r'[-,]'));
-
-    parts = parts.where((p) {
-      p = p.trim();
-      return RegExp(r'[a-zA-Zء-ي]').hasMatch(p);
-    }).toList();
-
-    return parts.take(2).join(' - ').trim();
-  }
-
-  BoxDecoration _transactionCardDecoration() {
-    final palette = context.palette;
-    return BoxDecoration(
-      color: palette.surface,
-      borderRadius: AppSpacing.borderMd,
-      border: Border.all(color: palette.border.withValues(alpha: 0.6)),
-      boxShadow: [
-        BoxShadow(
-          color: palette.shadow,
-          blurRadius: 8,
-          offset: const Offset(0, 3),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTransactionItem(
-      String title, String amount, String date, IconData icon, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withValues(alpha: 0.1),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          AppSpacing.hLg,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                Text(
-                  date,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          AppSpacing.hSm,
-          Text(
-            amount,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showWithdrawDialogOLD() {
     final TextEditingController amountController = TextEditingController();
     final TextEditingController phoneController = TextEditingController();
@@ -904,7 +428,7 @@ class _DriverWalletViewState extends State<DriverWalletView> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.green.shade50,
+                color: context.tintOf(Colors.green),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.account_balance,
@@ -922,9 +446,9 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.green.shade50,
+                  color: context.tintOf(Colors.green),
                   borderRadius: AppSpacing.borderSm,
-                  border: Border.all(color: Colors.green.shade200),
+                  border: Border.all(color: context.edgeOf(Colors.green)),
                 ),
                 child: Row(
                   children: [
@@ -933,7 +457,8 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                     AppSpacing.hSm,
                     Text(
                       'الرصيد المتاح: ',
-                      style: TextStyle(color: Colors.grey[700], fontSize: 14),
+                      style: TextStyle(
+                          color: context.palette.textSecondary, fontSize: 14),
                     ),
                     Text(
                       '${IraqiCurrencyHelper.roundDownTo250(authController.currentUser.value?.balance ?? 0.0)} د.ع',
@@ -975,7 +500,9 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: Colors.orange.shade100,
+                                color: context.isDarkTheme
+                                    ? context.tintOf(Colors.orange)
+                                    : Colors.orange.shade100,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text('قريباً',
@@ -1018,18 +545,19 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
+                  color: context.tintOf(Colors.blue),
                   borderRadius: AppSpacing.borderSm,
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline, size: 18, color: Colors.blue),
+                    const Icon(Icons.info_outline, size: 18, color: Colors.blue),
                     AppSpacing.hSm,
                     Expanded(
                       child: Text(
                         'سيتم إرسال طلبك للإدارة وسيتم التواصل معك خلال 24 ساعة لإتمام التحويل',
-                        style: TextStyle(fontSize: 12, color: Colors.black87),
+                        style: TextStyle(
+                            fontSize: 12, color: context.palette.textPrimary),
                       ),
                     ),
                   ],
@@ -1136,90 +664,6 @@ class _DriverWalletViewState extends State<DriverWalletView> {
     }
   }
 
-  void _showTransactionHistory() {
-    Get.bottomSheet(
-      Container(
-        height: Get.height * 0.7,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: context.palette.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text(
-                  'تاريخ المعاملات',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Get.back(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            AppSpacing.vXl,
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _loadDynamicData,
-                child: Obx(() {
-                  if (isLoadingTransactions.value) {
-                    return const SingleChildScrollView(
-                      physics: AlwaysScrollableScrollPhysics(),
-                      child: SkeletonList(itemCount: 5, padding: EdgeInsets.zero),
-                    );
-                  }
-
-                  if (transactionsError.value) {
-                    return AppErrorState(
-                      onRetry: _loadDynamicData,
-                      message:
-                          'تعذّر جلب المعاملات، تحقق من الاتصال ثم حاول مرة أخرى.',
-                    );
-                  }
-
-                  if (recentTransactions.isEmpty && recentTrips.isEmpty) {
-                    return const AppEmptyState(
-                      icon: Icons.receipt_long_rounded,
-                      title: 'لا توجد معاملات',
-                      message: 'ستظهر هنا المعاملات والرحلات الجديدة',
-                    );
-                  }
-
-                  return ListView(
-                    children: [
-                      ...recentTransactions
-                          .map((transaction) => _buildTransactionItem(
-                                _getTransactionTitle(transaction),
-                                _getTransactionAmount(transaction),
-                                _formatDate(transaction.createdAt),
-                                _getTransactionIcon(transaction),
-                                _getTransactionColor(transaction),
-                              )),
-                      ...recentTrips.map((trip) => _buildTransactionItem(
-                            'رحلة إلى ${cleanAddress(trip.destinationLocation.address)}',
-                            '+ ${IraqiCurrencyHelper.roundDownTo250(trip.fare * 0.8)} د.ع',
-                            _formatDate(trip.completedAt ?? trip.createdAt),
-                            Icons.directions_car_rounded,
-                            Colors.green,
-                          )),
-                    ],
-                  );
-                }),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _showEarningsReport() {
     Get.snackbar(
       'قريباً',
@@ -1228,54 +672,6 @@ class _DriverWalletViewState extends State<DriverWalletView> {
       backgroundColor: Colors.orange,
       colorText: Colors.white,
     );
-  }
-
-  Future<Map<String, dynamic>> _redeemDiscountCode(String code) async {
-    try {
-      if (code.length < 6) {
-        return {
-          'success': false,
-          'message': 'كود الخصم يجب أن يكون 6 أحرف على الأقل',
-        };
-      }
-
-      await Future.delayed(const Duration(seconds: 2));
-
-      const discountAmount = 25.0;
-      await authController.updateBalance(discountAmount);
-
-      await _recordDiscountTransaction(code, discountAmount);
-
-      return {
-        'success': true,
-        'message':
-            'تم استخدام كود الخصم بنجاح! تم إضافة $discountAmount د.ع إلى محفظتك',
-      };
-    } catch (e) {
-      return {
-        'success': false,
-        'message': 'حدث خطأ أثناء استخدام الكود: $e',
-      };
-    }
-  }
-
-  Future<void> _recordDiscountTransaction(String code, double amount) async {
-    try {
-      final userId = authController.currentUser.value?.id;
-      if (userId == null) return;
-
-      await BackendAdapter.instance.collection('payments').add({
-        'userId': userId,
-        'amount': amount,
-        'method': 'discountCode',
-        'description': 'كود خصم: $code',
-        'status': 'completed',
-        'createdAt': DateTime.now(),
-        'updatedAt': DateTime.now(),
-      });
-    } catch (e) {
-      logger.w('خطأ في تسجيل معاملة كود الخصم: $e');
-    }
   }
 
   Future<void> _refreshAllData() async {
@@ -1295,7 +691,6 @@ class _DriverWalletViewState extends State<DriverWalletView> {
       await Future.wait([
         driverController.loadEarningsData(),
         authController.loadUserData(authController.currentUser.value!.id),
-        _loadDynamicData(),
       ]);
 
       Get.back();
@@ -1322,7 +717,8 @@ class _DriverWalletViewState extends State<DriverWalletView> {
     Get.bottomSheet(
       Container(
         height: Get.height * 0.6,
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(
+            20, 20, 20, 20 + Get.mediaQuery.viewPadding.bottom),
         decoration: BoxDecoration(
           color: context.palette.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -1351,30 +747,45 @@ class _DriverWalletViewState extends State<DriverWalletView> {
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    _buildDetailedStatCard(
-                      'إجمالي الرحلات',
-                      '${recentTrips.length} رحلة',
-                      Icons.directions_car,
-                      Colors.blue,
-                    ),
-                    _buildDetailedStatCard(
-                      'إجمالي المعاملات',
-                      '${recentTransactions.length} معاملة',
-                      Icons.receipt_long,
-                      Colors.green,
-                    ),
-                    _buildDetailedStatCard(
-                      'متوسط الرحلة',
-                      '25 د.ع',
-                      Icons.trending_up,
-                      Colors.orange,
-                    ),
-                    _buildDetailedStatCard(
-                      'أفضل يوم',
-                      'السبت',
-                      Icons.star,
-                      Colors.purple,
-                    ),
+                    Obx(() => _buildDetailedStatCard(
+                          'إجمالي الرحلات المكتملة (آخر 3 أشهر)',
+                          '${driverController.quarterTrips.value} رحلة',
+                          Icons.directions_car,
+                          Colors.blue,
+                        )),
+                    Obx(() {
+                      final trips = driverController.quarterTrips.value;
+                      final avg = trips == 0
+                          ? 0.0
+                          : driverController.quarterEarnings.value / trips;
+                      return _buildDetailedStatCard(
+                        'إجمالي صافي الأرباح (آخر 3 أشهر)',
+                        '${IraqiCurrencyHelper.roundDownTo250(driverController.quarterEarnings.value)} د.ع',
+                        Icons.account_balance_wallet,
+                        Colors.orange,
+                        subtitle: trips == 0
+                            ? null
+                            : 'متوسط ربح الرحلة: ${IraqiCurrencyHelper.roundDownTo250(avg)} د.ع',
+                      );
+                    }),
+                    Obx(() => _buildDetailedStatCard(
+                          'عمولة التطبيق (آخر 3 أشهر)',
+                          '${IraqiCurrencyHelper.roundDownTo250(driverController.quarterCommission.value)} د.ع',
+                          Icons.percent,
+                          Colors.green,
+                        )),
+                    Obx(() {
+                      final date = driverController.quarterBestDayDate.value;
+                      final value = date == null
+                          ? 'لا توجد رحلات بعد'
+                          : '${date.length >= 10 ? date.substring(5).replaceAll('-', '/') : date}  •  ${IraqiCurrencyHelper.roundDownTo250(driverController.quarterBestDayEarnings.value)} د.ع';
+                      return _buildDetailedStatCard(
+                        'أفضل يوم (آخر 3 أشهر)',
+                        value,
+                        Icons.star,
+                        Colors.purple,
+                      );
+                    }),
                   ],
                 ),
               ),
@@ -1386,7 +797,8 @@ class _DriverWalletViewState extends State<DriverWalletView> {
   }
 
   Widget _buildDetailedStatCard(
-      String title, String value, IconData icon, Color color) {
+      String title, String value, IconData icon, Color color,
+      {String? subtitle}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
@@ -1420,6 +832,16 @@ class _DriverWalletViewState extends State<DriverWalletView> {
                     color: color,
                   ),
                 ),
+                if (subtitle != null) ...[
+                  AppSpacing.vXs,
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: color.withValues(alpha: 0.85),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

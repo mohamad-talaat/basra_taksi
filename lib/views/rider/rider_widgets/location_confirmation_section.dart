@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
-import 'package:basra_taksi/views/rider/rider_widgets/pin_color.dart';
+import 'package:basra_taksi/views/rider/rider_widgets/pin_color.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class LocationConfirmationSection extends StatelessWidget {
   final Function() onConfirm;
@@ -48,7 +49,7 @@ class LocationConfirmationSection extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.palette.surface,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
@@ -85,7 +86,7 @@ class LocationConfirmationSection extends StatelessWidget {
                           PinColors.getLabelForStep(
                               mapController.currentStep.value),
                           style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade600),
+                              fontSize: 12, color: context.palette.textSecondary),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -94,7 +95,7 @@ class LocationConfirmationSection extends StatelessWidget {
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: hasAddress
-                                ? Colors.black87
+                                ? context.palette.textPrimary
                                 : Colors.orange.shade600,
                           ),
                           maxLines: 2,
@@ -116,7 +117,7 @@ class LocationConfirmationSection extends StatelessWidget {
                   backgroundColor: isButtonEnabled
                       ? PinColors.getColorForStep(
                           mapController.currentStep.value)
-                      : Colors.grey.shade400,
+                      : context.palette.textDisabled,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),

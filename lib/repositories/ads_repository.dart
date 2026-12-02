@@ -35,7 +35,12 @@ class AdsRepository {
               Map<String, dynamic>.from(e),
               receivedAt: receivedAt,
             ))
-        .where((ad) => !ad.isExpired)
-        .toList();
+        .where((ad) => !ad.isExpired && ad.isVisibleTo(audience))
+        .toList()
+      // Oldest published first (also correct against an older server that returned newest first).
+      ..sort((a, b) {
+        final byTime = a.createdAt.compareTo(b.createdAt);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      });
   }
 }

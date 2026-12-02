@@ -1,5 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 /// ✅ Google Play "Prominent Disclosure" screen for ACCESS_BACKGROUND_LOCATION.
 ///
@@ -46,7 +47,7 @@ class BackgroundLocationDisclosureScreen {
               ),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.palette.surface,
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
@@ -61,7 +62,7 @@ class BackgroundLocationDisclosureScreen {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildHeader(),
-                    _buildBody(),
+                    _buildBody(context),
                     _buildFooter(),
                   ],
                 ),
@@ -119,14 +120,13 @@ class BackgroundLocationDisclosureScreen {
   }
 
   // ── Body with feature cards (Arabic + English) ────────────────────────────
-  static Widget _buildBody() {
+  static Widget _buildBody(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _featureCard(
-            icon: Icons.location_on_rounded,
+          _featureCard(context: context, icon: Icons.location_on_rounded,
             color: const Color(0xFF3B82F6),
             titleAr: 'يعمل حتى وأنت مغلق التطبيق',
             titleEn: 'Works even when closed',
@@ -136,8 +136,7 @@ class BackgroundLocationDisclosureScreen {
                 'Nearby trip requests and route tracking during rides.',
           ),
           const SizedBox(height: 8),
-          _featureCard(
-            icon: Icons.shield_outlined,
+          _featureCard(context: context, icon: Icons.shield_outlined,
             color: const Color(0xFF10B981),
             titleAr: 'خصوصيتك محفوظة',
             titleEn: 'Your privacy is protected',
@@ -149,7 +148,7 @@ class BackgroundLocationDisclosureScreen {
             'بعد "متابعة وإعداد" اختار "السماح طوال الوقت" في شاشة النظام.',
             textAlign: TextAlign.center,
             style: TextStyle(
-                color: Colors.grey.shade500, fontSize: 10.5, height: 1.3),
+                color: context.palette.textDisabled, fontSize: 10.5, height: 1.3),
           ),
           const SizedBox(height: 4),
         ],
@@ -157,7 +156,7 @@ class BackgroundLocationDisclosureScreen {
     );
   }
 
-  static Widget _featureCard({
+  static Widget _featureCard({required BuildContext context, 
     required IconData icon,
     required Color color,
     required String titleAr,
@@ -195,7 +194,7 @@ class BackgroundLocationDisclosureScreen {
                 const SizedBox(height: 1),
                 Text(subtitleAr,
                     style: TextStyle(
-                        color: Colors.grey.shade700,
+                        color: context.palette.textSecondary,
                         fontSize: 11,
                         height: 1.3)),
                 const SizedBox(height: 4),
@@ -205,11 +204,11 @@ class BackgroundLocationDisclosureScreen {
                     style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 11,
-                        color: Colors.grey.shade800)),
+                        color: context.palette.textPrimary)),
                 const SizedBox(height: 1),
                 Text(subtitleEn,
                     style: TextStyle(
-                        color: Colors.grey.shade500,
+                        color: context.palette.textDisabled,
                         fontSize: 10,
                         height: 1.25)),
               ],

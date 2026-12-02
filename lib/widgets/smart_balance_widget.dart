@@ -3,6 +3,7 @@ import 'package:basra_taksi/services/app_settings_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../utils/ui/iraqi_currency_helper.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class SmartBalanceWidget extends StatelessWidget {
   final double balance;
@@ -29,7 +30,7 @@ class SmartBalanceWidget extends StatelessWidget {
 
       // الحالة أ: الرصيد صفر أو موجب (أكبر من أو يساوي 0) -> صندوق رصيد نظيف تماماً بدون أي شريط أو مؤشرات دين
       if (roundedBalance >= 0) {
-        return _buildPositiveBalanceBox(roundedBalance);
+        return _buildPositiveBalanceBox(context, roundedBalance);
       }
 
       // الحالة ب: الرصيد تحت الصفر -> شريط مؤشر الدين ومقدار الالتزام المالي
@@ -57,7 +58,7 @@ class SmartBalanceWidget extends StatelessWidget {
           width: 168,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.palette.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: mainColor.withValues(alpha: 0.25), width: 1),
             boxShadow: [
@@ -111,7 +112,7 @@ class SmartBalanceWidget extends StatelessWidget {
                     Container(
                       height: 7,
                       width: double.infinity,
-                      color: Colors.grey.shade200,
+                      color: context.palette.border,
                     ),
                     AnimatedFractionallySizedBox(
                       duration: const Duration(milliseconds: 400),
@@ -139,7 +140,7 @@ class SmartBalanceWidget extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.grey.shade500,
+                  color: context.palette.textDisabled,
                   fontSize: 9,
                   fontWeight: FontWeight.w500,
                 ),
@@ -151,9 +152,9 @@ class SmartBalanceWidget extends StatelessWidget {
     });
   }
 
-  Widget _buildPositiveBalanceBox(double roundedBalance) {
+  Widget _buildPositiveBalanceBox(BuildContext context, double roundedBalance) {
     final isZero = roundedBalance == 0;
-    final color = isZero ? Colors.grey.shade600 : Colors.green.shade600;
+    final color = isZero ? context.palette.textSecondary : Colors.green.shade600;
     final label = isZero ? 'رصيدك' : 'رصيدك الحالي';
     final amountText = isZero ? '0 د.ع' : '+${roundedBalance.toInt()} د.ع';
 
@@ -161,7 +162,7 @@ class SmartBalanceWidget extends StatelessWidget {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.palette.surface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
           boxShadow: [
@@ -192,7 +193,7 @@ class SmartBalanceWidget extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: TextStyle(
-                    color: Colors.grey.shade500,
+                    color: context.palette.textDisabled,
                     fontSize: 9,
                     fontWeight: FontWeight.w600,
                   ),

@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/services/backend_service.dart';
 import 'package:basra_taksi/main.dart';
+import 'package:basra_taksi/widgets/onboarding_back_guard.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class RiderProfileView extends StatefulWidget {
   const RiderProfileView({super.key});
@@ -23,6 +25,10 @@ class _RiderProfileViewState extends State<RiderProfileView> {
   final TextEditingController _emailController = TextEditingController();
 
   bool _isLoading = false;
+
+  /// First-time completion right after sign-in: nothing is saved yet, so back = sign out and re-pick.
+  final bool _isFirstTime =
+      Get.arguments is Map && (Get.arguments as Map)['isFirstTime'] == true;
 
   @override
   void initState() {
@@ -125,7 +131,7 @@ class _RiderProfileViewState extends State<RiderProfileView> {
       logger.e('Error saving profile: $e', error: e, stackTrace: st);
       Get.snackbar(
         'خطأ',
-        'حدث خطأ أثناء حفظ البيانات: $e',
+        'حدث خطأ أثناء حفظ البيانات، حاول مرة أخرى',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.red,
         colorText: Colors.white,
@@ -138,8 +144,11 @@ class _RiderProfileViewState extends State<RiderProfileView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return OnboardingBackGuard(
+      enabled: _isFirstTime,
+      child: Scaffold(
       appBar: AppBar(
+        leading: OnboardingBackGuard.leading(_isFirstTime),
         title: const Text('الملف الشخصي'),
       ),
       body: Obx(() {
@@ -149,18 +158,20 @@ class _RiderProfileViewState extends State<RiderProfileView> {
         }
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 50),
+                if (!_isFirstTime) ...[
                 Card(
-                  color: Colors.blue.shade50,
+                  color: context.tintOf(Colors.blue),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: Colors.blue.shade200),
+                    side: BorderSide(color: context.edgeOf(Colors.blue)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),
@@ -190,6 +201,8 @@ class _RiderProfileViewState extends State<RiderProfileView> {
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,
+                                       color: Colors.blue,
+
                                       fontFamily: 'Courier',
                                       letterSpacing: 0.5,
                                     ),
@@ -222,6 +235,7 @@ class _RiderProfileViewState extends State<RiderProfileView> {
                   ),
                 ),
                 const SizedBox(height: 24),
+                ],
                 const Text(
                   'البيانات الأساسية',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -275,7 +289,7 @@ class _RiderProfileViewState extends State<RiderProfileView> {
                     border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.email),
                   ),
-                  style: const TextStyle(color: Colors.grey),
+                  style: TextStyle(color: context.palette.textSecondary),
                 ),
                 const SizedBox(height: 32),
                 SizedBox(
@@ -301,6 +315,7 @@ class _RiderProfileViewState extends State<RiderProfileView> {
           ),
         );
       }),
+      ),
     );
   }
 }

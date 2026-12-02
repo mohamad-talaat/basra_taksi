@@ -26,7 +26,8 @@ class RiderTripDetailsView extends StatelessWidget {
         ],
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
         child: trip == null
             ? const Center(child: Text('لا توجد بيانات رحلة'))
             : Column(

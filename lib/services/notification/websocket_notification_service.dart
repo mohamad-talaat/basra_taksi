@@ -169,7 +169,9 @@ class WebSocketNotificationService extends GetxService {
         type == 'new_trip_request' ? Icons.local_taxi : Icons.notifications,
         color: Colors.white,
       ),
-      duration: const Duration(seconds: 5),
+      duration: const Duration(milliseconds: 2500),
+      isDismissible: true,
+      dismissDirection: DismissDirection.horizontal,
       onTap: (_) => _handleNotificationAction(notification),
     );
   }

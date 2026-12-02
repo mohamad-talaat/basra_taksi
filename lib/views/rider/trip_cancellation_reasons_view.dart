@@ -4,6 +4,7 @@ import 'package:basra_taksi/controllers/trip_controller.dart';
 import 'package:basra_taksi/routes/app_routes.dart';
 
 import '../../main.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class TripCancellationReasonsView extends StatefulWidget {
   const TripCancellationReasonsView({super.key});
@@ -79,7 +80,7 @@ class _TripCancellationReasonsViewState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: context.palette.background,
       body: Column(
         children: [
           Container(
@@ -146,11 +147,11 @@ class _TripCancellationReasonsViewState
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: isSelected ? Colors.red.shade50 : Colors.white,
+                          color: isSelected ? context.tintOf(Colors.red) : Colors.white,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color:
-                                isSelected ? Colors.red : Colors.grey.shade300,
+                                isSelected ? Colors.red : context.palette.border,
                             width: isSelected ? 2 : 1,
                           ),
                           boxShadow: [
@@ -169,7 +170,7 @@ class _TripCancellationReasonsViewState
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? Colors.red.shade100
-                                    : Colors.grey.shade100,
+                                    : context.palette.surfaceVariant,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Center(
@@ -191,7 +192,7 @@ class _TripCancellationReasonsViewState
                                       fontWeight: FontWeight.bold,
                                       color: isSelected
                                           ? Colors.red.shade700
-                                          : Colors.black87,
+                                          : context.palette.textPrimary,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -201,7 +202,7 @@ class _TripCancellationReasonsViewState
                                       fontSize: 13,
                                       color: isSelected
                                           ? Colors.red.shade600
-                                          : Colors.grey.shade600,
+                                          : context.palette.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -226,7 +227,7 @@ class _TripCancellationReasonsViewState
                                 width: 24,
                                 height: 24,
                                 decoration: BoxDecoration(
-                                  color: Colors.grey.shade300,
+                                  color: context.palette.border,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -240,9 +241,10 @@ class _TripCancellationReasonsViewState
             ),
           ),
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.fromLTRB(
+                20, 20, 20, 20 + MediaQuery.viewPaddingOf(context).bottom),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.palette.surface,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.1),
@@ -294,8 +296,8 @@ class _TripCancellationReasonsViewState
                   child: OutlinedButton(
                     onPressed: () => Get.back(),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.grey.shade600,
-                      side: BorderSide(color: Colors.grey.shade300),
+                      foregroundColor: context.palette.textSecondary,
+                      side: BorderSide(color: context.palette.border),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

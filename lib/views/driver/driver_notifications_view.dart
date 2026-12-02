@@ -7,6 +7,7 @@ import 'package:basra_taksi/services/notification/notification_service.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/services/socket_location_service.dart';
 import 'package:timeago/timeago.dart' as timeago;
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class DriverNotificationsView extends StatefulWidget {
   const DriverNotificationsView({super.key});
@@ -105,7 +106,7 @@ class _DriverNotificationsViewState extends State<DriverNotificationsView> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(Icons.notifications_none,
-                          size: 80, color: Colors.grey[400]),
+                          size: 80, color: context.palette.textDisabled),
                       const SizedBox(height: 16),
                       const Text('لا توجد إشعارات حالياً',
                           style: TextStyle(
@@ -115,7 +116,8 @@ class _DriverNotificationsViewState extends State<DriverNotificationsView> {
                 );
               }
               return ListView.separated(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: EdgeInsets.only(
+                    top: 8, bottom: 8 + MediaQuery.viewPaddingOf(context).bottom),
                 itemCount: notifications.length,
                 separatorBuilder: (_, __) =>
                     const Divider(height: 1, indent: 72),
@@ -159,7 +161,7 @@ class _DriverNotificationsViewState extends State<DriverNotificationsView> {
                                 ? timeago.format(ts.toDate(), locale: 'ar')
                                 : 'توقيت غير محدد',
                             style: TextStyle(
-                                fontSize: 12, color: Colors.grey[600]),
+                                fontSize: 12, color: context.palette.textSecondary),
                           ),
                         ],
                       ),

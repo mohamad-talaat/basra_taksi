@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/models/trip_model.dart';
@@ -15,6 +16,7 @@ import 'package:basra_taksi/services/location_service.dart';
 import 'package:basra_taksi/services/map_services/map_marker_service.dart';
 import 'package:basra_taksi/services/map_services/trip_markers_manager.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/pin_color.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 Future<void> unawaited(Future<void> future) async {
   future;
@@ -60,6 +62,18 @@ class MyMapController extends GetxController {
   final RxBool isSearchOpen = false.obs;
   final RxBool isSearching = false.obs;
 
+  // "Recent places" was removed: wipe whatever older builds stored on device.
+  void _purgeLegacyRecents() {
+    try {
+      final box = GetStorage();
+      for (final k in box.getKeys<Iterable<String>>().toList()) {
+        if (k.startsWith('recent_places_v1')) box.remove(k);
+      }
+    } catch (e) {
+      logger.w('legacy recents purge skipped: $e');
+    }
+  }
+
   final RxList<AdditionalStop> additionalStops = <AdditionalStop>[].obs;
   final RxInt maxAdditionalStops = 1.obs;
 
@@ -71,6 +85,21 @@ class MyMapController extends GetxController {
   final LocationService _locationService = LocationService.to;
 
   Timer? _searchDebounceTimer;
+  int _searchSeq = 0;
+  static const int _maxSearchOptions = 14;
+
+  List<LocationSearchResult> _toSearchResults(List<SmartSearchResult> src) =>
+      src
+          .take(_maxSearchOptions)
+          .map((e) => LocationSearchResult(
+                name: e.displayName,
+                address: e.fullAddress,
+                latLng: e.location,
+                country: '',
+                locality: '',
+                startsFarther: e.startsFarther,
+              ))
+          .toList();
 
   final RxBool isPickupConfirmed = false.obs;
   final RxBool isDestinationConfirmed = false.obs;
@@ -124,6 +153,7 @@ class MyMapController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _purgeLegacyRecents();
 
     try {
       mapController = MapController();
@@ -190,29 +220,35 @@ class MyMapController extends GetxController {
   Future<void> searchLocation(String query) async {
     if (_isDisposed || query.trim().isEmpty) return;
 
-    isSearching.value = true;
+    final seq = ++_searchSeq;
     _searchDebounceTimer?.cancel();
 
-    _searchDebounceTimer = Timer(const Duration(milliseconds: 500), () async {
-      try {
-        final smartResults = await SmartAddressService.smartSearch(query);
+    // Instant, offline-capable options (gazetteer + cached street list) so the
+    // list never waits on the network; the debounced call below refines it.
+    final instant =
+        SmartAddressService.instantSearch(query, near: currentLocation.value);
+    if (instant.isNotEmpty) {
+      searchResults.value = _toSearchResults(instant);
+    } else {
+      isSearching.value = true;
+    }
 
-        if (!_isDisposed) {
-          searchResults.value = smartResults
-              .take(5)
-              .map((e) => LocationSearchResult(
-                    name: e.displayName,
-                    address: e.fullAddress,
-                    latLng: e.location,
-                    country: '',
-                    locality: '',
-                  ))
-              .toList();
+    _searchDebounceTimer = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        isSearching.value = instant.isEmpty;
+        final smartResults = await SmartAddressService.smartSearch(query,
+            near: currentLocation.value);
+
+        // A newer keystroke superseded this query: drop the stale answer.
+        if (!_isDisposed && seq == _searchSeq) {
+          searchResults.value = _toSearchResults(smartResults);
         }
       } catch (e) {
-        searchResults.clear();
+        if (!_isDisposed && seq == _searchSeq && instant.isEmpty) {
+          searchResults.clear();
+        }
       } finally {
-        if (!_isDisposed) isSearching.value = false;
+        if (!_isDisposed && seq == _searchSeq) isSearching.value = false;
       }
     });
   }
@@ -369,16 +405,6 @@ class MyMapController extends GetxController {
       {double bearing = 0.0, bool fitBounds = true}) {
     if (_isDisposed) return;
 
-    if (!isMapReady.value) {
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (isMapReady.value && !_isDisposed) {
-          setupDriverTripView(trip, driverCurrentLocation,
-              bearing: bearing, fitBounds: fitBounds);
-        }
-      });
-      return;
-    }
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_isDisposed) return;
 
@@ -395,6 +421,7 @@ class MyMapController extends GetxController {
 
         if (fitBounds) {
           _calculateAndFitBounds(trip, driverCurrentLocation);
+          if (isMapReady.value) fitBoundsToDriverTrip();
         }
       } catch (e) {
         _logDebug('❌ Error in setupDriverTripView: $e');
@@ -807,7 +834,7 @@ class MyMapController extends GetxController {
         }
         return false;
       });
-    } catch (_) {}
+    } catch (err) { logSwallowed('my_map_controller.clearTripMarkersKeepUserLocation', err); }
 
     markers.clear();
     polylines.clear();
@@ -933,8 +960,8 @@ class MyMapController extends GetxController {
     _mapAnimationController?.dispose();
     _mapAnimationController = null;
 
-    final latTween =
-        Tween<double>(begin: start.center.latitude, end: target.center.latitude);
+    final latTween = Tween<double>(
+        begin: start.center.latitude, end: target.center.latitude);
     final lngTween = Tween<double>(
         begin: start.center.longitude, end: target.center.longitude);
     final zoomTween = Tween<double>(begin: start.zoom, end: target.zoom);
@@ -992,7 +1019,7 @@ class MyMapController extends GetxController {
     if (points.length > 1) {
       try {
         _currentTripBounds = LatLngBounds.fromPoints(points);
-      } catch (_) {}
+      } catch (err) { logSwallowed('my_map_controller._calculateAndFitBounds', err); }
     }
   }
 
@@ -1009,7 +1036,7 @@ class MyMapController extends GetxController {
           maxZoom: 16.0,
         ),
       );
-    } catch (_) {}
+    } catch (err) { logSwallowed('my_map_controller.fitBoundsToDriverTrip', err); }
   }
 
   /// Keeps both pins clear of the top overlay buttons and the request card below the map.
@@ -1071,7 +1098,7 @@ class MyMapController extends GetxController {
           minZoom: 11.0,
         ),
       );
-    } catch (_) {}
+    } catch (err) { logSwallowed('my_map_controller.fitToTripPoints', err); }
   }
 
   void clearAllTripAndDriverMarkers() {

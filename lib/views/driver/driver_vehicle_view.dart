@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class DriverVehicleView extends StatelessWidget {
   const DriverVehicleView({super.key});
@@ -16,7 +17,8 @@ class DriverVehicleView extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 16 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
           Card(
             child: Padding(
@@ -32,15 +34,15 @@ class DriverVehicleView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _buildInfoRow('نوع المركبة', 'سيدان'),
+                  _buildInfoRow(context, 'نوع المركبة', 'سيدان'),
                   const Divider(),
-                  _buildInfoRow('الموديل', 'تويوتا كورولا 2020'),
+                  _buildInfoRow(context, 'الموديل', 'تويوتا كورولا 2020'),
                   const Divider(),
-                  _buildInfoRow('اللون', 'أبيض'),
+                  _buildInfoRow(context, 'اللون', 'أبيض'),
                   const Divider(),
-                  _buildInfoRow('رقم اللوحة', 'ب ص ر 1234'),
+                  _buildInfoRow(context, 'رقم اللوحة', 'ب ص ر 1234'),
                   const Divider(),
-                  _buildInfoRow('عدد المقاعد', '4 ركاب'),
+                  _buildInfoRow(context, 'عدد المقاعد', '4 ركاب'),
                 ],
               ),
             ),
@@ -59,9 +61,9 @@ class DriverVehicleView extends StatelessWidget {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _buildVehicleImage(),
-                _buildVehicleImage(),
-                _buildVehicleImage(),
+                _buildVehicleImage(context),
+                _buildVehicleImage(context),
+                _buildVehicleImage(context),
                 _buildAddImageButton(),
               ],
             ),
@@ -111,7 +113,7 @@ class DriverVehicleView extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(BuildContext context, String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -120,7 +122,7 @@ class DriverVehicleView extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: Colors.grey[600],
+              color: context.palette.textSecondary,
               fontSize: 14,
             ),
           ),
@@ -136,15 +138,15 @@ class DriverVehicleView extends StatelessWidget {
     );
   }
 
-  Widget _buildVehicleImage() {
+  Widget _buildVehicleImage(BuildContext context) {
     return Container(
       width: 160,
       margin: const EdgeInsetsDirectional.only(end: 12),
       decoration: BoxDecoration(
-        color: Colors.grey[200],
+        color: context.palette.border,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(Icons.image, size: 50, color: Colors.grey[400]),
+      child: Icon(Icons.image, size: 50, color: context.palette.textDisabled),
     );
   }
 

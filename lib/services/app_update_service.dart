@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class AppUpdateService {
   static final AppUpdateService _i = AppUpdateService._();
@@ -133,7 +134,7 @@ class AppUpdateService {
           insetPadding: const EdgeInsets.symmetric(horizontal: 24),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.palette.surface,
               borderRadius: BorderRadius.circular(28),
             ),
             child: Column(

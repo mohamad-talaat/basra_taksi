@@ -59,7 +59,7 @@ const TRIP_PROTECTED = new Set([
   // payment plan/lock: written by processTripPayment only; method: fixed at creation; route-change + rush state:
   // dedicated endpoints (/update-destination, /driver-approve-changes, /apply-rush)
   'paymentPlan', 'paymentState', 'paymentLock', 'paymentLockAt', 'paymentMethod',
-  'pendingChanges', 'pendingDestinationChange', 'isRush', 'rushActivatedAt',
+  'pendingChanges', 'pendingDestinationChange', 'waitingTimeEdited', 'shareToken', 'isRush', 'rushActivatedAt',
   'lockToken', 'isDeleted', 'deletedAt', 'deletedBy', 'deleteReason',
   'createdAt',
 ]);

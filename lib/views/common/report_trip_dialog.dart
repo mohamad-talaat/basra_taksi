@@ -4,6 +4,7 @@ import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/models/trip_model.dart';
 import 'package:basra_taksi/services/unified_api_service.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 /// Shared in-app trip report dialog (rider / driver). POST /api/reports.
 class ReportTripDialog {
@@ -25,6 +26,7 @@ class ReportTripDialog {
   ];
 
   static void show({required TripModel trip, required String userType}) {
+    final context = Get.context!;
     final isRider = userType == 'rider';
     final categories = isRider ? _riderCategories : _driverCategories;
     final ctrl = TextEditingController();
@@ -38,7 +40,7 @@ class ReportTripDialog {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
           child: Material(
-            color: Colors.white,
+            color: context.palette.surface,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -95,17 +97,17 @@ class ReportTripDialog {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
+                            color: context.palette.surfaceVariant,
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
                             children: [
-                              _summaryRow(Icons.trip_origin, Colors.green, trip.pickupLocation.address),
+                              _summaryRow(context, Icons.trip_origin, Colors.green, trip.pickupLocation.address),
                               Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 6),
-                                child: Divider(height: 1, color: Colors.grey.shade300),
+                                child: Divider(height: 1, color: context.palette.border),
                               ),
-                              _summaryRow(Icons.location_on, Colors.red, trip.destinationLocation.address),
+                              _summaryRow(context, Icons.location_on, Colors.red, trip.destinationLocation.address),
                             ],
                           ),
                         ),
@@ -114,7 +116,7 @@ class ReportTripDialog {
                         // ── Category
                         Text('نوع المشكلة',
                             style: TextStyle(
-                                fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.grey.shade800)),
+                                fontSize: 13.5, fontWeight: FontWeight.bold, color: context.palette.textPrimary)),
                         const SizedBox(height: 10),
                         Obx(() => Wrap(
                               spacing: 8,
@@ -125,15 +127,15 @@ class ReportTripDialog {
                                   label: Text(c),
                                   selected: isSel,
                                   showCheckmark: false,
-                                  selectedColor: Colors.red.shade50,
-                                  backgroundColor: Colors.white,
+                                  selectedColor: context.tintOf(Colors.red),
+                                  backgroundColor: context.palette.surface,
                                   labelStyle: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                                    color: isSel ? Colors.red.shade700 : Colors.grey.shade700,
+                                    color: isSel ? Colors.red.shade700 : context.palette.textSecondary,
                                   ),
                                   side: BorderSide(
-                                      color: isSel ? Colors.red.shade400 : Colors.grey.shade300),
+                                      color: isSel ? Colors.red.shade400 : context.palette.border),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                                   onSelected: (_) => selected.value = c,
                                 );
@@ -144,7 +146,7 @@ class ReportTripDialog {
                         // ── Details
                         Text('التفاصيل',
                             style: TextStyle(
-                                fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.grey.shade800)),
+                                fontSize: 13.5, fontWeight: FontWeight.bold, color: context.palette.textPrimary)),
                         const SizedBox(height: 10),
                         TextField(
                           controller: ctrl,
@@ -152,16 +154,16 @@ class ReportTripDialog {
                           maxLength: 1000,
                           decoration: InputDecoration(
                             hintText: 'اشرح ما حدث بالتفصيل...',
-                            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+                            hintStyle: TextStyle(color: context.palette.textDisabled, fontSize: 13),
                             filled: true,
-                            fillColor: Colors.grey.shade50,
+                            fillColor: context.palette.surfaceVariant,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: Colors.grey.shade300),
+                              borderSide: BorderSide(color: context.palette.border),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(color: Colors.grey.shade300),
+                              borderSide: BorderSide(color: context.palette.border),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -184,9 +186,9 @@ class ReportTripDialog {
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              side: BorderSide(color: Colors.grey.shade300),
+                              side: BorderSide(color: context.palette.border),
                             ),
-                            child: Text('إلغاء', style: TextStyle(color: Colors.grey.shade700)),
+                            child: Text('إلغاء', style: TextStyle(color: context.palette.textSecondary)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -261,7 +263,7 @@ class ReportTripDialog {
     );
   }
 
-  static Widget _summaryRow(IconData icon, Color color, String text) {
+  static Widget _summaryRow(BuildContext context, IconData icon, Color color, String text) {
     return Row(
       children: [
         Icon(icon, size: 18, color: color),
@@ -270,7 +272,7 @@ class ReportTripDialog {
           child: Text(text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade800)),
+              style: TextStyle(fontSize: 12.5, color: context.palette.textPrimary)),
         ),
       ],
     );

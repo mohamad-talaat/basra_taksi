@@ -1,13 +1,14 @@
-
 import 'package:basra_taksi/main.dart';
 import 'package:basra_taksi/models/ad_model.dart';
 import 'package:basra_taksi/utils/ui/unified_toast.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 /// Modern popup banner: smooth entrance, optional bottom CTA bar when [ad.hasLink] is true,
 /// tap anywhere on the card/CTA to open the link, or tap `X` to dismiss.
+/// Pops `true` when closed with `X` (the next ad may follow) and `false` when the link was opened.
 class AdPopupDialog extends StatelessWidget {
   const AdPopupDialog({super.key, required this.ad});
 
@@ -53,7 +54,7 @@ class AdPopupDialog extends StatelessWidget {
               child: Stack(
                 children: [
                   Material(
-                    color: Colors.white,
+                    color: context.palette.surface,
                     child: InkWell(
                       onTap: onTap,
                       child: Column(
@@ -70,7 +71,7 @@ class AdPopupDialog extends StatelessWidget {
                     top: 10,
                     end: 10,
                     child: _CloseButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.of(context).pop(true),
                     ),
                   ),
                 ],
@@ -91,7 +92,7 @@ class AdPopupDialog extends StatelessWidget {
       if (!opened) {
         UnifiedToast.error('تعذر فتح الرابط');
       } else if (context.mounted) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(false);
       }
     } catch (e) {
       logger.w('Ad link launch failed: $e');
@@ -119,8 +120,8 @@ class _AdImage extends StatelessWidget {
         placeholder: (_, __) => const _ImageBox(
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
-        errorWidget: (_, __, ___) => const _ImageBox(
-          child: Icon(Icons.broken_image_outlined, size: 40, color: Colors.grey),
+        errorWidget: (_, __, ___) => _ImageBox(
+          child: Icon(Icons.broken_image_outlined, size: 40, color: context.palette.textSecondary),
         ),
       ),
     );

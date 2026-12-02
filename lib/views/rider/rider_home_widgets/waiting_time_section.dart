@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:basra_taksi/services/app_settings_service.dart';
+import 'package:basra_taksi/services/app_settings_service.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class WaitingTimeSection extends StatelessWidget {
   final RxInt waitingTime;
@@ -19,12 +20,12 @@ class WaitingTimeSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'وقت الانتظار المتوقع',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: context.palette.textPrimary,
           ),
         ),
         const SizedBox(height: 8),
@@ -35,20 +36,16 @@ class WaitingTimeSection extends StatelessWidget {
           return Row(
             children: [
               Expanded(
-                  child: _buildWaitingTimeOption(
-                      0, 'بدون انتظار', Icons.flash_on, costPerMinute)),
+                  child: _buildWaitingTimeOption(context, 0, 'بدون انتظار', Icons.flash_on, costPerMinute)),
               const SizedBox(width: 8),
               Expanded(
-                  child: _buildWaitingTimeOption(
-                      5, '5 دقائق', Icons.schedule, costPerMinute)),
+                  child: _buildWaitingTimeOption(context, 5, '5 دقائق', Icons.schedule, costPerMinute)),
               const SizedBox(width: 8),
               Expanded(
-                  child: _buildWaitingTimeOption(
-                      10, '10 دقائق', Icons.access_time, costPerMinute)),
+                  child: _buildWaitingTimeOption(context, 10, '10 دقائق', Icons.access_time, costPerMinute)),
               const SizedBox(width: 8),
               Expanded(
-                  child: _buildWaitingTimeOption(
-                      15, '15 دقيقة', Icons.timer, costPerMinute)),
+                  child: _buildWaitingTimeOption(context, 15, '15 دقيقة', Icons.timer, costPerMinute)),
             ],
           );
         }),
@@ -56,7 +53,7 @@ class WaitingTimeSection extends StatelessWidget {
     );
   }
 
-  Widget _buildWaitingTimeOption(
+  Widget _buildWaitingTimeOption(BuildContext context, 
       int minutes, String label, IconData icon, double costPerMinute) {
     return GestureDetector(
       onTap: () {
@@ -68,12 +65,12 @@ class WaitingTimeSection extends StatelessWidget {
         decoration: BoxDecoration(
           color: waitingTime.value == minutes
               ? Colors.orange.shade400
-              : Colors.grey.shade50,
+              : context.palette.surfaceVariant,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: waitingTime.value == minutes
                 ? Colors.orange.shade400
-                : Colors.grey.shade200,
+                : context.palette.border,
             width: 1.5,
           ),
         ),
@@ -85,7 +82,7 @@ class WaitingTimeSection extends StatelessWidget {
               size: 18,
               color: waitingTime.value == minutes
                   ? Colors.white
-                  : Colors.grey.shade600,
+                  : context.palette.textSecondary,
             ),
             const SizedBox(height: 4),
             Text(
@@ -93,7 +90,7 @@ class WaitingTimeSection extends StatelessWidget {
               style: TextStyle(
                 color: waitingTime.value == minutes
                     ? Colors.white
-                    : Colors.grey.shade600,
+                    : context.palette.textSecondary,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
@@ -106,7 +103,7 @@ class WaitingTimeSection extends StatelessWidget {
                 style: TextStyle(
                   color: waitingTime.value == minutes
                       ? Colors.white70
-                      : Colors.grey.shade500,
+                      : context.palette.textDisabled,
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                 ),

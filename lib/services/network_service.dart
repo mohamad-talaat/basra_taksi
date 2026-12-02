@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:get/get.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class NetworkService extends GetxService {
   final RxBool hasInternet = true.obs;
@@ -60,7 +61,7 @@ class NetworkService extends GetxService {
       );
       socket.destroy();
       return true;
-    } catch (_) {}
+    } catch (err) { logSwallowed('network_service._hasRealInternet', err); }
 
     // 2. فحص الرصيد الفارغ وشريحة الهاتف عبر HTTPS موثوق وآمن (يمنع الخداع)
     try {

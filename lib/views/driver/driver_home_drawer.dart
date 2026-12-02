@@ -1,4 +1,4 @@
-﻿import 'package:basra_taksi/utils/ui/image_error_handler.dart';
+import 'package:basra_taksi/utils/ui/image_error_handler.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:basra_taksi/controllers/auth_controller.dart';
@@ -29,37 +29,31 @@ class DriverDrawer extends StatelessWidget {
             _buildHeader(context),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsets.only(bottom: 8),
                 children: [
-                  _buildDrawerItem(
-                    Icons.person,
+                  _buildDrawerItem(context, Icons.person,
                     'الملف الشخصي',
                     AppRoutes.DRIVER_PROFILE,
                   ),
-                  _buildDrawerItem(
-                    Icons.account_balance_wallet,
+                  _buildDrawerItem(context, Icons.account_balance_wallet,
                     'المحفظة',
                     AppRoutes.DRIVER_WALLET,
                   ),
-                  _buildDrawerItem(
-                    Icons.history,
+                  _buildDrawerItem(context, Icons.history,
                     'تاريخ الرحلات',
                     AppRoutes.DRIVER_TRIP_HISTORY,
                   ),
-                  _buildDrawerItem(
-                    Icons.star_rounded,
+                  _buildDrawerItem(context, Icons.star_rounded,
                     'تقييماتي',
                     AppRoutes.DRIVER_RATINGS,
                   ),
-                  _buildStickerItem(),
+                  _buildStickerItem(context),
                   const Divider(height: 24, thickness: 0.6),
-                  _buildDrawerItem(
-                    Icons.notifications,
+                  _buildDrawerItem(context, Icons.notifications,
                     'الإشعارات',
                     AppRoutes.DRIVER_NOTIFICATIONS,
                   ),
-                  _buildDrawerItem(
-                    Icons.settings,
+                  _buildDrawerItem(context, Icons.settings,
                     'الإعدادات',
                     AppRoutes.DRIVER_SETTINGS,
                   ),
@@ -75,8 +69,8 @@ class DriverDrawer extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      trailing: const Icon(Icons.arrow_forward_ios,
-                          size: 16, color: Colors.grey),
+                      trailing: Icon(Icons.arrow_forward_ios,
+                          size: 16, color: context.palette.textSecondary),
                       onTap: () async {
                         Get.back();
                         final whatsappUrl =
@@ -281,21 +275,23 @@ class DriverDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildStickerItem() {
+  Widget _buildStickerItem(BuildContext context) {
     return ListTile(
       leading: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: Colors.green.shade100,
+          color: context.isDarkTheme
+              ? context.tintOf(Colors.green)
+              : Colors.green.shade100,
           borderRadius: BorderRadius.circular(6),
         ),
-        child: Icon(Icons.sell, color: Colors.green.shade700, size: 22),
+        child: Icon(Icons.sell, color: context.accentOf(Colors.green), size: 22),
       ),
       title: const Text('🎯 برنامج الملصق — صفر عمولة',
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
       subtitle: const Text('ضع الملصق واحصل على إعفاء من العمولة',
           style: TextStyle(fontSize: 11, color: Colors.green)),
-      trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+      trailing: Icon(Icons.arrow_forward_ios, size: 16, color: context.palette.textSecondary),
       onTap: () {
         Get.back();
         Get.toNamed(AppRoutes.DRIVER_STICKER);
@@ -303,7 +299,7 @@ class DriverDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildDrawerItem(IconData icon, String title, String? route,
+  Widget _buildDrawerItem(BuildContext context, IconData icon, String title, String? route,
       {bool todo = false, VoidCallback? onTap}) {
     return ListTile(
       leading: Icon(icon, color: AppColors.brandDark, size: 26),
@@ -315,7 +311,7 @@ class DriverDrawer extends StatelessWidget {
         ),
       ),
       trailing:
-          const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey),
+          Icon(Icons.arrow_forward_ios, size: 16, color: context.palette.textSecondary),
       onTap: onTap ??
           () {
             Get.back();

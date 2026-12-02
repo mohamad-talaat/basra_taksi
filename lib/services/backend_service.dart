@@ -11,6 +11,7 @@ import 'package:basra_taksi/services/shared_http_client.dart';
 import '../config/backend_config.dart';
 import '../main.dart';
 import '../routes/app_routes.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class BackendService {
   static final BackendService _instance = BackendService._();
@@ -29,7 +30,7 @@ class BackendService {
     try {
       await SecureSessionService.clearAll();
       await GetStorage().erase();
-    } catch (_) {}
+    } catch (err) { logSwallowed('backend_service._handleUnauthorized', err); }
     _isHandling401 = false;
 
     if (Get.context != null) {
@@ -298,9 +299,9 @@ class BackendService {
     data.forEach((k, v) {
       if (v == null) return;
       if (v is DateTime) {
-        result[k] = v.toIso8601String();
+        result[k] = v.toUtc().toIso8601String();
       } else if (v is Timestamp) {
-        result[k] = v.toDate().toIso8601String();
+        result[k] = v.toDate().toUtc().toIso8601String();
       } else if (v is Map) {
         result[k] = _clean(Map<String, dynamic>.from(v));
       } else if (v is List) {
@@ -346,7 +347,7 @@ class BackendService {
       if (response.statusCode == 401) {
         try {
           reauthRequired = jsonDecode(response.body)['code'] == 'REAUTH_REQUIRED';
-        } catch (_) {}
+        } catch (err) { logSwallowed('backend_service.deleteAccount', err); }
       }
       return (status: response.statusCode, reauthRequired: reauthRequired);
     } catch (e) {
@@ -464,6 +465,7 @@ class BackendService {
     double? estimatedDistance,
     int? estimatedDuration,
     int? newWaitingTime,
+    double? mainDistanceKm,
   }) async {
     return await _retry(() async {
       final response = await sharedHttp
@@ -478,6 +480,7 @@ class BackendService {
               'estimatedFare': estimatedFare,
               'estimatedDistance': estimatedDistance,
               'estimatedDuration': estimatedDuration,
+              if (mainDistanceKm != null) 'mainDistanceKm': mainDistanceKm,
               if (newWaitingTime != null) 'newWaitingTime': newWaitingTime,
             }),
           )
@@ -488,6 +491,27 @@ class BackendService {
       }
       throw Exception('Failed to update destination: ${response.statusCode}');
     });
+  }
+
+  /// Live-tracking link for the rider's own trip (the server creates or reuses an unguessable token).
+  /// Returns null on any failure so callers can fall back to the screenshot share.
+  Future<String?> createTripShareLink(String tripId) async {
+    try {
+      final response = await sharedHttp
+          .post(
+            Uri.parse('${BackendConfig.backendUrl}/api/trips/$tripId/share'),
+            headers: await _authHeaders,
+          )
+          .timeout(const Duration(seconds: 8));
+      _guard(response);
+      if (response.statusCode == 200) {
+        final url = jsonDecode(response.body)['url'];
+        if (url is String && url.startsWith('https://')) return url;
+      }
+    } catch (e) {
+      logSwallowed('backend_service.createTripShareLink', e);
+    }
+    return null;
   }
 
   Future<Map<String, dynamic>?> approveDriverChanges({

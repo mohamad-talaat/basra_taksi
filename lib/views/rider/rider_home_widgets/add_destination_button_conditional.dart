@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:basra_taksi/controllers/my_map_controller.dart';
+import 'package:basra_taksi/controllers/my_map_controller.dart';
+import 'package:basra_taksi/core/theme/app_colors.dart';
 
 class AddDestinationButtonConditional extends StatelessWidget {
   final MyMapController mapController;
@@ -33,9 +34,9 @@ class AddDestinationButtonConditional extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.orange.shade50,
+              color: context.tintOf(Colors.orange),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.shade200, width: 1.5),
+              border: Border.all(color: context.edgeOf(Colors.orange), width: 1.5),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -60,18 +61,18 @@ class AddDestinationButtonConditional extends StatelessWidget {
           margin: const EdgeInsets.only(top: 6),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.grey.shade100,
+            color: context.palette.surfaceVariant,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
+            border: Border.all(color: context.palette.border),
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline, color: Colors.grey.shade600, size: 16),
+              Icon(Icons.info_outline, color: context.palette.textSecondary, size: 16),
               const SizedBox(width: 8),
               Text(
                 'تم الوصول للحد الأقصى (${mapController.maxAdditionalStops.value} وجهات إضافية)',
                 style: TextStyle(
-                  color: Colors.grey.shade600,
+                  color: context.palette.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),

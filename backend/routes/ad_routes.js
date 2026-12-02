@@ -2,17 +2,14 @@
 // routes/ad_routes.js — 24h popup ads: public read for the apps, admin-only create/list/delete.
 const { createAd, listActiveAds, deleteAd } = require('../ads/ad_service');
 const { adImageFileName, normalizeLinkUrl } = require('../ads/ad_validation');
-
-const VALID_AUDIENCES = new Set(['both', 'rider', 'driver']);
+const { parseAudience } = require('../ads/ad_model');
 
 function normalizeAudience(raw, { allowUndefined = true } = {}) {
   if (raw === undefined || raw === null || raw === '') {
     return allowUndefined ? { value: 'both' } : { error: 'Invalid target_audience' };
   }
-  const value = String(raw).trim().toLowerCase();
-  if (!VALID_AUDIENCES.has(value)) {
-    return { error: 'target_audience must be rider, driver, or both' };
-  }
+  const value = parseAudience(String(raw));
+  if (!value) return { error: 'target_audience must be rider, driver, or both' };
   return { value };
 }
 
@@ -22,7 +19,8 @@ module.exports = function register(ctx) {
   const sendActiveAds = (forApp) => async (req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
-      let audience;
+      // Public route: a missing audience gets only the ads meant for everyone, never role-specific ones.
+      let audience = forApp ? 'both' : undefined;
       if (forApp && req.query?.audience) {
         const parsed = normalizeAudience(req.query.audience, { allowUndefined: false });
         if (parsed.error) return res.status(400).json({ error: parsed.error, ads: [] });

@@ -33,7 +33,7 @@
 //               child: LinearProgressIndicator(
 //                 value: ratio,
 //                 minHeight: 8,
-//                 backgroundColor: Colors.grey.shade100,
+//                 backgroundColor: context.palette.surfaceVariant,
 //                 valueColor: AlwaysStoppedAnimation<Color>(color),
 //               ),
 //             ),

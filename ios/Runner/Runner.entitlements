@@ -6,16 +6,6 @@
 	<key>aps-environment</key>
 	<string>production</string>
 	
-	<!-- 🔗 Associated Domains (Universal Links) -->
-	<key>com.apple.developer.associated-domains</key>
-	<array>
-		<string>applinks:taksi-elbasra.app</string>
-	</array>
-	
-	<!-- 📍 Location Background Mode -->
-	<key>com.apple.developer.location.background-update</key>
-	<true/>
-	
 	<!-- 🍎 Sign in with Apple -->
 	<key>com.apple.developer.applesignin</key>
 	<array>

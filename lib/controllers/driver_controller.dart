@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:basra_taksi/controllers/auth_controller.dart';
 import 'package:basra_taksi/controllers/my_map_controller.dart';
 import 'package:basra_taksi/core/location/unified_location_service.dart';
@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:basra_taksi/utils/safe_log.dart';
 
 class DriverController extends GetxController with TripLifecycleMixin {
   static DriverController get to => Get.find();
@@ -160,6 +161,17 @@ class DriverController extends GetxController with TripLifecycleMixin {
   final weekEarnings = RxDouble(0.0);
   final monthEarnings = RxDouble(0.0);
   final completedTripsToday = RxInt(0);
+  final totalCompletedTrips = RxInt(0);
+  final monthTrips = RxInt(0);
+  final monthCommission = RxDouble(0.0);
+  final bestDayDate = RxnString();
+  final bestDayEarnings = RxDouble(0.0);
+  // Last-90-days block shown in the detailed-stats sheet.
+  final quarterTrips = RxInt(0);
+  final quarterEarnings = RxDouble(0.0);
+  final quarterCommission = RxDouble(0.0);
+  final quarterBestDayDate = RxnString();
+  final quarterBestDayEarnings = RxDouble(0.0);
 
   final tripHistory = <TripModel>[].obs;
   final isLoadingHistory = RxBool(false);
@@ -464,7 +476,7 @@ class DriverController extends GetxController with TripLifecycleMixin {
                 return;
               }
             }
-          } catch (_) {}
+          } catch (err) { logSwallowed('driver_controller.checkActiveTrip', err); }
           storage.remove('lastActiveTripId');
         }
         logger.w('ℹ️ لا توجد رحلة نشطة - استعادة الحالة');
@@ -850,8 +862,33 @@ class DriverController extends GetxController with TripLifecycleMixin {
   Future<void> fetchEarningsOverview() async {
     if (driverId == null) return;
     final stats = await _repository.getDriverStats(driverId!);
-    todayEarnings.value = (stats['totalEarnings'] ?? 0).toDouble();
-    completedTripsToday.value = stats['tripsCount'] ?? 0;
+    if (stats.isEmpty) return; // keep the last known numbers on a failed call
+    Map<String, dynamic> bucket(String k) =>
+        stats[k] is Map ? Map<String, dynamic>.from(stats[k] as Map) : const {};
+    double money(Object? v) => (v is num) ? v.toDouble() : 0.0;
+    int count(Object? v) => (v is num) ? v.toInt() : 0;
+
+    final today = bucket('today'), week = bucket('week'), month = bucket('month');
+    todayEarnings.value = money(today['earnings']);
+    weekEarnings.value = money(week['earnings']);
+    monthEarnings.value = money(month['earnings']);
+    completedTripsToday.value = count(today['trips']);
+    monthTrips.value = count(month['trips']);
+    monthCommission.value = money(stats['monthCommission']);
+    totalCompletedTrips.value = count(stats['totalTrips']);
+    final best = bucket('bestDay');
+    bestDayDate.value = best['date']?.toString();
+    bestDayEarnings.value = money(best['earnings']);
+
+    final q = bucket('quarter');
+    quarterTrips.value = count(q['trips']);
+    quarterEarnings.value = money(q['earnings']);
+    quarterCommission.value = money(q['commission']);
+    final qBest = q['bestDay'] is Map
+        ? Map<String, dynamic>.from(q['bestDay'] as Map)
+        : const <String, dynamic>{};
+    quarterBestDayDate.value = qBest['date']?.toString();
+    quarterBestDayEarnings.value = money(qBest['earnings']);
   }
 
   Future<void> loadTripHistory() async {

@@ -30,7 +30,7 @@ class MapConfigSync {
     try {
       final res = await http
           .get(Uri.parse(_url), headers: await SessionAuth.headers(json: false))
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 4));
 
       if (res.statusCode == 200) {
         final body = jsonDecode(res.body) as Map<String, dynamic>;

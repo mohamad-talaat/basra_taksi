@@ -32,6 +32,7 @@ import 'package:basra_taksi/utils/ui/unified_toast.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/drawer.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/go_to_my_current_location.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/top_search_bar.dart';
+import 'package:basra_taksi/views/rider/rider_widgets/search_results_overlay.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/center_location_pin.dart';
 import 'package:basra_taksi/views/rider/rider_widgets/location_confirmation_section.dart';
 import 'package:basra_taksi/views/common/promo_code_dialog.dart';
@@ -638,7 +639,6 @@ class _RiderHomeViewState extends State<RiderHomeView>
               }),
               CenterLocationPin(mapController: mapController),
               const ExpandableSearchBar(),
-              const SearchResultsOverlay(),
               SelectionCancelButton(
                 mapController: mapController,
                 onCancel: _showBottomSheetAfterSelection,
@@ -653,6 +653,9 @@ class _RiderHomeViewState extends State<RiderHomeView>
                 ),
               ),
               _buildNotificationIcon(),
+              // Drawn after the wallet badge and bell so the suggestions panel
+              // covers them instead of being covered.
+              const SearchResultsOverlay(),
               GoToMyLocationButton(onPressed: () {
                 
                 final realLoc = UnifiedLocationTracker.to.currentLocation.value
