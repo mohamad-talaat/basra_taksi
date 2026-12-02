@@ -41,14 +41,29 @@ class LocationService extends GetxService {
   int? lastRouteDurationSeconds;
   DateTime? lastRouteCalculatedAt;
 
+  LocationSettings get _platformLocationSettings {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      // iOS: keep updates alive in background (UIBackgroundModes=location) while a trip is tracked.
+      return AppleSettings(
+        accuracy: LocationAccuracy.high,
+        activityType: ActivityType.automotiveNavigation,
+        distanceFilter: 3,
+        pauseLocationUpdatesAutomatically: false,
+        showBackgroundLocationIndicator: true,
+        allowBackgroundLocationUpdates: true,
+      );
+    }
+    return AndroidSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 3,
+      intervalDuration: const Duration(seconds: 5),
+      forceLocationManager: true,
+    );
+  }
+
   Stream<LatLng> get locationStream {
     return Geolocator.getPositionStream(
-      locationSettings: AndroidSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 3,
-        intervalDuration: const Duration(seconds: 5),
-        forceLocationManager: true,
-      ),
+      locationSettings: _platformLocationSettings,
     )
         .map((position) => LatLng(position.latitude, position.longitude))
         .distinct((prev, next) {

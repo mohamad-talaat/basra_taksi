@@ -40,10 +40,6 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>نحتاج لحفظ الصور في معرض الصور</string>
 	
-	<!-- 🔔 Notifications -->
-	<key>NSUserNotificationsUsageDescription</key>
-	<string>نحتاج لإرسال إشعارات حول الرحلات والرسائل المهمة</string>
-	
 	<!-- 🔗 URL Schemes & Deep Links -->
 	<key>CFBundleURLTypes</key>
 	<array>
@@ -71,10 +67,6 @@
 		<string>https</string>
 		<string>http</string>
 	</array>
-	
-	<!-- 🗺️ Google Maps API -->
-	<key>GMSApiKey</key>
-	<string>AIzaSyC3Hht0P944IhbfYXvsonb6YQ3L8raFKyQ</string>
 	
 	<!-- 🔄 Background Modes -->
 	<key>UIBackgroundModes</key>
